@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.9] - 2026-12-29
+
+### Changed
+- Improved Android app flow (`MainActivity.kt`):
+  - Wrapped the connect screen in a centered `ScrollView` so it never clips on landscape tablets or when the soft keyboard opens.
+  - Compacted URL entry + `Connect` into one row with `IME_ACTION_GO` keyboard submit, and put `Check Update` into a quiet footer row.
+  - Auto-runs Wi-Fi PC discovery when a saved URL fails (with a `discovering` guard against duplicate sockets) and silently checks for updates once per connect screen visit (highlights `Update vX.Y.Z` in vermilion when newer).
+  - Added a 2-second double-Back guard while connected so accidental edge-swipe back gestures don't kick you off the keyboard.
+
 ## [0.3.8] - 2026-12-29
 
 ### Added

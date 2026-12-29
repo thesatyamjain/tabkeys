@@ -19,6 +19,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -31,7 +32,9 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
@@ -51,14 +54,19 @@ class MainActivity : Activity() {
 
     private val prefs by lazy { getSharedPreferences("tabkeys", MODE_PRIVATE) }
     private lateinit var root: FrameLayout
-    private lateinit var connectPanel: LinearLayout
+    private lateinit var connectPanel: ScrollView
     private lateinit var urlInput: EditText
     private lateinit var errorText: TextView
     private lateinit var detectedList: LinearLayout
     private lateinit var discoverStatus: TextView
+    private lateinit var updateBtn: Button
+    private lateinit var updateStatus: TextView
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var updating = false
+    private var discovering = false
+    private var autoCheckedUpdate = false
+    private var lastBackPressMs = 0L
     private var pendingInstallApk: File? = null
     private var pendingStatusView: TextView? = null
 
@@ -146,6 +154,8 @@ class MainActivity : Activity() {
             openUrl(savedUrl)
         } else {
             discoverPcs()
+            autoCheckedUpdate = true
+            checkForUpdate(updateStatus, silent = true)
         }
     }
 
@@ -171,25 +181,40 @@ class MainActivity : Activity() {
             if (stroke != null) setStroke(dp(1), Color.parseColor(stroke))
         }
 
-    private fun buildConnectPanel(): LinearLayout {
+    private fun buildConnectPanel(): ScrollView {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded("#23211E", "#3A3731", 12)
-            setPadding(dp(24), dp(24), dp(24), dp(24))
+            setPadding(dp(22), dp(20), dp(22), dp(20))
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
         }
 
         val title = TextView(this).apply {
-            text = "TabKeys v$APP_VERSION"
-            textSize = 26f
+            text = "TabKeys"
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#F2EEE8"))
         }
 
-        val subtitle = TextView(this).apply {
-            text = "Pick a detected PC, scan its QR code, or enter its URL."
-            textSize = 14f
+        val versionTag = TextView(this).apply {
+            text = "v$APP_VERSION"
+            textSize = 12f
             setTextColor(Color.parseColor("#A8A196"))
-            setPadding(0, dp(6), 0, dp(14))
+            setPadding(dp(8), 0, 0, dp(3))
+        }
+
+        headerRow.addView(title)
+        headerRow.addView(versionTag)
+
+        val subtitle = TextView(this).apply {
+            text = "Pick a detected PC, scan its QR code, or enter its address."
+            textSize = 13f
+            setTextColor(Color.parseColor("#A8A196"))
+            setPadding(0, dp(4), 0, dp(14))
         }
 
         val discoverHeader = LinearLayout(this).apply {
@@ -228,16 +253,25 @@ class MainActivity : Activity() {
             setHintTextColor(Color.parseColor("#757068"))
             setTextColor(Color.parseColor("#F2EEE8"))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_GO
             isSingleLine = true
             background = rounded("#1C1B19", "#444039", 8)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                    openUrl(text.toString().trim())
+                    true
+                } else {
+                    false
+                }
+            }
         }
 
         errorText = TextView(this).apply {
             textSize = 13f
             setTextColor(Color.parseColor("#F06D5E"))
             visibility = View.GONE
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(8), 0, 0)
         }
 
         val scanBtn = Button(this).apply {
@@ -254,68 +288,99 @@ class MainActivity : Activity() {
         }
 
         val connectBtn = Button(this).apply {
-            text = "Connect to PC"
+            text = "Connect"
             isAllCaps = false
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#F2EEE8"))
             background = rounded("#2E2B27", "#444039", 8)
-            setPadding(dp(16), dp(11), dp(16), dp(11))
+            setPadding(dp(14), dp(11), dp(14), dp(11))
             setOnClickListener {
                 openUrl(urlInput.text.toString().trim())
             }
         }
 
-        val updateStatus = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.parseColor("#A8A196"))
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(6), 0, 0)
+        val urlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(urlInput, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(8) })
+            addView(connectBtn, LinearLayout.LayoutParams(WRAP, WRAP))
         }
 
-        val updateBtn = Button(this).apply {
-            text = "Check for Update"
+        val divider = View(this).apply {
+            setBackgroundColor(Color.parseColor("#34312C"))
+        }
+
+        updateStatus = TextView(this).apply {
+            text = "App updates verify SHA-256 automatically"
+            textSize = 12f
+            setTextColor(Color.parseColor("#A8A196"))
+            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+        }
+
+        updateBtn = Button(this).apply {
+            text = "Check Update"
             isAllCaps = false
-            textSize = 13f
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#F2EEE8"))
-            background = rounded("#2E2B27", "#444039", 8)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded("#2E2B27", "#444039", 6)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            minHeight = 0
+            minimumHeight = 0
             setOnClickListener {
-                checkForUpdate(updateStatus)
+                checkForUpdate(updateStatus, silent = false)
             }
         }
 
-        card.addView(title)
+        val updateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(updateStatus)
+            addView(updateBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
+        }
+
+        card.addView(headerRow)
         card.addView(subtitle)
         card.addView(discoverHeader)
         card.addView(
             detectedList,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8); bottomMargin = dp(10) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8); bottomMargin = dp(12) }
         )
         card.addView(
             scanBtn,
             LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) }
         )
-        card.addView(urlInput)
+        card.addView(urlRow)
         card.addView(errorText)
         card.addView(
-            connectBtn,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) }
+            divider,
+            LinearLayout.LayoutParams(MATCH, dp(1)).apply { topMargin = dp(14); bottomMargin = dp(12) }
         )
-        card.addView(
-            updateBtn,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
-        )
-        card.addView(updateStatus)
+        card.addView(updateRow)
 
-        return LinearLayout(this).apply {
+        val container = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-            addView(card, LinearLayout.LayoutParams(dp(420).coerceAtMost(resources.displayMetrics.widthPixels - dp(40)), WRAP))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            addView(
+                card,
+                LinearLayout.LayoutParams(
+                    dp(460).coerceAtMost(resources.displayMetrics.widthPixels - dp(32)),
+                    WRAP
+                )
+            )
+        }
+
+        return ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(container, FrameLayout.LayoutParams(MATCH, WRAP))
         }
     }
 
     private fun discoverPcs() {
+        if (discovering) return
+        discovering = true
         discoverStatus.text = "Searching Wi-Fi for TabKeys PCs..."
         detectedList.removeAllViews()
         thread {
@@ -371,6 +436,7 @@ class MainActivity : Activity() {
             }
 
             runOnUiThread {
+                discovering = false
                 detectedList.removeAllViews()
                 if (found.isEmpty()) {
                     discoverStatus.text = "No PC auto-detected on Wi-Fi yet"
@@ -472,10 +538,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun checkForUpdate(statusView: TextView) {
+    private fun checkForUpdate(statusView: TextView, silent: Boolean = false) {
         if (updating) return
         updating = true
-        statusView.text = "Checking for updates..."
+        if (!silent) {
+            statusView.text = "Checking for updates..."
+        }
         thread {
             try {
                 val conn = (URL(RELEASES_API).openConnection() as HttpURLConnection).apply {
@@ -488,15 +556,17 @@ class MainActivity : Activity() {
                 if (code in listOf(401, 403, 404)) {
                     runOnUiThread {
                         updating = false
-                        statusView.text = "Private repo — opening Releases..."
-                        openExternalRelease(RELEASES_PAGE)
+                        if (!silent) {
+                            statusView.text = "Private repo — opening Releases..."
+                            openExternalRelease(RELEASES_PAGE)
+                        }
                     }
                     return@thread
                 }
                 if (code != 200) {
                     runOnUiThread {
                         updating = false
-                        statusView.text = "Update check returned HTTP $code"
+                        if (!silent) statusView.text = "Update check returned HTTP $code"
                     }
                     return@thread
                 }
@@ -520,7 +590,18 @@ class MainActivity : Activity() {
                 if (!isNewer(tag, APP_VERSION)) {
                     runOnUiThread {
                         updating = false
-                        statusView.text = "Up to date (v$APP_VERSION)"
+                        if (!silent) statusView.text = "Up to date (v$APP_VERSION)"
+                    }
+                    return@thread
+                }
+                if (silent) {
+                    runOnUiThread {
+                        updating = false
+                        statusView.text = "Update available: $tag"
+                        statusView.setTextColor(Color.parseColor("#E05A2B"))
+                        updateBtn.text = "Update $tag"
+                        updateBtn.background = rounded("#E05A2B", null, 6)
+                        updateBtn.setTextColor(Color.parseColor("#FFFAF5"))
                     }
                     return@thread
                 }
@@ -536,7 +617,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     updating = false
-                    statusView.text = "Update check failed: ${e.message ?: "offline"}"
+                    if (!silent) statusView.text = "Update check failed: ${e.message ?: "offline"}"
                 }
             }
         }
@@ -664,8 +745,13 @@ class MainActivity : Activity() {
         if (message != null) {
             errorText.text = message
             errorText.visibility = View.VISIBLE
+            discoverPcs()
         } else {
             errorText.visibility = View.GONE
+        }
+        if (!autoCheckedUpdate) {
+            autoCheckedUpdate = true
+            checkForUpdate(updateStatus, silent = true)
         }
     }
 
@@ -751,7 +837,14 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (webView.visibility == View.VISIBLE) {
-            showConnect(null)
+            val now = System.currentTimeMillis()
+            if (now - lastBackPressMs < 2000L) {
+                lastBackPressMs = 0L
+                showConnect(null)
+            } else {
+                lastBackPressMs = now
+                Toast.makeText(this, "Press Back again to switch PC", Toast.LENGTH_SHORT).show()
+            }
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
@@ -764,7 +857,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.8"
+        private const val APP_VERSION = "0.3.9"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

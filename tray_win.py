@@ -191,6 +191,7 @@ class TabKeysApp:
         self.bt_present = False
         self.bt_connected = False
         self.on_quit_callback = None
+        self._flashing = False
 
         self.root = tk.Tk()
         self.root.title(f"TabKeys v{APP_VERSION}")
@@ -207,6 +208,7 @@ class TabKeysApp:
         self._build_ui()
         self.refresh_network()
         self._center()
+        self._poll_clients()
 
     def _center(self) -> None:
         self.root.update_idletasks()
@@ -267,6 +269,27 @@ class TabKeysApp:
         idx = min(self.selected_idx, len(self.endpoints) - 1)
         return self.endpoints[idx]
 
+    def _update_status_line(self) -> None:
+        if self._flashing:
+            return
+        clients = self.httpd.auth.active_clients(10.0)
+        if clients > 0:
+            label = "Tablet connected" if clients == 1 else f"{clients} tablets connected"
+            self.status_label.configure(text=label, fg="#4cd964")
+            return
+        notes: list[str] = ["Waiting for tablet"]
+        if self.bt_connected:
+            notes.append("Bluetooth PAN ready")
+        elif self.bt_present:
+            notes.append("BT tethering not connected")
+        if self.httpd.bt_info:
+            notes.append(f"RFCOMM {self.httpd.bt_info[0]} ch {self.httpd.bt_info[1]}")
+        self.status_label.configure(text=" · ".join(notes), fg=DIM)
+
+    def _poll_clients(self) -> None:
+        self._update_status_line()
+        self.root.after(2500, self._poll_clients)
+
     def _render_selected(self) -> None:
         ep = self._current_endpoint()
         plain = f"http://{ep['ip']}:{self.port}/"
@@ -279,15 +302,7 @@ class TabKeysApp:
                 bg=ACCENT if active else SURFACE_HI,
                 fg="#fffaf5" if active else INK,
             )
-
-        notes: list[str] = []
-        if self.bt_connected:
-            notes.append("Bluetooth PAN connected")
-        elif self.bt_present:
-            notes.append("Bluetooth ready (enable Bluetooth tethering on tablet, connect Access point, then Refresh)")
-        if self.httpd.bt_info:
-            notes.append(f"RFCOMM {self.httpd.bt_info[0]} ch {self.httpd.bt_info[1]}")
-        self.status_label.configure(text=" · ".join(notes) if notes else "Auto-pair link encoded in QR")
+        self._update_status_line()
 
     def select_iface(self, idx: int) -> None:
         self.selected_idx = idx
@@ -305,8 +320,14 @@ class TabKeysApp:
         self._render_selected()
 
     def _flash(self, message: str) -> None:
-        self.status_label.configure(text=message)
-        self.root.after(1800, self._render_selected)
+        self._flashing = True
+        self.status_label.configure(text=message, fg=INK)
+
+        def done() -> None:
+            self._flashing = False
+            self._update_status_line()
+
+        self.root.after(1800, done)
 
     def copy_pin(self) -> None:
         try:

@@ -142,14 +142,22 @@ class AuthState:
             self._sessions[token] = now
             return token, 0
 
-    def is_valid_token(self, token: str | None) -> bool:
+    def is_valid_token(self, token: str | None, touch: bool = True) -> bool:
         if not token:
             return False
+        now = time.monotonic()
         with self._lock:
             for stored in self._sessions:
                 if hmac.compare_digest(token, stored):
+                    if touch:
+                        self._sessions[stored] = now
                     return True
             return False
+
+    def active_clients(self, window_sec: float = 10.0) -> int:
+        cutoff = time.monotonic() - window_sec
+        with self._lock:
+            return sum(1 for ts in self._sessions.values() if ts >= cutoff)
 
     def revoke(self, token: str | None) -> None:
         if not token:
@@ -590,12 +598,12 @@ class TabKeysHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
-        if path == "/api/health":
-            self._send_json(200, {"ok": True})
-            return
         if path == "/api/session":
             authed = self.server.auth.is_valid_token(self._extract_token())
             self._send_json(200, {"ok": True, "paired": authed})
+            return
+        if path == "/api/health":
+            self._send_json(200, {"ok": True, "clients": self.server.auth.active_clients()})
             return
         if path == "/host":
             if not _is_loopback(self.client_address[0]):

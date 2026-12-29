@@ -27,6 +27,7 @@
     justGlided: false,
     currentWord: "",
     wordCapMode: "lower", // "lower" | "title" | "upper"
+    online: false,
   };
 
   const MOD_BY_CODE = {
@@ -213,6 +214,8 @@
   }
 
   function showPairScreen(message = "") {
+    state.online = false;
+    stopHeartbeat();
     deck.hidden = true;
     pairScreen.hidden = false;
     if (message) {
@@ -227,8 +230,64 @@
   function showDeck() {
     pairScreen.hidden = true;
     deck.hidden = false;
-    setStatus("Connected");
+    state.online = true;
+    updateModStatus();
+    startHeartbeat();
   }
+
+  let heartbeatTimer = null;
+
+  async function pingSession() {
+    if (deck.hidden || document.hidden) return;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 3000);
+    try {
+      const headers = {};
+      if (state.token) headers["X-TabKeys-Token"] = state.token;
+      const res = await fetch("/api/session", {
+        headers,
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: ac.signal,
+      });
+      if (!res.ok) throw new Error("bad status");
+      const data = await res.json();
+      if (!data.paired) {
+        state.token = "";
+        sessionStorage.removeItem(TOKEN_KEY);
+        resetModVisuals();
+        showPairScreen("Session ended. Enter the pairing PIN again.");
+        return;
+      }
+      if (!state.online) {
+        state.online = true;
+        updateModStatus();
+      }
+    } catch {
+      state.online = false;
+      setStatus("Offline", "error");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function startHeartbeat() {
+    stopHeartbeat();
+    heartbeatTimer = setInterval(pingSession, 4000);
+  }
+
+  function stopHeartbeat() {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+  }
+
+  window.addEventListener("online", pingSession);
+  window.addEventListener("offline", () => {
+    state.online = false;
+    if (!deck.hidden) setStatus("Offline", "error");
+  });
 
   async function apiPost(path, body) {
     const headers = { "Content-Type": "application/json" };
@@ -272,12 +331,14 @@
           const result = await apiPost("/api/input", body);
           if (result && result.data.ok) {
             ok = true;
+            state.online = true;
             updateModStatus();
           } else if (result) {
             setStatus(result.data.error || "Send error", "error");
           }
         } catch {
-          setStatus("PC unreachable", "error");
+          state.online = false;
+          setStatus("Offline", "error");
         }
         for (const item of chunk) {
           item.resolve(ok);
@@ -308,6 +369,10 @@
   }
 
   function updateModStatus() {
+    if (!state.online) {
+      setStatus("Offline", "error");
+      return;
+    }
     const locked = lockedMods();
     const armed = activeArmedMods();
     if (locked.length) {
@@ -315,7 +380,7 @@
     } else if (armed.length) {
       setStatus(`Next: ${armed.join("+").toUpperCase()}`, "locked");
     } else {
-      setStatus("Connected");
+      setStatus("Connected", "ok");
     }
   }
 
@@ -1388,6 +1453,8 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && !deck.hidden && lockedMods().length) {
       releaseAll();
+    } else if (!document.hidden && !deck.hidden) {
+      pingSession();
     }
   });
   window.addEventListener("pagehide", () => {

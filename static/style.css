@@ -15,6 +15,7 @@
   --accent-ink: #fffaf5;
   --accent-soft: rgba(224, 90, 43, 0.22);
   --danger: #f06d5e;
+  --ok: #4cd964;
   --radius: 7px;
   --gap: 6px;
   --font-ui: "Bahnschrift", "Segoe UI Variable Display", ui-sans-serif, system-ui, sans-serif;
@@ -41,6 +42,7 @@
     --accent-ink: #fffaf5;
     --accent-soft: rgba(201, 74, 31, 0.16);
     --danger: #b42d20;
+    --ok: #1f7a38;
     color-scheme: light;
   }
 }
@@ -410,8 +412,14 @@ button:focus-visible, input:focus-visible {
   white-space: nowrap;
 }
 
+.status-text.is-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
 .status-text.is-error {
   color: var(--danger);
+  font-weight: 700;
 }
 
 .status-text.is-locked {

@@ -5,6 +5,9 @@
 ### Added
 - Built-in offline QR code scanner in the Android app (`zxing-android-embedded:4.3.0`) with a primary **Scan QR Code** button on the connect screen, strict `http://`/`https://` URL validation, and instant auto-pair launch.
 
+### Fixed
+- Live connection status on both sides: tablet UI polls `/api/session` every 4s (pauses when hidden, handles `online`/`offline` events) to flip between green `Connected` and red `Offline`, and the Windows desktop app updates its status line every 2.5s using active session heartbeats (`Tablet connected` / `Waiting for tablet`).
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

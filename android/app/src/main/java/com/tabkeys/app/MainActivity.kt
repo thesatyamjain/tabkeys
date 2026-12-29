@@ -1,8 +1,10 @@
 package com.tabkeys.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -391,13 +393,43 @@ class MainActivity : Activity() {
     }
 
     private fun startQrScan() {
-        IntentIntegrator(this).apply {
-            setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-            setPrompt("Point at the QR code in TabKeys on your PC")
-            setBeepEnabled(false)
-            setOrientationLocked(false)
-            initiateScan()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+            return
         }
+        launchQrScanner()
+    }
+
+    private fun launchQrScanner() {
+        try {
+            IntentIntegrator(this).apply {
+                setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                setPrompt("Point at the QR code in TabKeys on your PC")
+                setBeepEnabled(false)
+                setOrientationLocked(false)
+                initiateScan()
+            }
+        } catch (t: Throwable) {
+            showConnect("QR scanner failed: ${t.javaClass.simpleName}: ${t.message ?: "unavailable"}")
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        if (requestCode == REQ_CAMERA) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                launchQrScanner()
+            } else {
+                showConnect("Camera permission is required to scan the QR code.")
+            }
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     private fun parseVersion(tag: String): Triple<Int, Int, Int> {
@@ -577,13 +609,14 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.3"
+        private const val APP_VERSION = "0.3.4"
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"
         private const val RELEASES_API = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest"
         private const val RELEASES_PAGE = "https://github.com/thesatyamjain/tabkeys/releases/latest"
         private const val KEY_URL = "pc_url"
         private const val REQ_FILE = 1001
+        private const val REQ_CAMERA = 1002
         private const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
     }

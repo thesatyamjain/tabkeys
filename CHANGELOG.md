@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.4] - 2026-12-29
+
+### Fixed
+- Fixed Android QR scanner crash/immediate close (`AndroidManifest.xml`, `MainActivity.kt`, `android/app/build.gradle.kts`): switched `MainActivity` from `singleTask` to `singleTop` so `startActivityForResult` works reliably, requested runtime `CAMERA` permission before launching `CaptureActivity`, set `@style/zxing_CaptureTheme` and `stateAlwaysHidden`, pinned `com.google.zxing:core:3.5.3`, and wrapped `initiateScan()` in `try/catch` to display errors instead of force-closing.
+
 ## [0.3.3] - 2026-12-29
 
 ### Added

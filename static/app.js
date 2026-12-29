@@ -1239,16 +1239,50 @@
     return "Tablet";
   }
 
+  const pinSlotsWrap = document.getElementById("pin-slots");
+  const pinSlots = pinSlotsWrap ? Array.from(pinSlotsWrap.querySelectorAll(".pin-slot")) : [];
+  const btnSwitchPc = document.getElementById("btn-switch-pc");
+  if (btnSwitchPc && /TabKeysDisconnect\/1/.test(navigator.userAgent || "")) {
+    btnSwitchPc.hidden = false;
+    btnSwitchPc.addEventListener("click", () => {
+      window.location.href = "tabkeys://disconnect";
+    });
+  }
+
+  function renderPinSlots(digits, isError = false) {
+    if (!pinSlotsWrap) return;
+    pinSlotsWrap.classList.toggle("is-error", isError);
+    pinSlots.forEach((slot, i) => {
+      const ch = digits[i] || "";
+      slot.textContent = ch;
+      slot.classList.toggle("is-filled", ch !== "");
+      slot.classList.toggle("is-active", !isError && i === Math.min(digits.length, 5));
+    });
+  }
+
+  function shakePinSlots() {
+    if (!pinSlotsWrap) return;
+    pinSlotsWrap.classList.remove("is-shake");
+    void pinSlotsWrap.offsetWidth;
+    pinSlotsWrap.classList.add("is-shake");
+    pinSlotsWrap.classList.add("is-error");
+  }
+
   // Pairing
   async function tryPair(pin) {
     pairSubmit.disabled = true;
+    pairSubmit.textContent = "Pairing…";
     pairError.hidden = true;
     try {
       const res = await apiPost("/api/pair", { pin, device: detectDeviceName() });
       if (!res || !res.data.ok) {
-        pairError.textContent = (res && res.data.error) || "Could not pair.";
+        pairError.textContent = (res && res.data.error) || "Incorrect PIN — try again.";
         pairError.hidden = false;
-        pinInput.select();
+        shakePinSlots();
+        pinInput.value = "";
+        setTimeout(() => {
+          if (pinInput.value === "" && !pairScreen.hidden) renderPinSlots("", false);
+        }, 380);
         return;
       }
       state.token = res.data.token || "";
@@ -1256,12 +1290,15 @@
         sessionStorage.setItem(TOKEN_KEY, state.token);
       }
       pinInput.value = "";
+      renderPinSlots("", false);
       showDeck();
     } catch {
       pairError.textContent = "Cannot reach PC server. Check Wi-Fi.";
       pairError.hidden = false;
+      shakePinSlots();
     } finally {
       pairSubmit.disabled = false;
+      pairSubmit.textContent = "Pair with PC";
     }
   }
 
@@ -1271,6 +1308,7 @@
     if (pin.length !== 6) {
       pairError.textContent = "Enter all 6 digits.";
       pairError.hidden = false;
+      shakePinSlots();
       return;
     }
     tryPair(pin);
@@ -1282,11 +1320,13 @@
     if (digits.length > 0 && !pairError.hidden) {
       pairError.hidden = true;
     }
+    renderPinSlots(digits, false);
     if (digits.length === 6 && !pairSubmit.disabled) {
       tryPair(digits);
     }
   }
 
+  renderPinSlots("", false);
   pinInput.addEventListener("input", () => updatePinDigits(pinInput.value));
 
   const pinPad = document.getElementById("pin-pad");
@@ -1304,6 +1344,7 @@
       } else if (action === "clear") {
         pinInput.value = "";
         pairError.hidden = true;
+        renderPinSlots("", false);
       }
     });
   }
@@ -1321,6 +1362,7 @@
       e.preventDefault();
       pinInput.value = "";
       pairError.hidden = true;
+      renderPinSlots("", false);
     } else if (e.key === "Enter" && pinInput.value.length === 6) {
       e.preventDefault();
       tryPair(pinInput.value);

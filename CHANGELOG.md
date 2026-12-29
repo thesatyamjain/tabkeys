@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.3] - 2026-12-29
+
+### Changed
+- Upgraded PIN pairing screen UX (`static/index.html`, `static/style.css`, `static/app.js`):
+  - Replaced the flat text box with 6 grouped recessed digit slots (`[ ][ ][ ]  [ ][ ][ ]`) matching the PC app's `XXX XXX` format, highlighting the active slot in vermilion.
+  - Added wrong-PIN shake feedback (`prefers-reduced-motion` safe) with automatic reset so re-entering a PIN takes zero extra taps, plus `"Pairing…"` button state during submission.
+  - Added a one-tap **Switch PC** button in the pairing header inside the Android app (`TabKeysDisconnect/1`).
+
 ## [0.4.2] - 2026-12-29
 
 ### Fixed

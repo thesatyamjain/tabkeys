@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.7] - 2026-12-29
+
+### Added
+- True in-app OTA update on Android (`MainActivity.kt`, `AndroidManifest.xml`, `res/xml/file_paths.xml`): downloads the GitHub Release APK directly inside the app with live progress percentage, HTTPS host allowlist, 100 MB cap, SHA-256 verification, and launches the native Android package installer via `FileProvider` + `REQUEST_INSTALL_PACKAGES` (no Chrome).
+
 ## [0.3.6] - 2026-12-29
 
 ### Fixed

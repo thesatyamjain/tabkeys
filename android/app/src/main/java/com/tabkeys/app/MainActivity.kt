@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
@@ -31,8 +32,11 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.FileProvider
 import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
@@ -40,6 +44,7 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
@@ -53,6 +58,9 @@ class MainActivity : Activity() {
     private lateinit var discoverStatus: TextView
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var updating = false
+    private var pendingInstallApk: File? = null
+    private var pendingStatusView: TextView? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -445,15 +453,25 @@ class MainActivity : Activity() {
         return a.third > b.third
     }
 
-    private fun openExternalRelease(url: String) {
+    private fun isAllowedGithubUrl(url: String): Boolean {
         val parsed = Uri.parse(url)
         val host = parsed.host?.lowercase() ?: ""
-        if (parsed.scheme == "https" && (host == "github.com" || host.endsWith(".githubusercontent.com"))) {
-            startActivity(Intent(Intent.ACTION_VIEW, parsed))
+        return parsed.scheme == "https" && (
+            host == "github.com" ||
+                host == "objects.githubusercontent.com" ||
+                host == "release-assets.githubusercontent.com"
+            )
+    }
+
+    private fun openExternalRelease(url: String) {
+        if (isAllowedGithubUrl(url)) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
     }
 
     private fun checkForUpdate(statusView: TextView) {
+        if (updating) return
+        updating = true
         statusView.text = "Checking for updates..."
         thread {
             try {
@@ -466,13 +484,17 @@ class MainActivity : Activity() {
                 val code = conn.responseCode
                 if (code in listOf(401, 403, 404)) {
                     runOnUiThread {
+                        updating = false
                         statusView.text = "Private repo — opening Releases..."
                         openExternalRelease(RELEASES_PAGE)
                     }
                     return@thread
                 }
                 if (code != 200) {
-                    runOnUiThread { statusView.text = "Update check returned HTTP $code" }
+                    runOnUiThread {
+                        updating = false
+                        statusView.text = "Update check returned HTTP $code"
+                    }
                     return@thread
                 }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -480,29 +502,139 @@ class MainActivity : Activity() {
                 val tag = json.optString("tag_name", "")
                 val pageUrl = json.optString("html_url", RELEASES_PAGE)
                 var apkUrl = ""
+                var apkDigest = ""
                 val assets = json.optJSONArray("assets")
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val item = assets.getJSONObject(i)
                         if (item.optString("name", "").lowercase().endsWith(".apk")) {
                             apkUrl = item.optString("browser_download_url", "")
+                            apkDigest = item.optString("digest", "")
                             break
                         }
                     }
                 }
-                runOnUiThread {
-                    if (isNewer(tag, APP_VERSION)) {
-                        statusView.text = "Found $tag — opening download..."
-                        openExternalRelease(if (apkUrl.isNotEmpty()) apkUrl else pageUrl)
-                    } else {
+                if (!isNewer(tag, APP_VERSION)) {
+                    runOnUiThread {
+                        updating = false
                         statusView.text = "Up to date (v$APP_VERSION)"
                     }
+                    return@thread
                 }
+                if (apkUrl.isEmpty() || !isAllowedGithubUrl(apkUrl)) {
+                    runOnUiThread {
+                        updating = false
+                        statusView.text = "Found $tag — opening Releases..."
+                        openExternalRelease(pageUrl)
+                    }
+                    return@thread
+                }
+                downloadAndInstallApk(apkUrl, apkDigest, tag, statusView)
             } catch (e: Exception) {
                 runOnUiThread {
+                    updating = false
                     statusView.text = "Update check failed: ${e.message ?: "offline"}"
                 }
             }
+        }
+    }
+
+    private fun downloadAndInstallApk(
+        apkUrl: String,
+        expectedDigest: String,
+        tag: String,
+        statusView: TextView
+    ) {
+        val dir = File(cacheDir, "updates").apply { mkdirs() }
+        val part = File(dir, "tabkeys-update.apk.part")
+        val dest = File(dir, "tabkeys-update.apk")
+        part.delete()
+        dest.delete()
+        runOnUiThread { statusView.text = "Downloading $tag..." }
+        try {
+            val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 30000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "application/octet-stream")
+                setRequestProperty("User-Agent", "TabKeys-Android/$APP_VERSION")
+            }
+            val code = conn.responseCode
+            if (code != 200) throw IllegalStateException("Download returned HTTP $code")
+            if (!isAllowedGithubUrl(conn.url.toString())) {
+                throw SecurityException("Blocked untrusted redirect host.")
+            }
+            val contentLength = conn.contentLengthLong
+            val digest = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            var lastPct = -1
+            conn.inputStream.use { input ->
+                FileOutputStream(part).use { output ->
+                    val buf = ByteArray(32 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > MAX_UPDATE_BYTES) {
+                            throw IllegalStateException("APK exceeded 100 MB safety limit.")
+                        }
+                        digest.update(buf, 0, n)
+                        output.write(buf, 0, n)
+                        if (contentLength > 0L) {
+                            val pct = ((total * 100L) / contentLength).toInt().coerceIn(0, 100)
+                            if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
+                                lastPct = pct
+                                runOnUiThread { statusView.text = "Downloading $tag... $pct%" }
+                            }
+                        }
+                    }
+                }
+            }
+            if (expectedDigest.startsWith("sha256:")) {
+                val want = expectedDigest.removePrefix("sha256:").trim().lowercase()
+                val got = digest.digest().joinToString("") { "%02x".format(it) }
+                if (want.isNotEmpty() && got != want) {
+                    throw SecurityException("SHA-256 verification failed.")
+                }
+            }
+            if (!part.renameTo(dest)) {
+                throw IllegalStateException("Could not save downloaded APK.")
+            }
+            runOnUiThread {
+                updating = false
+                launchApkInstaller(dest, statusView)
+            }
+        } catch (e: Exception) {
+            part.delete()
+            runOnUiThread {
+                updating = false
+                statusView.text = "Update failed: ${e.message ?: "download error"}"
+            }
+        }
+    }
+
+    private fun launchApkInstaller(apkFile: File, statusView: TextView) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk = apkFile
+            pendingStatusView = statusView
+            statusView.text = "Allow TabKeys to install updates, then return."
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            )
+            startActivityForResult(permIntent, REQ_INSTALL_PERM)
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            statusView.text = "Opening installer..."
+            startActivity(intent)
+        } catch (e: Exception) {
+            statusView.text = "Install failed: ${e.message ?: "installer unavailable"}"
         }
     }
 
@@ -574,6 +706,20 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == REQ_INSTALL_PERM) {
+            val apk = pendingInstallApk
+            val sv = pendingStatusView
+            pendingInstallApk = null
+            pendingStatusView = null
+            if (apk != null && sv != null && apk.exists()) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+                    launchApkInstaller(apk, sv)
+                } else {
+                    sv.text = "Install permission not enabled."
+                }
+            }
+            return
+        }
         val scanResult = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
         if (scanResult != null) {
             val contents = scanResult.contents?.trim()
@@ -609,7 +755,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.6"
+        private const val APP_VERSION = "0.3.7"
+        private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"
         private const val RELEASES_API = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest"
@@ -617,6 +764,7 @@ class MainActivity : Activity() {
         private const val KEY_URL = "pc_url"
         private const val REQ_FILE = 1001
         private const val REQ_CAMERA = 1002
+        private const val REQ_INSTALL_PERM = 1003
         private const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
     }

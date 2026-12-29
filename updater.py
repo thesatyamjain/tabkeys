@@ -1,0 +1,145 @@
+"""Zero-dependency GitHub Releases OTA update checker and downloader."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+
+from version import APP_VERSION, RELEASES_API_URL, RELEASES_PAGE_URL
+
+MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
+ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
+_TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
+
+
+def parse_version(tag: str) -> tuple[int, int, int]:
+    m = _TAG_RE.match(tag.strip())
+    if not m:
+        return (0, 0, 0)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+
+def is_newer(candidate_tag: str, current_version: str = APP_VERSION) -> bool:
+    return parse_version(candidate_tag) > parse_version(current_version)
+
+
+def is_allowed_download_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and (parsed.hostname or "").lower() in ALLOWED_HOSTS
+
+
+def _headers(accept: str = "application/vnd.github+json") -> dict[str, str]:
+    hdrs = {"Accept": accept, "User-Agent": f"TabKeys/{APP_VERSION}"}
+    token = os.environ.get("TABKEYS_GH_TOKEN", "").strip()
+    if token:
+        hdrs["Authorization"] = f"Bearer {token}"
+    return hdrs
+
+
+def check_for_update(current_version: str = APP_VERSION, timeout: float = 8.0) -> dict:
+    """Query GitHub latest release and return update info."""
+    req = urllib.request.Request(RELEASES_API_URL, headers=_headers())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read(256 * 1024).decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403, 404):
+            return {
+                "ok": False,
+                "private_or_unavailable": True,
+                "error": "Repo may be private — open Releases page in your browser.",
+                "page_url": RELEASES_PAGE_URL,
+            }
+        return {"ok": False, "error": f"GitHub returned HTTP {exc.code}", "page_url": RELEASES_PAGE_URL}
+    except Exception as exc:
+        return {"ok": False, "error": f"Update check failed: {exc}", "page_url": RELEASES_PAGE_URL}
+
+    tag = str(data.get("tag_name") or "")
+    page_url = str(data.get("html_url") or RELEASES_PAGE_URL)
+    assets = data.get("assets") or []
+    exe_asset = None
+    apk_asset = None
+    for a in assets:
+        name = str(a.get("name") or "").lower()
+        if name.endswith(".exe"):
+            exe_asset = {"name": a["name"], "url": a.get("browser_download_url", ""), "digest": a.get("digest", "")}
+        elif name.endswith(".apk"):
+            apk_asset = {"name": a["name"], "url": a.get("browser_download_url", ""), "digest": a.get("digest", "")}
+
+    return {
+        "ok": True,
+        "available": is_newer(tag, current_version),
+        "current": current_version,
+        "latest": tag.lstrip("v"),
+        "tag": tag,
+        "page_url": page_url,
+        "exe": exe_asset,
+        "apk": apk_asset,
+    }
+
+
+def download_verified_asset(url: str, dest: Path, expected_digest: str = "", timeout: float = 30.0) -> Path:
+    """Download a GitHub release asset over HTTPS with size limit and optional SHA-256 check."""
+    if not is_allowed_download_url(url):
+        raise ValueError("Blocked non-GitHub or insecure download URL.")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".{dest.name}.{secrets.token_hex(4)}.part")
+    req = urllib.request.Request(url, headers=_headers(accept="application/octet-stream"))
+    sha = hashlib.sha256()
+    total = 0
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp, tmp.open("wb") as fh:
+            final_url = resp.geturl()
+            if not is_allowed_download_url(final_url):
+                raise ValueError("Blocked redirect to untrusted host.")
+            while True:
+                chunk = resp.read(64 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_DOWNLOAD_BYTES:
+                    raise OSError("Update file exceeded 100 MB safety limit.")
+                sha.update(chunk)
+                fh.write(chunk)
+        if expected_digest.startswith("sha256:"):
+            want = expected_digest.split(":", 1)[1].strip().lower()
+            got = sha.hexdigest().lower()
+            if want and got != want:
+                raise OSError("SHA-256 checksum mismatch; update aborted.")
+        tmp.replace(dest)
+        return dest
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def apply_windows_exe_update(new_exe: Path) -> None:
+    """Spawn a tiny detached batch helper to replace running TabKeys.exe and relaunch."""
+    import subprocess
+
+    target = Path(sys.executable).resolve()
+    bat = target.parent / f".tabkeys_update_{secrets.token_hex(3)}.bat"
+    script = (
+        "@echo off\r\n"
+        "ping -n 3 127.0.0.1 >nul\r\n"
+        f'move /y "{new_exe}" "{target}" >nul\r\n'
+        f'start "" "{target}"\r\n'
+        'del "%~f0"\r\n'
+    )
+    bat.write_text(script, encoding="utf-8")
+    subprocess.Popen(
+        ["cmd.exe", "/c", str(bat)],
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0),
+        close_fds=True,
+    )

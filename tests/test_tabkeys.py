@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 import input_win  # noqa: E402
 import qr  # noqa: E402
 import server  # noqa: E402
+import updater  # noqa: E402
 
 
 class InputUnitTests(unittest.TestCase):
@@ -138,6 +139,19 @@ class QrUnitTests(unittest.TestCase):
         self.assertTrue(server._is_loopback("::1"))
         self.assertTrue(server._is_loopback("::ffff:127.0.0.1"))
         self.assertFalse(server._is_loopback("192.168.1.42"))
+
+    def test_updater_version_and_url_guard(self) -> None:
+        self.assertEqual(updater.parse_version("v0.2.0"), (0, 2, 0))
+        self.assertEqual(updater.parse_version("1.10.3"), (1, 10, 3))
+        self.assertEqual(updater.parse_version("invalid"), (0, 0, 0))
+        self.assertTrue(updater.is_newer("v0.2.1", "0.2.0"))
+        self.assertTrue(updater.is_newer("v0.10.0", "0.9.9"))
+        self.assertFalse(updater.is_newer("v0.2.0", "0.2.0"))
+        self.assertFalse(updater.is_newer("v0.1.9", "0.2.0"))
+        self.assertTrue(updater.is_allowed_download_url("https://github.com/thesatyamjain/tabkeys/releases/download/v0.2.0/TabKeys-v0.2.0.exe"))
+        self.assertTrue(updater.is_allowed_download_url("https://objects.githubusercontent.com/x/y"))
+        self.assertFalse(updater.is_allowed_download_url("http://github.com/thesatyamjain/tabkeys/releases/latest"))
+        self.assertFalse(updater.is_allowed_download_url("https://evil.example/TabKeys.exe"))
 
     def test_interface_classification_and_bt_host_page(self) -> None:
         self.assertEqual(

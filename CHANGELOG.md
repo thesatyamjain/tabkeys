@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.0] - 2026-12-29
+
+### Added
+- OTA update support in both apps (`version.py`, `updater.py`, `tray_win.py`, `MainActivity.kt`): semver check against GitHub Releases latest, HTTPS GitHub host allowlist, 100 MB cap, SHA-256 verification and detached self-replace for frozen `TabKeys.exe`, and graceful private-repo fallback to the Releases page.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

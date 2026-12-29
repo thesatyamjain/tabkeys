@@ -29,6 +29,10 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
 
@@ -141,7 +145,7 @@ class MainActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "TabKeys"
+            text = "TabKeys v$APP_VERSION"
             textSize = 26f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#F2EEE8"))
@@ -184,6 +188,25 @@ class MainActivity : Activity() {
             }
         }
 
+        val updateStatus = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.parseColor("#A8A196"))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+        }
+
+        val updateBtn = Button(this).apply {
+            text = "Check for Update"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.parseColor("#F2EEE8"))
+            background = rounded("#2E2B27", "#444039", 8)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setOnClickListener {
+                checkForUpdate(updateStatus)
+            }
+        }
+
         card.addView(title)
         card.addView(subtitle)
         card.addView(urlInput)
@@ -192,11 +215,90 @@ class MainActivity : Activity() {
             connectBtn,
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) }
         )
+        card.addView(
+            updateBtn,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) }
+        )
+        card.addView(updateStatus)
 
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(20), dp(20), dp(20))
             addView(card, LinearLayout.LayoutParams(dp(420).coerceAtMost(resources.displayMetrics.widthPixels - dp(40)), WRAP))
+        }
+    }
+
+    private fun parseVersion(tag: String): Triple<Int, Int, Int> {
+        val m = Regex("""^v?(\d+)\.(\d+)\.(\d+)""").find(tag.trim()) ?: return Triple(0, 0, 0)
+        return Triple(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+    }
+
+    private fun isNewer(candidate: String, current: String): Boolean {
+        val a = parseVersion(candidate)
+        val b = parseVersion(current)
+        if (a.first != b.first) return a.first > b.first
+        if (a.second != b.second) return a.second > b.second
+        return a.third > b.third
+    }
+
+    private fun openExternalRelease(url: String) {
+        val parsed = Uri.parse(url)
+        val host = parsed.host?.lowercase() ?: ""
+        if (parsed.scheme == "https" && (host == "github.com" || host.endsWith(".githubusercontent.com"))) {
+            startActivity(Intent(Intent.ACTION_VIEW, parsed))
+        }
+    }
+
+    private fun checkForUpdate(statusView: TextView) {
+        statusView.text = "Checking for updates..."
+        thread {
+            try {
+                val conn = (URL(RELEASES_API).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "TabKeys-Android/$APP_VERSION")
+                }
+                val code = conn.responseCode
+                if (code in listOf(401, 403, 404)) {
+                    runOnUiThread {
+                        statusView.text = "Private repo — opening Releases..."
+                        openExternalRelease(RELEASES_PAGE)
+                    }
+                    return@thread
+                }
+                if (code != 200) {
+                    runOnUiThread { statusView.text = "Update check returned HTTP $code" }
+                    return@thread
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val tag = json.optString("tag_name", "")
+                val pageUrl = json.optString("html_url", RELEASES_PAGE)
+                var apkUrl = ""
+                val assets = json.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val item = assets.getJSONObject(i)
+                        if (item.optString("name", "").lowercase().endsWith(".apk")) {
+                            apkUrl = item.optString("browser_download_url", "")
+                            break
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (isNewer(tag, APP_VERSION)) {
+                        statusView.text = "Found $tag — opening download..."
+                        openExternalRelease(if (apkUrl.isNotEmpty()) apkUrl else pageUrl)
+                    } else {
+                        statusView.text = "Up to date (v$APP_VERSION)"
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    statusView.text = "Update check failed: ${e.message ?: "offline"}"
+                }
+            }
         }
     }
 
@@ -288,6 +390,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val APP_VERSION = "0.2.0"
+        private const val RELEASES_API = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest"
+        private const val RELEASES_PAGE = "https://github.com/thesatyamjain/tabkeys/releases/latest"
         private const val KEY_URL = "pc_url"
         private const val REQ_FILE = 1001
         private const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT

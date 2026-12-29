@@ -6,12 +6,15 @@ import os
 import sys
 import threading
 import tkinter as tk
+import webbrowser
 from ctypes import wintypes
 import ctypes
 
 from input_win import InputController
 import qr
 import server
+import updater
+from version import APP_VERSION, RELEASES_PAGE_URL
 
 WM_DESTROY = 0x0002
 WM_COMMAND = 0x0111
@@ -40,7 +43,8 @@ MB_ICONINFORMATION = 0x00000040
 ID_SHOW = 1001
 ID_COPY_PIN = 1002
 ID_OPEN_RECEIVED = 1003
-ID_QUIT = 1004
+ID_CHECK_UPDATE = 1004
+ID_QUIT = 1005
 
 BG = "#1c1b19"
 SURFACE = "#23211e"
@@ -189,7 +193,7 @@ class TabKeysApp:
         self.on_quit_callback = None
 
         self.root = tk.Tk()
-        self.root.title("TabKeys")
+        self.root.title(f"TabKeys v{APP_VERSION}")
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
         ico = server.STATIC_DIR / "tabkeys.ico"
@@ -219,6 +223,8 @@ class TabKeysApp:
         header = tk.Frame(wrap, bg=BG)
         header.pack(fill="x")
         tk.Label(header, text="TabKeys", bg=BG, fg=INK, font=("Segoe UI", 17, "bold")).pack(side="left")
+        tk.Label(header, text=f"v{APP_VERSION}", bg=BG, fg=DIM, font=("Consolas", 9)).pack(side="left", padx=(8, 0), pady=(6, 0))
+        _make_btn(header, "Update", self.check_update).pack(side="right", padx=(6, 0))
         _make_btn(header, "Refresh", self.refresh_network).pack(side="right")
 
         tk.Label(
@@ -322,6 +328,66 @@ class TabKeysApp:
         self.httpd.received_dir.mkdir(parents=True, exist_ok=True)
         os.startfile(str(self.httpd.received_dir))
 
+    def check_update(self) -> None:
+        self._flash("Checking for updates...")
+
+        def worker() -> None:
+            info = updater.check_for_update(APP_VERSION)
+            self.root.after(0, lambda: self._handle_update_result(info))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _handle_update_result(self, info: dict) -> None:
+        if not info.get("ok"):
+            self._flash(info.get("error", "Update check failed"))
+            if info.get("private_or_unavailable"):
+                ans = ctypes.windll.user32.MessageBoxW(
+                    None,
+                    "Could not read GitHub Releases directly (the repository may be private).\n\nOpen the Releases page in your browser?",
+                    "TabKeys Update",
+                    0x04 | MB_ICONINFORMATION,  # MB_YESNO
+                )
+                if ans == 6:  # IDYES
+                    webbrowser.open(info.get("page_url", RELEASES_PAGE_URL))
+            return
+
+        if not info.get("available"):
+            self._flash(f"Up to date (v{APP_VERSION})")
+            return
+
+        latest = info.get("latest", "")
+        exe_info = info.get("exe")
+        if getattr(sys, "frozen", False) and exe_info and exe_info.get("url"):
+            ans = ctypes.windll.user32.MessageBoxW(
+                None,
+                f"TabKeys v{latest} is available (you have v{APP_VERSION}).\n\nDownload and install now?",
+                "TabKeys Update",
+                0x04 | MB_ICONINFORMATION,
+            )
+            if ans != 6:
+                return
+            self._flash(f"Downloading v{latest}...")
+
+            def dl_worker() -> None:
+                try:
+                    dest = server.APP_DIR / f".TabKeys-{latest}.exe"
+                    updater.download_verified_asset(
+                        exe_info["url"], dest, expected_digest=exe_info.get("digest", "")
+                    )
+                    self.root.after(0, lambda: self._finish_exe_update(dest))
+                except Exception as exc:
+                    self.root.after(0, lambda: self._flash(f"Update failed: {exc}"))
+
+            threading.Thread(target=dl_worker, daemon=True).start()
+            return
+
+        webbrowser.open(info.get("page_url", RELEASES_PAGE_URL))
+        self._flash(f"v{latest} available — opened Releases")
+
+    def _finish_exe_update(self, new_exe) -> None:
+        updater.apply_windows_exe_update(new_exe)
+        self.quit()
+
     def show(self) -> None:
         self.root.deiconify()
         self.root.lift()
@@ -356,6 +422,7 @@ def _start_tray_thread(app: TabKeysApp, pin: str):
             u32.AppendMenuW(menu, MF_STRING, ID_SHOW, "Show TabKeys")
             u32.AppendMenuW(menu, MF_STRING, ID_COPY_PIN, f"Copy PIN ({pin})")
             u32.AppendMenuW(menu, MF_STRING, ID_OPEN_RECEIVED, "Open Received Folder")
+            u32.AppendMenuW(menu, MF_STRING, ID_CHECK_UPDATE, "Check for Updates")
             u32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
             u32.AppendMenuW(menu, MF_STRING, ID_QUIT, "Quit TabKeys")
             pt = wintypes.POINT()
@@ -379,6 +446,9 @@ def _start_tray_thread(app: TabKeysApp, pin: str):
                     app.root.after(0, app.copy_pin)
                 elif cmd == ID_OPEN_RECEIVED:
                     app.root.after(0, app.open_received)
+                elif cmd == ID_CHECK_UPDATE:
+                    app.root.after(0, app.show)
+                    app.root.after(50, app.check_update)
                 elif cmd == ID_QUIT:
                     app.root.after(0, app.quit)
                 return 0

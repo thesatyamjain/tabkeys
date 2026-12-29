@@ -19,7 +19,8 @@ Turn any tablet screen (Android, iPad, or Windows tablet) into a wireless keyboa
 - **Windows silent tray app (works right now):** Double-click `TabKeys.vbs` (runs `tray_win.py` with `pythonw.exe`, zero CMD window). Right-click the tray icon to open the QR pairing page, copy the PIN, open `received\`, or quit.
 - **Standalone `TabKeys.exe` (local build):** Run `build_exe.bat` (installs PyInstaller and outputs `dist\TabKeys.exe`).
 - **Native Android APK (`android/`):** Fullscreen WebView shell with `FLAG_KEEP_SCREEN_ON` (screen stays awake automatically), immersive sticky fullscreen, no Chrome bar, and file/media upload support.
-- **Automated cloud builds (GitHub Actions):** Push this folder to a GitHub repo on branch `main` (or trigger manually in **Actions → Build Standalone Apps**) to download ready-made **`TabKeys.exe`** and **`app-debug.apk`** artifacts with zero local Android Studio install.
+- **Automated cloud builds (GitHub Actions):** Push a `v*` tag (e.g., `v0.2.0`) to publish **`TabKeys-vX.Y.Z.exe`** and **`TabKeys-vX.Y.Z.apk`** directly on GitHub **Releases**.
+- **OTA updates:** Both apps include an **Update / Check for Update** button checking `releases/latest` (SHA-256 verified self-replace for frozen `TabKeys.exe`, browser fallback for private repos). Note: set `TABKEYS_GH_TOKEN` on Windows to check private repos directly without opening a browser.
 
 ## Quick Start (Console)
 

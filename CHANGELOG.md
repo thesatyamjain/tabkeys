@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1] - 2026-12-29
+
+### Changed
+- Upgraded QR pairing UI in both the native Windows app (`tray_win.py`) and loopback `/host` page (`server.py`):
+  - Added the vector TabKeys logo mark in the Windows header, warm `#fcfbf8` rounded QR plate with integer pixel-snapped modules (zero hairline gaps), and corner scan finder brackets that turn green (`#4cd964`) when a tablet connects.
+  - Formatted displayed PIN as `XXX XXX` (copies raw 6 digits), made QR/URL click-to-copy, unified monospace font (`Cascadia Mono` → `Consolas`), and toned `Quit` down to a quiet secondary button.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

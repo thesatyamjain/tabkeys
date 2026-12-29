@@ -55,16 +55,18 @@ ID_OPEN_RECEIVED = 1004
 ID_CHECK_UPDATE = 1005
 ID_QUIT = 1006
 
-BG = "#1c1b19"
-SURFACE = "#23211e"
-SURFACE_HI = "#2e2b27"
-SURFACE_HOVER = "#3a3731"
-BORDER = "#3a3731"
+BG = "#181715"
+SURFACE = "#22201d"
+SURFACE_HI = "#2c2925"
+SURFACE_HOVER = "#3a3630"
+BORDER = "#36332e"
 INK = "#f2eee8"
-DIM = "#a8a196"
+DIM = "#9c9589"
 ACCENT = "#e05a2b"
 ACCENT_HOVER = "#eb6737"
 OK = "#4cd964"
+QR_PAPER = "#fcfbf8"
+QR_INK = "#161513"
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -209,21 +211,74 @@ def _setup_win32():
     return u32, k32, shell32
 
 
-def _draw_qr_canvas(canvas: tk.Canvas, text: str, box_size: int = 236, margin: int = 4) -> None:
+def _draw_logo(canvas: tk.Canvas, w: int = 32, h: int = 22) -> None:
+    sx, sy = w / 36.0, h / 24.0
+    canvas.create_rectangle(1 * sx, 1 * sy, 35 * sx, 23 * sy, fill="#2c2925", outline=INK, width=1.6)
+    canvas.create_rectangle(5 * sx, 6 * sy, 10 * sx, 10 * sy, fill=INK, outline="")
+    canvas.create_rectangle(12 * sx, 6 * sy, 17 * sx, 10 * sy, fill=INK, outline="")
+    canvas.create_rectangle(19 * sx, 6 * sy, 31 * sx, 10 * sy, fill=ACCENT, outline="")
+    canvas.create_rectangle(5 * sx, 13 * sy, 31 * sx, 18 * sy, fill=INK, outline="")
+
+
+def _draw_rounded_rect(canvas: tk.Canvas, x0: int, y0: int, x1: int, y1: int, r: int, **kwargs) -> None:
+    pts = [
+        x0 + r, y0,
+        x1 - r, y0,
+        x1, y0,
+        x1, y0 + r,
+        x1, y1 - r,
+        x1, y1,
+        x1 - r, y1,
+        x0 + r, y1,
+        x0, y1,
+        x0, y1 - r,
+        x0, y0 + r,
+        x0, y0,
+    ]
+    canvas.create_polygon(pts, smooth=True, **kwargs)
+
+
+def _draw_qr_canvas(canvas: tk.Canvas, text: str, frame_size: int = 264, margin: int = 3, bracket_color: str = ACCENT) -> None:
     canvas.delete("all")
     mat = qr.make_qr_matrix(text)
     n = len(mat)
+    pad = 16
+    qr_area = frame_size - pad * 2
     total = n + margin * 2
-    cell = box_size / total
-    canvas.create_rectangle(0, 0, box_size, box_size, fill="#ffffff", outline="")
+    # Snap module size to whole pixels so adjacent dark modules have zero hairline seams.
+    cell = max(2, qr_area // total)
+    actual = cell * total
+    ox = (frame_size - actual) // 2
+    oy = (frame_size - actual) // 2
+
+    # Warm-white rounded QR plate
+    _draw_rounded_rect(canvas, pad - 4, pad - 4, frame_size - pad + 4, frame_size - pad + 4, 14, fill=QR_PAPER, outline="")
+
+    # Corner scan finder brackets (vermilion when waiting, green when connected)
+    b_len = 22
+    b_pad = 3
+    bw = 3
+    coords = [
+        (b_pad, b_pad + b_len, b_pad, b_pad, b_pad + b_len, b_pad),
+        (frame_size - b_pad - b_len, b_pad, frame_size - b_pad, b_pad, frame_size - b_pad, b_pad + b_len),
+        (b_pad, frame_size - b_pad - b_len, b_pad, frame_size - b_pad, b_pad + b_len, frame_size - b_pad),
+        (frame_size - b_pad - b_len, frame_size - b_pad, frame_size - b_pad, frame_size - b_pad, frame_size - b_pad, frame_size - b_pad - b_len),
+    ]
+    for c in coords:
+        canvas.create_line(*c, fill=bracket_color, width=bw, capstyle="round", joinstyle="round")
+
     for r, row in enumerate(mat):
-        y0 = (r + margin) * cell
+        y0 = oy + (r + margin) * cell
         y1 = y0 + cell
         for c, val in enumerate(row):
             if val:
-                x0 = (c + margin) * cell
+                x0 = ox + (c + margin) * cell
                 x1 = x0 + cell
-                canvas.create_rectangle(x0, y0, x1 + 0.35, y1 + 0.35, fill="#111111", outline="")
+                canvas.create_rectangle(x0, y0, x1, y1, fill=QR_INK, outline="")
+
+
+def _format_pin(pin: str) -> str:
+    return f"{pin[:3]} {pin[3:]}" if len(pin) == 6 else pin
 
 
 def _make_btn(parent: tk.Widget, text: str, cmd, primary: bool = False) -> tk.Button:
@@ -262,6 +317,7 @@ class TabKeysApp:
         self.bt_connected = False
         self.on_quit_callback = None
         self._flashing = False
+        self._last_connected = False
 
         self.root = tk.Tk()
         self.root.title(f"TabKeys v{APP_VERSION}")
@@ -291,43 +347,48 @@ class TabKeysApp:
         self.root.geometry(f"{w}x{h}+{x}+{y}")
 
     def _build_ui(self) -> None:
-        wrap = tk.Frame(self.root, bg=BG, padx=22, pady=18)
+        mono = "Cascadia Mono" if "Cascadia Mono" in tkfont.families(self.root) else "Consolas"
+        wrap = tk.Frame(self.root, bg=BG, padx=22, pady=20)
         wrap.pack(fill="both", expand=True)
 
         header = tk.Frame(wrap, bg=BG)
         header.pack(fill="x")
-        tk.Label(header, text="TabKeys", bg=BG, fg=INK, font=("Segoe UI", 17, "bold")).pack(side="left")
-        tk.Label(header, text=f"v{APP_VERSION}", bg=BG, fg=DIM, font=("Consolas", 9)).pack(side="left", padx=(8, 0), pady=(6, 0))
+        logo = tk.Canvas(header, width=32, height=22, bg=BG, highlightthickness=0)
+        logo.pack(side="left", pady=(3, 0))
+        _draw_logo(logo)
+        tk.Label(header, text="TabKeys", bg=BG, fg=INK, font=("Segoe UI", 17, "bold")).pack(side="left", padx=(9, 0))
+        tk.Label(header, text=f"v{APP_VERSION}", bg=BG, fg=DIM, font=(mono, 9)).pack(side="left", padx=(8, 0), pady=(6, 0))
         _make_btn(header, "Update", self.check_update).pack(side="right", padx=(6, 0))
         _make_btn(header, "Refresh", self.refresh_network).pack(side="right")
 
         live_row = tk.Frame(wrap, bg=BG)
-        live_row.pack(fill="x", pady=(6, 12))
+        live_row.pack(fill="x", pady=(7, 14))
         self.status_dot = tk.Canvas(live_row, width=10, height=10, bg=BG, highlightthickness=0)
         self.status_dot.pack(side="left", pady=(1, 0))
         self.dot_id = self.status_dot.create_oval(1, 1, 9, 9, fill=DIM, outline="")
-        self.status_label = tk.Label(live_row, text="Waiting for tablet", bg=BG, fg=DIM, font=("Segoe UI", 9))
-        self.status_label.pack(side="left", padx=(6, 0))
+        self.status_label = tk.Label(live_row, text="Waiting for tablet to scan QR", bg=BG, fg=DIM, font=("Segoe UI", 9))
+        self.status_label.pack(side="left", padx=(7, 0))
 
-        mono = "Cascadia Mono" if "Cascadia Mono" in tkfont.families(self.root) else "Consolas"
-        pin_bar = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=9)
+        pin_bar = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=10)
         pin_bar.pack(fill="x")
         tk.Label(pin_bar, text="PIN", bg=SURFACE, fg=DIM, font=("Segoe UI", 9, "bold")).pack(side="left")
-        self.pin_label = tk.Label(pin_bar, text=self.pin, bg=SURFACE, fg=ACCENT, font=(mono, 20, "bold"))
-        self.pin_label.pack(side="left", padx=(10, 0))
+        self.pin_label = tk.Label(pin_bar, text=_format_pin(self.pin), bg=SURFACE, fg=ACCENT, font=(mono, 20, "bold"))
+        self.pin_label.pack(side="left", padx=(12, 0))
         _make_btn(pin_bar, "New", self.regenerate_pin).pack(side="right", padx=(6, 0))
         _make_btn(pin_bar, "Copy", self.copy_pin).pack(side="right")
 
         self.iface_bar = tk.Frame(wrap, bg=BG)
-        self.iface_bar.pack(fill="x", pady=(12, 8))
+        self.iface_bar.pack(fill="x", pady=(14, 8))
 
-        qr_card = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=18, pady=16)
+        qr_card = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=20, pady=18)
         qr_card.pack(fill="x")
-        self.qr_canvas = tk.Canvas(qr_card, width=236, height=236, bg="#ffffff", highlightthickness=0)
+        self.qr_canvas = tk.Canvas(qr_card, width=264, height=264, bg=SURFACE, highlightthickness=0, cursor="hand2")
         self.qr_canvas.pack()
-        self.url_label = tk.Label(qr_card, text="", bg=SURFACE, fg=INK, font=("Consolas", 10, "bold"))
-        self.url_label.pack(pady=(10, 2))
-        self.net_hint = tk.Label(qr_card, text="", bg=SURFACE, fg=DIM, font=("Segoe UI", 8), wraplength=340, justify="center")
+        self.qr_canvas.bind("<Button-1>", lambda _e: self.copy_url())
+        self.url_label = tk.Label(qr_card, text="", bg=SURFACE, fg=INK, font=(mono, 10, "bold"), cursor="hand2")
+        self.url_label.pack(pady=(12, 2))
+        self.url_label.bind("<Button-1>", lambda _e: self.copy_url())
+        self.net_hint = tk.Label(qr_card, text="", bg=SURFACE, fg=DIM, font=("Segoe UI", 8), wraplength=320, justify="center")
         self.net_hint.pack()
 
         opts = tk.Frame(wrap, bg=BG)
@@ -353,7 +414,7 @@ class TabKeysApp:
         _make_btn(actions, "Copy URL", self.copy_url).pack(side="left", padx=(0, 6))
         _make_btn(actions, "Received", self.open_received).pack(side="left", padx=(0, 6))
         _make_btn(actions, "Hide", self.hide).pack(side="left")
-        _make_btn(actions, "Quit", self.quit, primary=True).pack(side="right")
+        _make_btn(actions, "Quit", self.quit).pack(side="right")
 
     def _current_endpoint(self) -> dict[str, str]:
         if not self.endpoints:
@@ -365,6 +426,7 @@ class TabKeysApp:
         if self._flashing:
             return
         devices = self.httpd.auth.active_devices(10.0)
+        connected = bool(devices)
         if devices:
             if len(devices) == 1:
                 d = devices[0]
@@ -378,16 +440,19 @@ class TabKeysApp:
         else:
             self.status_label.configure(text="Waiting for tablet to scan QR", fg=DIM)
             self.status_dot.itemconfigure(self.dot_id, fill=DIM)
+        if connected != self._last_connected:
+            self._last_connected = connected
+            self._render_selected()
 
     def _update_net_hint(self) -> None:
         notes: list[str] = []
         if self.bt_connected:
             notes.append("Bluetooth PAN connected")
         elif self.bt_present:
-            notes.append("BT ready (turn on Bluetooth tethering on tablet, connect Access point, then Refresh)")
+            notes.append("BT ready (turn on Bluetooth tethering, connect Access point, then Refresh)")
         if self.httpd.bt_info:
             notes.append(f"RFCOMM {self.httpd.bt_info[0]} ch {self.httpd.bt_info[1]}")
-        self.net_hint.configure(text=" · ".join(notes) if notes else "Auto-pair link encoded in QR")
+        self.net_hint.configure(text=" · ".join(notes) if notes else "Scan with TabKeys app or click QR to copy link")
 
     def _poll_clients(self) -> None:
         self._update_status_line()
@@ -397,7 +462,8 @@ class TabKeysApp:
         ep = self._current_endpoint()
         plain = f"http://{ep['ip']}:{self.port}/"
         full = f"{plain}?pin={self.pin}"
-        _draw_qr_canvas(self.qr_canvas, full)
+        bracket = OK if self._last_connected else ACCENT
+        _draw_qr_canvas(self.qr_canvas, full, bracket_color=bracket)
         self.url_label.configure(text=plain)
         for i, child in enumerate(self.iface_bar.winfo_children()):
             active = i == self.selected_idx
@@ -406,7 +472,6 @@ class TabKeysApp:
                 fg="#fffaf5" if active else INK,
             )
         self._update_net_hint()
-        self._update_status_line()
 
     def select_iface(self, idx: int) -> None:
         self.selected_idx = idx
@@ -428,9 +493,10 @@ class TabKeysApp:
         self.pin = new_pin
         self.controller.release_all()
         self.httpd.auth.rotate_pin(new_pin)
-        self.pin_label.configure(text=new_pin)
+        self.pin_label.configure(text=_format_pin(new_pin))
+        self._last_connected = False
         self._render_selected()
-        self._flash(f"New PIN {new_pin} — old sessions signed out")
+        self._flash(f"New PIN {_format_pin(new_pin)} — old sessions signed out")
 
     def toggle_autostart(self) -> None:
         try:

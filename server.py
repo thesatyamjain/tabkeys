@@ -510,7 +510,12 @@ def render_host_page(
   .kind {{
     font-size: 13px; font-weight: 700; color: #f2eee8; align-self: flex-start;
   }}
-  .qr {{ width: 100%; max-width: 240px; border-radius: 8px; overflow: hidden; background: #fff; }}
+  .qr {{
+    width: 100%; max-width: 256px; border-radius: 14px; overflow: hidden;
+    background: #fcfbf8; padding: 10px;
+    border: 2px solid #e05a2b;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  }}
   .qr svg {{ display: block; width: 100%; height: auto; }}
   .url {{
     color: #f2eee8; font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.0] - 2026-12-29
+
+### Added
+- Major Windows desktop app upgrade (`tray_win.py`, `server.py`): native Windows 11 dark title bar (`DwmSetWindowAttribute`), per-monitor DPI awareness, live green/dim connection status dot in header, one-click `New` PIN rotation (revokes old sessions and redraws QR), in-app `Start TabKeys when I sign in to Windows` toggle (`HKCU\...\Run` + `--minimized`), and smooth button hover states.
+
 ## [0.2.2] - 2026-12-29
 
 ### Added

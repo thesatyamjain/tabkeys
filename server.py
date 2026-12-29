@@ -159,6 +159,12 @@ class AuthState:
         with self._lock:
             return sum(1 for ts in self._sessions.values() if ts >= cutoff)
 
+    def rotate_pin(self, new_pin: str) -> None:
+        with self._lock:
+            self.pin = new_pin
+            self._sessions.clear()
+            self._failures.clear()
+
     def revoke(self, token: str | None) -> None:
         if not token:
             return

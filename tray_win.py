@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
+import secrets
 import sys
 import threading
 import tkinter as tk
 import webbrowser
+import winreg
 from ctypes import wintypes
-import ctypes
+from pathlib import Path
 
 from input_win import InputController
 import qr
@@ -39,20 +42,28 @@ LR_DEFAULTSIZE = 0x0040
 IDI_APPLICATION = 32512
 MB_OK = 0x00000000
 MB_ICONINFORMATION = 0x00000040
+DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+DWMWA_CAPTION_COLOR = 35
+RUN_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_REG_NAME = "TabKeys"
 
 ID_SHOW = 1001
 ID_COPY_PIN = 1002
-ID_OPEN_RECEIVED = 1003
-ID_CHECK_UPDATE = 1004
-ID_QUIT = 1005
+ID_NEW_PIN = 1003
+ID_OPEN_RECEIVED = 1004
+ID_CHECK_UPDATE = 1005
+ID_QUIT = 1006
 
 BG = "#1c1b19"
 SURFACE = "#23211e"
 SURFACE_HI = "#2e2b27"
+SURFACE_HOVER = "#3a3731"
 BORDER = "#3a3731"
 INK = "#f2eee8"
 DIM = "#a8a196"
 ACCENT = "#e05a2b"
+ACCENT_HOVER = "#eb6737"
+OK = "#4cd964"
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -89,6 +100,61 @@ class NOTIFYICONDATAW(ctypes.Structure):
         ("szInfoTitle", wintypes.WCHAR * 64),
         ("dwInfoFlags", wintypes.DWORD),
     ]
+
+
+def _enable_dpi_awareness() -> None:
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
+def _apply_dark_titlebar(root: tk.Tk) -> None:
+    try:
+        root.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
+        if not hwnd:
+            hwnd = root.winfo_id()
+        dwm = ctypes.windll.dwmapi
+        val = ctypes.c_int(1)
+        dwm.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(val), ctypes.sizeof(val))
+        # COLORREF is 0x00BBGGRR for #1c1b19 -> 0x00191b1c
+        caption_color = ctypes.c_int(0x00191B1C)
+        dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(caption_color), ctypes.sizeof(caption_color))
+    except Exception:
+        pass
+
+
+def _autostart_command() -> str:
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}" --minimized'
+    vbs = Path(server.APP_DIR) / "TabKeys.vbs"
+    if vbs.exists():
+        return f'wscript.exe "{vbs}"'
+    return f'"{sys.executable}" "{Path(__file__).resolve()}" --minimized'
+
+
+def _is_autostart_enabled() -> bool:
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_REG_PATH, 0, winreg.KEY_READ) as key:
+            winreg.QueryValueEx(key, RUN_REG_NAME)
+            return True
+    except OSError:
+        return False
+
+
+def _set_autostart(enabled: bool) -> None:
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_REG_PATH, 0, winreg.KEY_SET_VALUE) as key:
+        if enabled:
+            winreg.SetValueEx(key, RUN_REG_NAME, 0, winreg.REG_SZ, _autostart_command())
+        else:
+            try:
+                winreg.DeleteValue(key, RUN_REG_NAME)
+            except FileNotFoundError:
+                pass
 
 
 def _setup_win32():
@@ -161,15 +227,15 @@ def _draw_qr_canvas(canvas: tk.Canvas, text: str, box_size: int = 236, margin: i
 
 def _make_btn(parent: tk.Widget, text: str, cmd, primary: bool = False) -> tk.Button:
     bg = ACCENT if primary else SURFACE_HI
+    hover = ACCENT_HOVER if primary else SURFACE_HOVER
     fg = "#fffaf5" if primary else INK
-    active = "#c84c21" if primary else "#3a3731"
-    return tk.Button(
+    btn = tk.Button(
         parent,
         text=text,
         command=cmd,
         bg=bg,
         fg=fg,
-        activebackground=active,
+        activebackground=hover,
         activeforeground=fg,
         relief="flat",
         bd=0,
@@ -178,6 +244,9 @@ def _make_btn(parent: tk.Widget, text: str, cmd, primary: bool = False) -> tk.Bu
         font=("Segoe UI", 9, "bold"),
         cursor="hand2",
     )
+    btn.bind("<Enter>", lambda _e: btn.configure(bg=hover) if str(btn.cget("bg")) != ACCENT or primary else None)
+    btn.bind("<Leave>", lambda _e: btn.configure(bg=bg) if str(btn.cget("bg")) != ACCENT or primary else None)
+    return btn
 
 
 class TabKeysApp:
@@ -205,8 +274,10 @@ class TabKeysApp:
                 pass
 
         self.root.protocol("WM_DELETE_WINDOW", self.hide)
+        self.autostart_var = tk.BooleanVar(value=_is_autostart_enabled())
         self._build_ui()
         self.refresh_network()
+        _apply_dark_titlebar(self.root)
         self._center()
         self._poll_clients()
 
@@ -229,19 +300,20 @@ class TabKeysApp:
         _make_btn(header, "Update", self.check_update).pack(side="right", padx=(6, 0))
         _make_btn(header, "Refresh", self.refresh_network).pack(side="right")
 
-        tk.Label(
-            wrap,
-            text="Scan the QR code with your tablet camera (same Wi-Fi, Bluetooth, or USB).",
-            bg=BG,
-            fg=DIM,
-            font=("Segoe UI", 9),
-            anchor="w",
-        ).pack(fill="x", pady=(4, 12))
+        live_row = tk.Frame(wrap, bg=BG)
+        live_row.pack(fill="x", pady=(6, 12))
+        self.status_dot = tk.Canvas(live_row, width=10, height=10, bg=BG, highlightthickness=0)
+        self.status_dot.pack(side="left", pady=(1, 0))
+        self.dot_id = self.status_dot.create_oval(1, 1, 9, 9, fill=DIM, outline="")
+        self.status_label = tk.Label(live_row, text="Waiting for tablet", bg=BG, fg=DIM, font=("Segoe UI", 9))
+        self.status_label.pack(side="left", padx=(6, 0))
 
         pin_bar = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=9)
         pin_bar.pack(fill="x")
-        tk.Label(pin_bar, text="Pairing PIN", bg=SURFACE, fg=DIM, font=("Segoe UI", 9)).pack(side="left")
-        tk.Label(pin_bar, text=self.pin, bg=SURFACE, fg=ACCENT, font=("Consolas", 18, "bold")).pack(side="left", padx=(12, 0))
+        tk.Label(pin_bar, text="PIN", bg=SURFACE, fg=DIM, font=("Segoe UI", 9, "bold")).pack(side="left")
+        self.pin_label = tk.Label(pin_bar, text=self.pin, bg=SURFACE, fg=ACCENT, font=("Consolas", 18, "bold"))
+        self.pin_label.pack(side="left", padx=(10, 0))
+        _make_btn(pin_bar, "New", self.regenerate_pin).pack(side="right", padx=(6, 0))
         _make_btn(pin_bar, "Copy", self.copy_pin).pack(side="right")
 
         self.iface_bar = tk.Frame(wrap, bg=BG)
@@ -253,14 +325,32 @@ class TabKeysApp:
         self.qr_canvas.pack()
         self.url_label = tk.Label(qr_card, text="", bg=SURFACE, fg=INK, font=("Consolas", 10, "bold"))
         self.url_label.pack(pady=(10, 2))
-        self.status_label = tk.Label(qr_card, text="", bg=SURFACE, fg=DIM, font=("Segoe UI", 8), wraplength=340, justify="center")
-        self.status_label.pack()
+        self.net_hint = tk.Label(qr_card, text="", bg=SURFACE, fg=DIM, font=("Segoe UI", 8), wraplength=340, justify="center")
+        self.net_hint.pack()
+
+        opts = tk.Frame(wrap, bg=BG)
+        opts.pack(fill="x", pady=(12, 0))
+        tk.Checkbutton(
+            opts,
+            text="Start TabKeys when I sign in to Windows",
+            variable=self.autostart_var,
+            command=self.toggle_autostart,
+            bg=BG,
+            fg=DIM,
+            activebackground=BG,
+            activeforeground=INK,
+            selectcolor=SURFACE,
+            font=("Segoe UI", 9),
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2",
+        ).pack(side="left")
 
         actions = tk.Frame(wrap, bg=BG)
-        actions.pack(fill="x", pady=(14, 0))
+        actions.pack(fill="x", pady=(12, 0))
         _make_btn(actions, "Copy URL", self.copy_url).pack(side="left", padx=(0, 6))
-        _make_btn(actions, "Received Folder", self.open_received).pack(side="left", padx=(0, 6))
-        _make_btn(actions, "Hide to Tray", self.hide).pack(side="left")
+        _make_btn(actions, "Received", self.open_received).pack(side="left", padx=(0, 6))
+        _make_btn(actions, "Hide", self.hide).pack(side="left")
         _make_btn(actions, "Quit", self.quit, primary=True).pack(side="right")
 
     def _current_endpoint(self) -> dict[str, str]:
@@ -275,16 +365,21 @@ class TabKeysApp:
         clients = self.httpd.auth.active_clients(10.0)
         if clients > 0:
             label = "Tablet connected" if clients == 1 else f"{clients} tablets connected"
-            self.status_label.configure(text=label, fg="#4cd964")
-            return
-        notes: list[str] = ["Waiting for tablet"]
+            self.status_label.configure(text=label, fg=OK)
+            self.status_dot.itemconfigure(self.dot_id, fill=OK)
+        else:
+            self.status_label.configure(text="Waiting for tablet to scan QR", fg=DIM)
+            self.status_dot.itemconfigure(self.dot_id, fill=DIM)
+
+    def _update_net_hint(self) -> None:
+        notes: list[str] = []
         if self.bt_connected:
-            notes.append("Bluetooth PAN ready")
+            notes.append("Bluetooth PAN connected")
         elif self.bt_present:
-            notes.append("BT tethering not connected")
+            notes.append("BT ready (turn on Bluetooth tethering on tablet, connect Access point, then Refresh)")
         if self.httpd.bt_info:
             notes.append(f"RFCOMM {self.httpd.bt_info[0]} ch {self.httpd.bt_info[1]}")
-        self.status_label.configure(text=" · ".join(notes), fg=DIM)
+        self.net_hint.configure(text=" · ".join(notes) if notes else "Auto-pair link encoded in QR")
 
     def _poll_clients(self) -> None:
         self._update_status_line()
@@ -302,6 +397,7 @@ class TabKeysApp:
                 bg=ACCENT if active else SURFACE_HI,
                 fg="#fffaf5" if active else INK,
             )
+        self._update_net_hint()
         self._update_status_line()
 
     def select_iface(self, idx: int) -> None:
@@ -315,9 +411,26 @@ class TabKeysApp:
         for child in self.iface_bar.winfo_children():
             child.destroy()
         for i, ep in enumerate(self.endpoints):
-            btn = _make_btn(self.iface_bar, f"{ep['label']}", lambda idx=i: self.select_iface(idx))
+            btn = _make_btn(self.iface_bar, ep["label"], lambda idx=i: self.select_iface(idx))
             btn.pack(side="left", padx=(0, 6))
         self._render_selected()
+
+    def regenerate_pin(self) -> None:
+        new_pin = f"{secrets.randbelow(1_000_000):06d}"
+        self.pin = new_pin
+        self.controller.release_all()
+        self.httpd.auth.rotate_pin(new_pin)
+        self.pin_label.configure(text=new_pin)
+        self._render_selected()
+        self._flash(f"New PIN {new_pin} — old sessions signed out")
+
+    def toggle_autostart(self) -> None:
+        try:
+            _set_autostart(bool(self.autostart_var.get()))
+            self._flash("Auto-start enabled" if self.autostart_var.get() else "Auto-start disabled")
+        except OSError as exc:
+            self.autostart_var.set(_is_autostart_enabled())
+            self._flash(f"Could not update startup: {exc}")
 
     def _flash(self, message: str) -> None:
         self._flashing = True
@@ -366,9 +479,9 @@ class TabKeysApp:
                     None,
                     "Could not read GitHub Releases directly (the repository may be private).\n\nOpen the Releases page in your browser?",
                     "TabKeys Update",
-                    0x04 | MB_ICONINFORMATION,  # MB_YESNO
+                    0x04 | MB_ICONINFORMATION,
                 )
-                if ans == 6:  # IDYES
+                if ans == 6:
                     webbrowser.open(info.get("page_url", RELEASES_PAGE_URL))
             return
 
@@ -412,6 +525,7 @@ class TabKeysApp:
     def show(self) -> None:
         self.root.deiconify()
         self.root.lift()
+        _apply_dark_titlebar(self.root)
         try:
             self.root.focus_force()
         except tk.TclError:
@@ -426,7 +540,7 @@ class TabKeysApp:
         self.root.quit()
 
 
-def _start_tray_thread(app: TabKeysApp, pin: str):
+def _start_tray_thread(app: TabKeysApp):
     u32, k32, shell32 = _setup_win32()
     state = {"hwnd": None, "nid": None}
 
@@ -441,7 +555,8 @@ def _start_tray_thread(app: TabKeysApp, pin: str):
         def show_menu(hwnd: int) -> None:
             menu = u32.CreatePopupMenu()
             u32.AppendMenuW(menu, MF_STRING, ID_SHOW, "Show TabKeys")
-            u32.AppendMenuW(menu, MF_STRING, ID_COPY_PIN, f"Copy PIN ({pin})")
+            u32.AppendMenuW(menu, MF_STRING, ID_COPY_PIN, f"Copy PIN ({app.pin})")
+            u32.AppendMenuW(menu, MF_STRING, ID_NEW_PIN, "New PIN (Sign out tablets)")
             u32.AppendMenuW(menu, MF_STRING, ID_OPEN_RECEIVED, "Open Received Folder")
             u32.AppendMenuW(menu, MF_STRING, ID_CHECK_UPDATE, "Check for Updates")
             u32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
@@ -459,12 +574,17 @@ def _start_tray_thread(app: TabKeysApp, pin: str):
                 elif lparam == WM_LBUTTONDBLCLK:
                     app.root.after(0, app.show)
                 return 0
+            if msg == WM_SHOW_TABKEYS:
+                app.root.after(0, app.show)
+                return 0
             if msg == WM_COMMAND:
                 cmd = wparam & 0xFFFF
                 if cmd == ID_SHOW:
                     app.root.after(0, app.show)
                 elif cmd == ID_COPY_PIN:
                     app.root.after(0, app.copy_pin)
+                elif cmd == ID_NEW_PIN:
+                    app.root.after(0, app.regenerate_pin)
                 elif cmd == ID_OPEN_RECEIVED:
                     app.root.after(0, app.open_received)
                 elif cmd == ID_CHECK_UPDATE:
@@ -472,9 +592,6 @@ def _start_tray_thread(app: TabKeysApp, pin: str):
                     app.root.after(50, app.check_update)
                 elif cmd == ID_QUIT:
                     app.root.after(0, app.quit)
-                return 0
-            if msg == WM_SHOW_TABKEYS:
-                app.root.after(0, app.show)
                 return 0
             if msg == WM_DESTROY:
                 u32.PostQuitMessage(0)
@@ -494,7 +611,7 @@ def _start_tray_thread(app: TabKeysApp, pin: str):
         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP
         nid.uCallbackMessage = WM_TRAYICON
         nid.hIcon = hicon
-        nid.szTip = f"TabKeys (PIN {pin})"
+        nid.szTip = f"TabKeys v{APP_VERSION}"
         shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
         state["hwnd"] = hwnd
         state["nid"] = nid
@@ -519,7 +636,9 @@ def main() -> int:
     if sys.platform != "win32":
         return server.main() or 0
 
+    _enable_dpi_awareness()
     port = int(os.environ.get("TABKEYS_PORT", "8765"))
+    start_minimized = "--minimized" in sys.argv
     u32, k32, _ = _setup_win32()
     # Hide the console only when Explorer spawned a dedicated one for tray_win.py.
     if not getattr(sys, "frozen", False):
@@ -528,6 +647,7 @@ def main() -> int:
             pids = (wintypes.DWORD * 2)()
             if k32.GetConsoleProcessList(pids, 2) == 1:
                 u32.ShowWindow(con, 0)
+
     pin = server.resolve_pin()
     controller = InputController()
     try:
@@ -563,8 +683,10 @@ def main() -> int:
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
     app = TabKeysApp(httpd, controller, pin, port)
-    stop_tray = _start_tray_thread(app, pin)
+    stop_tray = _start_tray_thread(app)
     app.on_quit_callback = stop_tray
+    if start_minimized:
+        app.hide()
 
     try:
         app.root.mainloop()

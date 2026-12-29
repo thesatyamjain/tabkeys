@@ -330,6 +330,25 @@ class ServerIntegrationTests(unittest.TestCase):
         st, _, _ = self._request("POST", "/api/input", {"type": "key", "code": "Enter"}, headers=auth)
         self.assertEqual(st, 401)
 
+    def test_rotate_pin_revokes_sessions_and_resets_failures(self) -> None:
+        _, data, _ = self._request("POST", "/api/pair", {"pin": self.pin})
+        old_token = data["token"]
+        for _ in range(5):
+            self._request("POST", "/api/pair", {"pin": "000000"})
+        st, _, _ = self._request("POST", "/api/pair", {"pin": self.pin})
+        self.assertEqual(st, 429)
+
+        self.httpd.auth.rotate_pin("918273")
+        # Old session is invalidated immediately.
+        st, _, _ = self._request("POST", "/api/input", {"type": "key", "code": "Enter"}, headers={"X-TabKeys-Token": old_token})
+        self.assertEqual(st, 401)
+        # Old PIN fails, rate limit was cleared, new PIN pairs cleanly.
+        st, _, _ = self._request("POST", "/api/pair", {"pin": self.pin})
+        self.assertEqual(st, 401)
+        st, data, _ = self._request("POST", "/api/pair", {"pin": "918273"})
+        self.assertEqual(st, 200)
+        self.assertTrue(data["token"])
+
     def test_clipboard_and_upload(self) -> None:
         # Filename sanitization
         self.assertEqual(server.sanitize_filename("../../evil.png"), "evil.png")

@@ -433,7 +433,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.2.2"
+        private const val APP_VERSION = "0.3.0"
         private const val RELEASES_API = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest"
         private const val RELEASES_PAGE = "https://github.com/thesatyamjain/tabkeys/releases/latest"
         private const val KEY_URL = "pc_url"

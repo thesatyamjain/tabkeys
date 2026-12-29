@@ -115,6 +115,7 @@ impl AuthState {
     pub fn try_pair(&self, ip: &str, candidate: &str, device: &str) -> (Option<String>, u64) {
         let now = Instant::now();
         let mut g = self.inner.lock().unwrap();
+        let pin_match = constant_time_eq(candidate.as_bytes(), g.pin.as_bytes());
         let dq = Self::prune_failures(&mut g.failures, ip, now);
         if dq.len() >= MAX_FAILED_PER_WINDOW {
             let elapsed = now.duration_since(*dq.front().unwrap());
@@ -122,7 +123,7 @@ impl AuthState {
             return (None, retry);
         }
 
-        if !constant_time_eq(candidate.as_bytes(), g.pin.as_bytes()) {
+        if !pin_match {
             dq.push_back(now);
             return (None, 0);
         }

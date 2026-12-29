@@ -547,15 +547,22 @@ class ServerIntegrationTests(unittest.TestCase):
                 head.extend(_struct.pack("!H", n))
             s.sendall(bytes(head) + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(payload)))
 
-        def recv_text(s: _sock.socket) -> dict:
-            hdr = s.recv(2)
-            self.assertEqual(hdr[0] & 0x0F, ws_util.OP_TEXT)
-            length = hdr[1] & 0x7F
+        def recv_text(s: _sock.socket, buf: bytearray) -> dict:
+            while len(buf) < 2:
+                buf.extend(s.recv(1024))
+            hdr0, hdr1 = buf[0], buf[1]
+            del buf[:2]
+            self.assertEqual(hdr0 & 0x0F, ws_util.OP_TEXT)
+            length = hdr1 & 0x7F
             if length == 126:
-                length = _struct.unpack("!H", s.recv(2))[0]
-            data = b""
-            while len(data) < length:
-                data += s.recv(length - len(data))
+                while len(buf) < 2:
+                    buf.extend(s.recv(1024))
+                length = _struct.unpack("!H", bytes(buf[:2]))[0]
+                del buf[:2]
+            while len(buf) < length:
+                buf.extend(s.recv(1024))
+            data = bytes(buf[:length])
+            del buf[:length]
             return json.loads(data.decode("utf-8"))
 
         # Unauthenticated WS upgrade rejected with 401.
@@ -584,22 +591,24 @@ class ServerIntegrationTests(unittest.TestCase):
             resp = b""
             while b"\r\n\r\n" not in resp:
                 resp += s.recv(1024)
-            self.assertIn(b"101 Switching Protocols", resp)
-            self.assertIn(b"s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", resp)
-            ready = recv_text(s)
+            head, tail = resp.split(b"\r\n\r\n", 1)
+            self.assertIn(b"101 Switching Protocols", head)
+            self.assertIn(b"s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", head)
+            rx = bytearray(tail)
+            ready = recv_text(s, rx)
             self.assertEqual(ready["type"], "ready")
 
             send_masked_text(s, json.dumps({"type": "ping"}))
-            self.assertEqual(recv_text(s)["type"], "pong")
+            self.assertEqual(recv_text(s, rx)["type"], "pong")
 
             send_masked_text(s, json.dumps({"type": "key", "code": "K", "mods": []}))
             send_masked_text(s, json.dumps({"type": "ping"}))
-            self.assertEqual(recv_text(s)["type"], "pong")
+            self.assertEqual(recv_text(s, rx)["type"], "pong")
             self.assertIn(("key", "K", ()), self.controller.recorded)
 
             self.httpd.auth.rotate_pin("112233")
             send_masked_text(s, json.dumps({"type": "ping"}))
-            self.assertEqual(recv_text(s)["type"], "unpaired")
+            self.assertEqual(recv_text(s, rx)["type"], "unpaired")
         finally:
             s.close()
 

@@ -241,7 +241,7 @@ impl InputController {
     }
 
     pub fn set_modifier(&self, name: &str, down: bool) -> Result<(), String> {
-        let code = mod_key(name).ok_or("Invalid modifier")?;
+        let _code = mod_key(name).ok_or("Invalid modifier")?;
         {
             let mut held = self.held.lock().unwrap();
             if down {
@@ -257,14 +257,14 @@ impl InputController {
         }
         #[cfg(all(windows, not(test)))]
         {
-            let (vk, ext) = key_lookup(code).unwrap();
+            let (vk, ext) = key_lookup(_code).unwrap();
             send_vk(vk, ext, !down)?;
         }
         Ok(())
     }
 
     pub fn tap_key(&self, code: &str, mods: &[String]) -> Result<(), String> {
-        let (vk, ext) = key_lookup(code).ok_or("Invalid key code")?;
+        let (_vk, _ext) = key_lookup(code).ok_or("Invalid key code")?;
         #[cfg(test)]
         {
             self.recorded
@@ -289,9 +289,9 @@ impl InputController {
             if !to_press.is_empty() {
                 std::thread::sleep(Duration::from_millis(8));
             }
-            send_vk(vk, ext, false)?;
+            send_vk(_vk, _ext, false)?;
             std::thread::sleep(Duration::from_millis(8));
-            send_vk(vk, ext, true)?;
+            send_vk(_vk, _ext, true)?;
             if !to_press.is_empty() {
                 std::thread::sleep(Duration::from_millis(8));
             }

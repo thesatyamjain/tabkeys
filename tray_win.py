@@ -1,16 +1,16 @@
-"""Silent Windows system-tray launcher for TabKeys (pure stdlib ctypes, no console)."""
+"""Native Windows desktop app + system-tray controller for TabKeys (pure stdlib)."""
 
 from __future__ import annotations
 
-import ctypes
 import os
 import sys
 import threading
-import webbrowser
+import tkinter as tk
 from ctypes import wintypes
-from pathlib import Path
+import ctypes
 
 from input_win import InputController
+import qr
 import server
 
 WM_DESTROY = 0x0002
@@ -25,9 +25,6 @@ NIM_DELETE = 0x00000002
 NIF_MESSAGE = 0x00000001
 NIF_ICON = 0x00000002
 NIF_TIP = 0x00000004
-NIF_INFO = 0x00000010
-NIIF_INFO = 0x00000001
-
 MF_STRING = 0x00000000
 MF_SEPARATOR = 0x00000800
 TPM_BOTTOMALIGN = 0x0020
@@ -39,10 +36,18 @@ IDI_APPLICATION = 32512
 MB_OK = 0x00000000
 MB_ICONINFORMATION = 0x00000040
 
-ID_OPEN_QR = 1001
+ID_SHOW = 1001
 ID_COPY_PIN = 1002
 ID_OPEN_RECEIVED = 1003
 ID_QUIT = 1004
+
+BG = "#1c1b19"
+SURFACE = "#23211e"
+SURFACE_HI = "#2e2b27"
+BORDER = "#3a3731"
+INK = "#f2eee8"
+DIM = "#a8a196"
+ACCENT = "#e05a2b"
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -113,6 +118,8 @@ def _setup_win32():
         ctypes.c_int, wintypes.HWND, wintypes.LPVOID,
     )
     u32.PostQuitMessage.argtypes = (ctypes.c_int,)
+    u32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+    u32.PostMessageW.restype = wintypes.BOOL
     u32.DestroyWindow.argtypes = (wintypes.HWND,)
     u32.GetMessageW.argtypes = (ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
     u32.TranslateMessage.argtypes = (ctypes.POINTER(wintypes.MSG),)
@@ -123,21 +130,306 @@ def _setup_win32():
     return u32, k32, shell32
 
 
+def _draw_qr_canvas(canvas: tk.Canvas, text: str, box_size: int = 236, margin: int = 4) -> None:
+    canvas.delete("all")
+    mat = qr.make_qr_matrix(text)
+    n = len(mat)
+    total = n + margin * 2
+    cell = box_size / total
+    canvas.create_rectangle(0, 0, box_size, box_size, fill="#ffffff", outline="")
+    for r, row in enumerate(mat):
+        y0 = (r + margin) * cell
+        y1 = y0 + cell
+        for c, val in enumerate(row):
+            if val:
+                x0 = (c + margin) * cell
+                x1 = x0 + cell
+                canvas.create_rectangle(x0, y0, x1 + 0.35, y1 + 0.35, fill="#111111", outline="")
+
+
+def _make_btn(parent: tk.Widget, text: str, cmd, primary: bool = False) -> tk.Button:
+    bg = ACCENT if primary else SURFACE_HI
+    fg = "#fffaf5" if primary else INK
+    active = "#c84c21" if primary else "#3a3731"
+    return tk.Button(
+        parent,
+        text=text,
+        command=cmd,
+        bg=bg,
+        fg=fg,
+        activebackground=active,
+        activeforeground=fg,
+        relief="flat",
+        bd=0,
+        padx=12,
+        pady=7,
+        font=("Segoe UI", 9, "bold"),
+        cursor="hand2",
+    )
+
+
+class TabKeysApp:
+    def __init__(self, httpd: server.TabKeysServer, controller: InputController, pin: str, port: int) -> None:
+        self.httpd = httpd
+        self.controller = controller
+        self.pin = pin
+        self.port = port
+        self.endpoints: list[dict[str, str]] = []
+        self.selected_idx = 0
+        self.bt_present = False
+        self.bt_connected = False
+        self.on_quit_callback = None
+
+        self.root = tk.Tk()
+        self.root.title("TabKeys")
+        self.root.configure(bg=BG)
+        self.root.resizable(False, False)
+        ico = server.STATIC_DIR / "tabkeys.ico"
+        if ico.exists():
+            try:
+                self.root.iconbitmap(str(ico))
+            except tk.TclError:
+                pass
+
+        self.root.protocol("WM_DELETE_WINDOW", self.hide)
+        self._build_ui()
+        self.refresh_network()
+        self._center()
+
+    def _center(self) -> None:
+        self.root.update_idletasks()
+        w = self.root.winfo_reqwidth()
+        h = self.root.winfo_reqheight()
+        x = (self.root.winfo_screenwidth() - w) // 2
+        y = max(40, (self.root.winfo_screenheight() - h) // 2)
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
+
+    def _build_ui(self) -> None:
+        wrap = tk.Frame(self.root, bg=BG, padx=22, pady=18)
+        wrap.pack(fill="both", expand=True)
+
+        header = tk.Frame(wrap, bg=BG)
+        header.pack(fill="x")
+        tk.Label(header, text="TabKeys", bg=BG, fg=INK, font=("Segoe UI", 17, "bold")).pack(side="left")
+        _make_btn(header, "Refresh", self.refresh_network).pack(side="right")
+
+        tk.Label(
+            wrap,
+            text="Scan the QR code with your tablet camera (same Wi-Fi, Bluetooth, or USB).",
+            bg=BG,
+            fg=DIM,
+            font=("Segoe UI", 9),
+            anchor="w",
+        ).pack(fill="x", pady=(4, 12))
+
+        pin_bar = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=9)
+        pin_bar.pack(fill="x")
+        tk.Label(pin_bar, text="Pairing PIN", bg=SURFACE, fg=DIM, font=("Segoe UI", 9)).pack(side="left")
+        tk.Label(pin_bar, text=self.pin, bg=SURFACE, fg=ACCENT, font=("Consolas", 18, "bold")).pack(side="left", padx=(12, 0))
+        _make_btn(pin_bar, "Copy", self.copy_pin).pack(side="right")
+
+        self.iface_bar = tk.Frame(wrap, bg=BG)
+        self.iface_bar.pack(fill="x", pady=(12, 8))
+
+        qr_card = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=18, pady=16)
+        qr_card.pack(fill="x")
+        self.qr_canvas = tk.Canvas(qr_card, width=236, height=236, bg="#ffffff", highlightthickness=0)
+        self.qr_canvas.pack()
+        self.url_label = tk.Label(qr_card, text="", bg=SURFACE, fg=INK, font=("Consolas", 10, "bold"))
+        self.url_label.pack(pady=(10, 2))
+        self.status_label = tk.Label(qr_card, text="", bg=SURFACE, fg=DIM, font=("Segoe UI", 8), wraplength=340, justify="center")
+        self.status_label.pack()
+
+        actions = tk.Frame(wrap, bg=BG)
+        actions.pack(fill="x", pady=(14, 0))
+        _make_btn(actions, "Copy URL", self.copy_url).pack(side="left", padx=(0, 6))
+        _make_btn(actions, "Received Folder", self.open_received).pack(side="left", padx=(0, 6))
+        _make_btn(actions, "Hide to Tray", self.hide).pack(side="left")
+        _make_btn(actions, "Quit", self.quit, primary=True).pack(side="right")
+
+    def _current_endpoint(self) -> dict[str, str]:
+        if not self.endpoints:
+            return {"ip": "127.0.0.1", "label": "Local", "iface": ""}
+        idx = min(self.selected_idx, len(self.endpoints) - 1)
+        return self.endpoints[idx]
+
+    def _render_selected(self) -> None:
+        ep = self._current_endpoint()
+        plain = f"http://{ep['ip']}:{self.port}/"
+        full = f"{plain}?pin={self.pin}"
+        _draw_qr_canvas(self.qr_canvas, full)
+        self.url_label.configure(text=plain)
+        for i, child in enumerate(self.iface_bar.winfo_children()):
+            active = i == self.selected_idx
+            child.configure(
+                bg=ACCENT if active else SURFACE_HI,
+                fg="#fffaf5" if active else INK,
+            )
+
+        notes: list[str] = []
+        if self.bt_connected:
+            notes.append("Bluetooth PAN connected")
+        elif self.bt_present:
+            notes.append("Bluetooth ready (enable Bluetooth tethering on tablet, connect Access point, then Refresh)")
+        if self.httpd.bt_info:
+            notes.append(f"RFCOMM {self.httpd.bt_info[0]} ch {self.httpd.bt_info[1]}")
+        self.status_label.configure(text=" · ".join(notes) if notes else "Auto-pair link encoded in QR")
+
+    def select_iface(self, idx: int) -> None:
+        self.selected_idx = idx
+        self._render_selected()
+
+    def refresh_network(self) -> None:
+        self.endpoints, self.bt_present, self.bt_connected = server.detect_network_info()
+        if self.selected_idx >= len(self.endpoints):
+            self.selected_idx = 0
+        for child in self.iface_bar.winfo_children():
+            child.destroy()
+        for i, ep in enumerate(self.endpoints):
+            btn = _make_btn(self.iface_bar, f"{ep['label']}", lambda idx=i: self.select_iface(idx))
+            btn.pack(side="left", padx=(0, 6))
+        self._render_selected()
+
+    def _flash(self, message: str) -> None:
+        self.status_label.configure(text=message)
+        self.root.after(1800, self._render_selected)
+
+    def copy_pin(self) -> None:
+        try:
+            self.controller.set_clipboard_text(self.pin)
+            self._flash(f"Copied PIN {self.pin}")
+        except OSError:
+            self._flash("Clipboard busy — try again")
+
+    def copy_url(self) -> None:
+        ep = self._current_endpoint()
+        url = f"http://{ep['ip']}:{self.port}/?pin={self.pin}"
+        try:
+            self.controller.set_clipboard_text(url)
+            self._flash("Copied auto-pair URL")
+        except OSError:
+            self._flash("Clipboard busy — try again")
+
+    def open_received(self) -> None:
+        self.httpd.received_dir.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(self.httpd.received_dir))
+
+    def show(self) -> None:
+        self.root.deiconify()
+        self.root.lift()
+        try:
+            self.root.focus_force()
+        except tk.TclError:
+            pass
+
+    def hide(self) -> None:
+        self.root.withdraw()
+
+    def quit(self) -> None:
+        if self.on_quit_callback:
+            self.on_quit_callback()
+        self.root.quit()
+
+
+def _start_tray_thread(app: TabKeysApp, pin: str):
+    u32, k32, shell32 = _setup_win32()
+    state = {"hwnd": None, "nid": None}
+
+    def run_tray() -> None:
+        ico_path = server.STATIC_DIR / "tabkeys.ico"
+        hicon = None
+        if ico_path.exists():
+            hicon = u32.LoadImageW(None, str(ico_path), IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
+        if not hicon:
+            hicon = u32.LoadIconW(None, ctypes.cast(IDI_APPLICATION, wintypes.LPCWSTR))
+
+        def show_menu(hwnd: int) -> None:
+            menu = u32.CreatePopupMenu()
+            u32.AppendMenuW(menu, MF_STRING, ID_SHOW, "Show TabKeys")
+            u32.AppendMenuW(menu, MF_STRING, ID_COPY_PIN, f"Copy PIN ({pin})")
+            u32.AppendMenuW(menu, MF_STRING, ID_OPEN_RECEIVED, "Open Received Folder")
+            u32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
+            u32.AppendMenuW(menu, MF_STRING, ID_QUIT, "Quit TabKeys")
+            pt = wintypes.POINT()
+            u32.GetCursorPos(ctypes.byref(pt))
+            u32.SetForegroundWindow(hwnd)
+            u32.TrackPopupMenu(menu, TPM_BOTTOMALIGN | TPM_LEFTALIGN, pt.x, pt.y, 0, hwnd, None)
+            u32.DestroyMenu(menu)
+
+        def wnd_proc(hwnd, msg, wparam, lparam):
+            if msg == WM_TRAYICON:
+                if lparam == WM_RBUTTONUP:
+                    show_menu(hwnd)
+                elif lparam == WM_LBUTTONDBLCLK:
+                    app.root.after(0, app.show)
+                return 0
+            if msg == WM_COMMAND:
+                cmd = wparam & 0xFFFF
+                if cmd == ID_SHOW:
+                    app.root.after(0, app.show)
+                elif cmd == ID_COPY_PIN:
+                    app.root.after(0, app.copy_pin)
+                elif cmd == ID_OPEN_RECEIVED:
+                    app.root.after(0, app.open_received)
+                elif cmd == ID_QUIT:
+                    app.root.after(0, app.quit)
+                return 0
+            if msg == WM_DESTROY:
+                u32.PostQuitMessage(0)
+                return 0
+            return u32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+        proc = WNDPROC(wnd_proc)
+        hinst = k32.GetModuleHandleW(None)
+        cls_name = "TabKeysTrayWindow"
+        wc = WNDCLASSW(lpfnWndProc=proc, hInstance=hinst, lpszClassName=cls_name)
+        u32.RegisterClassW(ctypes.byref(wc))
+        hwnd = u32.CreateWindowExW(0, cls_name, "TabKeys", 0, 0, 0, 0, 0, None, None, hinst, None)
+        nid = NOTIFYICONDATAW()
+        nid.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
+        nid.hWnd = hwnd
+        nid.uID = 1
+        nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP
+        nid.uCallbackMessage = WM_TRAYICON
+        nid.hIcon = hicon
+        nid.szTip = f"TabKeys (PIN {pin})"
+        shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
+        state["hwnd"] = hwnd
+        state["nid"] = nid
+
+        msg = wintypes.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            u32.TranslateMessage(ctypes.byref(msg))
+            u32.DispatchMessageW(ctypes.byref(msg))
+        shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(nid))
+
+    t = threading.Thread(target=run_tray, daemon=True)
+    t.start()
+
+    def stop_tray() -> None:
+        if state["hwnd"]:
+            u32.PostMessageW(state["hwnd"], WM_DESTROY, 0, 0)
+
+    return stop_tray
+
+
 def main() -> int:
     if sys.platform != "win32":
         return server.main() or 0
 
     port = int(os.environ.get("TABKEYS_PORT", "8765"))
-    host_url = f"http://127.0.0.1:{port}/host"
-    u32, k32, shell32 = _setup_win32()
-
+    u32, _, _ = _setup_win32()
     pin = server.resolve_pin()
     controller = InputController()
     try:
         httpd = server.TabKeysServer(("0.0.0.0", port), pin, controller)
     except OSError:
-        u32.MessageBoxW(None, f"TabKeys is already running on port {port}.\nOpening the QR pairing page.", "TabKeys", MB_OK | MB_ICONINFORMATION)
-        webbrowser.open(host_url)
+        u32.MessageBoxW(
+            None,
+            f"TabKeys is already running on port {port}.\nDouble-click the TabKeys tray icon to show it.",
+            "TabKeys",
+            MB_OK | MB_ICONINFORMATION,
+        )
         return 0
 
     bt_server = None
@@ -155,85 +447,16 @@ def main() -> int:
     except OSError:
         bt_server = None
 
-    srv_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    srv_thread.start()
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
-    ico_path = server.STATIC_DIR / "tabkeys.ico"
-    hicon = None
-    if ico_path.exists():
-        hicon = u32.LoadImageW(None, str(ico_path), IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
-    if not hicon:
-        hicon = u32.LoadIconW(None, ctypes.cast(IDI_APPLICATION, wintypes.LPCWSTR))
+    app = TabKeysApp(httpd, controller, pin, port)
+    stop_tray = _start_tray_thread(app, pin)
+    app.on_quit_callback = stop_tray
 
-    def show_menu(hwnd: int) -> None:
-        menu = u32.CreatePopupMenu()
-        u32.AppendMenuW(menu, MF_STRING, ID_OPEN_QR, "Open QR Pairing Page")
-        u32.AppendMenuW(menu, MF_STRING, ID_COPY_PIN, f"Copy PIN ({pin})")
-        u32.AppendMenuW(menu, MF_STRING, ID_OPEN_RECEIVED, "Open Received Folder")
-        u32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
-        u32.AppendMenuW(menu, MF_STRING, ID_QUIT, "Quit TabKeys")
-        pt = wintypes.POINT()
-        u32.GetCursorPos(ctypes.byref(pt))
-        u32.SetForegroundWindow(hwnd)
-        u32.TrackPopupMenu(menu, TPM_BOTTOMALIGN | TPM_LEFTALIGN, pt.x, pt.y, 0, hwnd, None)
-        u32.DestroyMenu(menu)
-
-    def wnd_proc(hwnd, msg, wparam, lparam):
-        if msg == WM_TRAYICON:
-            if lparam == WM_RBUTTONUP:
-                show_menu(hwnd)
-            elif lparam == WM_LBUTTONDBLCLK:
-                webbrowser.open(host_url)
-            return 0
-        if msg == WM_COMMAND:
-            cmd = wparam & 0xFFFF
-            if cmd == ID_OPEN_QR:
-                webbrowser.open(host_url)
-            elif cmd == ID_COPY_PIN:
-                try:
-                    controller.set_clipboard_text(pin)
-                except OSError:
-                    pass
-            elif cmd == ID_OPEN_RECEIVED:
-                httpd.received_dir.mkdir(parents=True, exist_ok=True)
-                os.startfile(str(httpd.received_dir))
-            elif cmd == ID_QUIT:
-                u32.DestroyWindow(hwnd)
-            return 0
-        if msg == WM_DESTROY:
-            u32.PostQuitMessage(0)
-            return 0
-        return u32.DefWindowProcW(hwnd, msg, wparam, lparam)
-
-    proc = WNDPROC(wnd_proc)
-    hinst = k32.GetModuleHandleW(None)
-    cls_name = "TabKeysTrayWindow"
-    wc = WNDCLASSW(lpfnWndProc=proc, hInstance=hinst, lpszClassName=cls_name)
-    u32.RegisterClassW(ctypes.byref(wc))
-    hwnd = u32.CreateWindowExW(0, cls_name, "TabKeys", 0, 0, 0, 0, 0, None, None, hinst, None)
-
-    nid = NOTIFYICONDATAW()
-    nid.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
-    nid.hWnd = hwnd
-    nid.uID = 1
-    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_INFO
-    nid.uCallbackMessage = WM_TRAYICON
-    nid.hIcon = hicon
-    nid.szTip = f"TabKeys (PIN {pin})"
-    nid.szInfoTitle = "TabKeys is running"
-    nid.szInfo = f"PIN: {pin} — double-click tray icon to show QR."
-    nid.dwInfoFlags = NIIF_INFO
-    shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
-
-    webbrowser.open(host_url)
-
-    msg = wintypes.MSG()
     try:
-        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-            u32.TranslateMessage(ctypes.byref(msg))
-            u32.DispatchMessageW(ctypes.byref(msg))
+        app.root.mainloop()
     finally:
-        shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(nid))
+        stop_tray()
         if bt_server:
             bt_server.stop()
         controller.release_all()

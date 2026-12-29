@@ -36,6 +36,9 @@
 ### Fixed
 - Avoided slow PowerShell subprocess inside `ServerIntegrationTests` `/host` test (passed stub `lan_ips`) and dropped deprecated `android-actions/setup-android@v3` in favor of preinstalled `$ANDROID_HOME` `sdkmanager`.
 
+### Changed
+- Replaced Chrome `/host` launch in `tray_win.py` with TabKeys' own native dark Windows window (`tkinter` + crisp vector QR canvas, interface switcher, `Copy PIN`, `Copy URL`, `Received Folder`, `Hide to Tray`, and `Quit`).
+
 ### Added
 - `Smart pair cursor` toggle inside the `Options` menu (persisted in `localStorage`) to enable or disable automatic `ArrowLeft` cursor centering for paired coding symbols (`{}`, `[]`, `()`, `""`, `''`, `` `` ``) in the `Vibe` tab.
 - `Photorealistic UI` toggle inside the `Options` menu (default off, persisted in `localStorage`) applying a pure-CSS brushed anodized aluminum deck, CNC-milled keyboard well, sculpted concave keycaps with subtle backlight sheen, tactile `F`/`J` ridges, glowing `caps lock` LED, and chamfered trackpad surface in both dark and light themes.

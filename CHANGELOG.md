@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.0] - 2026-12-29
 
 ### Added
 - Initial TabKeys Windows server (`server.py`, `input_win.py`, `start.bat`) using Python stdlib and Win32 `SendInput`.
@@ -37,7 +37,7 @@
 - Avoided slow PowerShell subprocess inside `ServerIntegrationTests` `/host` test (passed stub `lan_ips`) and dropped deprecated `android-actions/setup-android@v3` in favor of preinstalled `$ANDROID_HOME` `sdkmanager`.
 - Added `CREATE_NO_WINDOW` to PowerShell network detection in `server.py` and single-instance window activation (`FindWindowW` + `WM_SHOW_TABKEYS`) in `tray_win.py` so re-launching `TabKeys.exe` brings the existing window forward instead of piling up background processes.
 - Auto-hid the dedicated console window in `tray_win.py` when double-clicked directly via `python.exe` (uses `GetConsoleProcessList == 1` so existing terminals stay visible).
-- Added `v*` tag trigger to `.github/workflows/build.yml` to publish versioned GitHub Releases (`TabKeys vX.Y.Z`) with auto-generated notes, and tagged `v1.0.0`.
+- Added `v*` tag trigger to `.github/workflows/build.yml` to publish versioned GitHub Releases (`TabKeys vX.Y.Z`) with auto-generated notes, and switched to the `v0` series (`v0.1.0`).
 
 ### Changed
 - Replaced Chrome `/host` launch in `tray_win.py` with TabKeys' own native dark Windows window (`tkinter` + crisp vector QR canvas, interface switcher, `Copy PIN`, `Copy URL`, `Received Folder`, `Hide to Tray`, and `Quit`).

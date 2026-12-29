@@ -554,7 +554,7 @@ class _SegmentedControl(tk.Frame):
 
 
 class TabKeysApp:
-    def __init__(self, httpd: server.TabKeysServer, controller: InputController, pin: str, port: int) -> None:
+    def __init__(self, httpd: server.TabKeysServer, controller: InputController, pin: str, port: int, start_minimized: bool = False) -> None:
         self.httpd = httpd
         self.controller = controller
         self.pin = pin
@@ -571,6 +571,8 @@ class TabKeysApp:
         self._ota_after_id: str | None = None
 
         self.root = tk.Tk()
+        # Stay hidden until the dark UI and network scan finish (no 200x200 white flash).
+        self.root.withdraw()
         self.root.title(f"TabKeys v{APP_VERSION}")
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
@@ -586,8 +588,14 @@ class TabKeysApp:
         self.autostart_var = tk.BooleanVar(value=_is_autostart_enabled())
         self._build_ui()
         self.refresh_network()
-        _apply_dark_titlebar(self.root)
         self._center()
+        self.root.update_idletasks()
+        if not start_minimized:
+            self.root.attributes("-alpha", 0.0)
+            self.root.deiconify()
+            _apply_dark_titlebar(self.root)
+            self.root.update()
+            self.root.attributes("-alpha", 1.0)
         self._poll_clients()
 
     def _sc(self, px: int) -> int:
@@ -1224,11 +1232,9 @@ def main() -> int:
 
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
-    app = TabKeysApp(httpd, controller, pin, port)
+    app = TabKeysApp(httpd, controller, pin, port, start_minimized=start_minimized)
     stop_tray = _start_tray_thread(app)
     app.on_quit_callback = stop_tray
-    if start_minimized:
-        app.hide()
 
     try:
         app.root.mainloop()

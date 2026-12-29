@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.12] - 2026-12-29
+
+### Fixed
+- Eliminated the brief small white blank window on Windows app launch (`tray_win.py`): withdrew `tk.Tk()` immediately until UI build, network detection, centering, and dark title bar finish, then revealed cleanly at alpha `0 -> 1` (and kept `--minimized` startup completely hidden).
+
 ## [0.4.11] - 2026-12-29
 
 ### Changed

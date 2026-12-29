@@ -136,8 +136,18 @@ class MainActivity : Activity() {
                     request: WebResourceRequest,
                     error: WebResourceError
                 ) {
-                    if (request.isForMainFrame) {
-                        showConnect("Cannot reach PC. Check URL, Wi-Fi/Bluetooth, and TabKeys on PC.")
+                    if (request.isForMainFrame && webView.visibility == View.VISIBLE) {
+                        val target = prefs.getString(KEY_URL, "") ?: ""
+                        showConnect(null)
+                        showScanFeedback(
+                            success = false,
+                            titleText = "Connection Lost",
+                            detailText = "Could not reach your PC.\nCheck Wi-Fi/Bluetooth and that TabKeys is open.",
+                            retryLabel = "Retry",
+                            doneLabel = "Back",
+                            onRetry = { if (target.isNotEmpty()) openUrl(target) else discoverPcs() },
+                            onDone = { discoverPcs() }
+                        )
                     }
                 }
             }
@@ -669,7 +679,14 @@ class MainActivity : Activity() {
                 initiateScan()
             }
         } catch (t: Throwable) {
-            showConnect("QR scanner failed: ${t.javaClass.simpleName}: ${t.message ?: "unavailable"}")
+            showScanFeedback(
+                success = false,
+                titleText = "Scanner Unavailable",
+                detailText = "${t.javaClass.simpleName}: ${t.message ?: "Could not open camera."}",
+                retryLabel = "Try Again",
+                doneLabel = "Back",
+                onRetry = { launchQrScanner() }
+            )
         }
     }
 
@@ -682,7 +699,14 @@ class MainActivity : Activity() {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 launchQrScanner()
             } else {
-                showConnect("Camera permission is required to scan the QR code.")
+                showScanFeedback(
+                    success = false,
+                    titleText = "Camera Permission Needed",
+                    detailText = "Allow camera access to scan the QR code on your PC.",
+                    retryLabel = "Try Again",
+                    doneLabel = "Back",
+                    onRetry = { startQrScan() }
+                )
             }
             return
         }
@@ -770,7 +794,14 @@ class MainActivity : Activity() {
                 if (!isNewer(tag, APP_VERSION)) {
                     runOnUiThread {
                         updating = false
-                        if (!silent) statusView.text = "Up to date (v$APP_VERSION)"
+                        if (!silent) {
+                            statusView.text = "Up to date (v$APP_VERSION)"
+                            showScanFeedback(
+                                success = true,
+                                titleText = "Up to Date",
+                                detailText = "TabKeys v$APP_VERSION is the latest version."
+                            )
+                        }
                     }
                     return@thread
                 }
@@ -797,7 +828,18 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     updating = false
-                    if (!silent) statusView.text = "Update check failed: ${e.message ?: "offline"}"
+                    if (!silent) {
+                        val msg = e.message ?: "offline"
+                        statusView.text = "Update check failed: $msg"
+                        showScanFeedback(
+                            success = false,
+                            titleText = "Update Check Failed",
+                            detailText = msg,
+                            retryLabel = "Retry",
+                            doneLabel = "Close",
+                            onRetry = { checkForUpdate(statusView, silent = false) }
+                        )
+                    }
                 }
             }
         }
@@ -872,7 +914,16 @@ class MainActivity : Activity() {
             part.delete()
             runOnUiThread {
                 updating = false
-                statusView.text = "Update failed: ${e.message ?: "download error"}"
+                val msg = e.message ?: "download error"
+                statusView.text = "Update failed: $msg"
+                showScanFeedback(
+                    success = false,
+                    titleText = "Update Failed",
+                    detailText = msg,
+                    retryLabel = "Retry",
+                    doneLabel = "Close",
+                    onRetry = { checkForUpdate(statusView, silent = false) }
+                )
             }
         }
     }
@@ -882,11 +933,20 @@ class MainActivity : Activity() {
             pendingInstallApk = apkFile
             pendingStatusView = statusView
             statusView.text = "Allow TabKeys to install updates, then return."
-            val permIntent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:$packageName")
+            showScanFeedback(
+                success = false,
+                titleText = "Install Permission Needed",
+                detailText = "Enable \"Install unknown apps\" for TabKeys, then press Back to finish updating.",
+                retryLabel = "Open Settings",
+                doneLabel = "Cancel",
+                onRetry = {
+                    val permIntent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivityForResult(permIntent, REQ_INSTALL_PERM)
+                }
             )
-            startActivityForResult(permIntent, REQ_INSTALL_PERM)
             return
         }
         try {
@@ -898,7 +958,16 @@ class MainActivity : Activity() {
             statusView.text = "Opening installer..."
             startActivity(intent)
         } catch (e: Exception) {
-            statusView.text = "Install failed: ${e.message ?: "installer unavailable"}"
+            val msg = e.message ?: "installer unavailable"
+            statusView.text = "Install failed: $msg"
+            showScanFeedback(
+                success = false,
+                titleText = "Install Failed",
+                detailText = msg,
+                retryLabel = "Retry",
+                doneLabel = "Close",
+                onRetry = { launchApkInstaller(apkFile, statusView) }
+            )
         }
     }
 
@@ -1007,6 +1076,8 @@ class MainActivity : Activity() {
         success: Boolean,
         titleText: String,
         detailText: String,
+        retryLabel: String = "Scan Again",
+        doneLabel: String = "Back",
         onRetry: (() -> Unit)? = null,
         onDone: (() -> Unit)? = null
     ) {
@@ -1048,7 +1119,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
             }
             val backBtn = Button(this).apply {
-                text = "Back"
+                text = doneLabel
                 isAllCaps = false
                 textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
@@ -1062,7 +1133,7 @@ class MainActivity : Activity() {
                 }
             }
             val retryBtn = Button(this).apply {
-                text = "Scan Again"
+                text = retryLabel
                 isAllCaps = false
                 textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
@@ -1227,7 +1298,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.4.5"
+        private const val APP_VERSION = "0.4.6"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

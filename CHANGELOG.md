@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.6] - 2026-12-29
+
+### Added
+- Reused the native success/failure feedback overlay across every key Android flow (`MainActivity.kt`):
+  - **Connection Lost** (`Retry` / `Back`) on WebView errors.
+  - **Camera Permission Needed** (`Try Again` / `Back`) and **Scanner Unavailable**.
+  - **Up to Date** (green card on manual check), **Update Check Failed** / **Update Failed** (`Retry` / `Close`), **Install Permission Needed** (`Open Settings` / `Cancel`), and **Install Failed**.
+
 ## [0.4.5] - 2026-12-29
 
 ### Added

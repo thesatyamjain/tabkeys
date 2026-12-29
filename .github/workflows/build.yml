@@ -21,38 +21,18 @@ jobs:
       - name: Run Python tests
         run: python -m unittest discover -s tests -v
 
-      - name: Build TabKeys.exe (onedir installer + onefile portable)
+      - name: Build TabKeys.exe (Python fallback portable)
         shell: pwsh
         run: |
           python -m pip install --upgrade pip pyinstaller
-          pyinstaller --noconfirm --clean --onedir --noconsole --name TabKeys --icon static\tabkeys.ico --add-data "static;static" --hidden-import bt_server --hidden-import updater --hidden-import version --hidden-import ws_util tray_win.py
           pyinstaller --noconfirm --clean --onefile --noconsole --name TabKeys-portable --icon static\tabkeys.ico --add-data "static;static" --hidden-import bt_server --hidden-import updater --hidden-import version --hidden-import ws_util tray_win.py
           Move-Item -Force dist\TabKeys-portable.exe dist\TabKeys.exe
 
-      - name: Build Windows Installer (Inno Setup)
-        shell: pwsh
-        run: |
-          $ver = python -c "import version; print(version.APP_VERSION)"
-          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-          if (-not $iscc) {
-            $default = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-            if (Test-Path $default) { $iscc = $default }
-          } else {
-            $iscc = $iscc.Source
-          }
-          if (-not $iscc) {
-            choco install innosetup -y --no-progress
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-          & $iscc "/DMyAppVersion=$ver" installer.iss
-
-      - name: Upload TabKeys Windows binaries
+      - name: Upload TabKeys Python binary
         uses: actions/upload-artifact@v4
         with:
           name: TabKeys-Windows-exe
-          path: |
-            dist/TabKeys.exe
-            dist/TabKeys-Setup-v*.exe
+          path: dist/TabKeys.exe
 
   android-apk:
     runs-on: ubuntu-latest
@@ -134,11 +114,32 @@ jobs:
         working-directory: rust
         run: cargo build --release
 
-      - name: Upload TabKeys Rust binary
+      - name: Build Windows Installer (Rust Inno Setup)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -Force rust\target\release\TabKeys-rust.exe dist\TabKeys-rust.exe
+          $ver = (Select-String -Path version.py -Pattern 'APP_VERSION\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $default = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $default) { $iscc = $default }
+          } else {
+            $iscc = $iscc.Source
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DMyAppVersion=$ver" installer.iss
+
+      - name: Upload TabKeys Rust binaries
         uses: actions/upload-artifact@v4
         with:
           name: TabKeys-Windows-rust
-          path: rust/target/release/TabKeys-rust.exe
+          path: |
+            rust/target/release/TabKeys-rust.exe
+            dist/TabKeys-Setup-v*.exe
 
   publish-release:
     needs: [windows-exe, windows-rust, android-apk]

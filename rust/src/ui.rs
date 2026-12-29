@@ -1,5 +1,6 @@
 use crate::auth::generate_pin;
 use crate::server::{detect_network_info, AppContext, Endpoint};
+use crate::tray::{self, TrayEvent, TrayHandle};
 use crate::updater::{self, UpdateInfo};
 use crate::version::APP_VERSION;
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, RichText, Rounding, Sense, Stroke, Vec2};
@@ -58,14 +59,18 @@ pub struct TabKeysApp {
     flash: Option<(String, String, Instant)>,
     ota: Arc<Mutex<OtaState>>,
     dark_caption_applied: bool,
+    minimized_pending: bool,
+    quitting: bool,
+    tray: TrayHandle,
     qr_cache_url: String,
     qr_cache_n: usize,
     qr_cache_bits: Vec<bool>,
 }
 
 impl TabKeysApp {
-    pub fn new(ctx: Arc<AppContext>) -> Self {
+    pub fn new(ctx: Arc<AppContext>, egui_ctx: egui::Context, start_minimized: bool) -> Self {
         let (endpoints, bt_present, bt_connected) = detect_network_info();
+        let tray = tray::start_tray(format!("TabKeys v{APP_VERSION}"), egui_ctx);
         Self {
             ctx,
             endpoints,
@@ -76,10 +81,29 @@ impl TabKeysApp {
             flash: None,
             ota: Arc::new(Mutex::new(OtaState::Idle)),
             dark_caption_applied: false,
+            minimized_pending: start_minimized,
+            quitting: false,
+            tray,
             qr_cache_url: String::new(),
             qr_cache_n: 0,
             qr_cache_bits: Vec::new(),
         }
+    }
+
+    fn hide_to_tray(&self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+    }
+
+    fn show_from_tray(&self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
+
+    fn quit_app(&mut self, ctx: &egui::Context) {
+        self.quitting = true;
+        self.tray.stop();
+        self.ctx.controller.release_all();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
     fn current_ep(&self) -> Endpoint {
@@ -185,7 +209,17 @@ impl TabKeysApp {
                 Ok(path) => {
                     *ota.lock().unwrap() = OtaState::Installing;
                     #[cfg(windows)]
-                    let _ = updater::apply_exe_update(&path);
+                    {
+                        let is_installed = std::env::current_exe()
+                            .ok()
+                            .and_then(|p| p.parent().map(|d| d.join("unins000.exe").exists()))
+                            .unwrap_or(false);
+                        if is_installed {
+                            let _ = updater::launch_installer_update(&path);
+                        } else {
+                            let _ = updater::apply_exe_update(&path);
+                        }
+                    }
                     #[cfg(not(windows))]
                     let _ = path;
                     thread::sleep(Duration::from_millis(450));
@@ -323,6 +357,34 @@ impl eframe::App for TabKeysApp {
             apply_dark_titlebar(frame);
             self.dark_caption_applied = true;
         }
+        if self.minimized_pending {
+            self.minimized_pending = false;
+            self.hide_to_tray(ctx);
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.hide_to_tray(ctx);
+        }
+        while let Ok(ev) = self.tray.rx.try_recv() {
+            match ev {
+                TrayEvent::Show => self.show_from_tray(ctx),
+                TrayEvent::CopyPin => {
+                    let pin = self.ctx.auth.pin();
+                    let fmt = if pin.len() == 6 { format!("{} {}", &pin[..3], &pin[3..]) } else { pin.clone() };
+                    self.copy_text(&pin, "PIN copied", &format!("{fmt} on clipboard"));
+                }
+                TrayEvent::NewPin => self.rotate_pin(),
+                TrayEvent::OpenReceived => {
+                    let _ = std::fs::create_dir_all(&self.ctx.received_dir);
+                    let _ = std::process::Command::new("explorer").arg(&self.ctx.received_dir).spawn();
+                }
+                TrayEvent::CheckUpdate => {
+                    self.show_from_tray(ctx);
+                    self.start_update_check();
+                }
+                TrayEvent::Quit => self.quit_app(ctx),
+            }
+        }
         ctx.request_repaint_after(Duration::from_millis(500));
 
         let mut visuals = egui::Visuals::dark();
@@ -371,8 +433,10 @@ impl eframe::App for TabKeysApp {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui_btn(ui, "Quit", false, true).clicked() {
-                            self.ctx.controller.release_all();
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            self.quit_app(ctx);
+                        }
+                        if ui_btn(ui, "Hide", false, false).clicked() {
+                            self.hide_to_tray(ctx);
                         }
                         if ui_btn(ui, "Received", false, false).clicked() {
                             let _ = std::fs::create_dir_all(&self.ctx.received_dir);
@@ -654,7 +718,7 @@ fn set_autostart(enabled: bool) -> Result<(), String> {
     let (key, _) = hkcu.create_subkey(RUN_REG_PATH).map_err(|e| e.to_string())?;
     if enabled {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        key.set_value(RUN_REG_NAME, &format!("\"{}\"", exe.display()))
+        key.set_value(RUN_REG_NAME, &format!("\"{}\" --minimized", exe.display()))
             .map_err(|e| e.to_string())?;
     } else {
         let _ = key.delete_value(RUN_REG_NAME);

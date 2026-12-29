@@ -3,6 +3,7 @@
 mod auth;
 mod input_win;
 mod server;
+mod tray;
 mod ui;
 mod updater;
 mod version;
@@ -67,11 +68,13 @@ fn main() -> eframe::Result<()> {
     let ctx_srv = Arc::clone(&ctx);
     thread::spawn(move || run_http_server(listener, ctx_srv));
 
+    let start_minimized = std::env::args().any(|a| a == "--minimized");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([625.0, 369.0])
             .with_resizable(false)
             .with_maximize_button(false)
+            .with_visible(!start_minimized)
             .with_title(format!("TabKeys v{APP_VERSION}")),
         ..Default::default()
     };
@@ -80,7 +83,7 @@ fn main() -> eframe::Result<()> {
     let res = eframe::run_native(
         "TabKeys",
         options,
-        Box::new(move |_cc| Ok(Box::new(ui::TabKeysApp::new(app_ctx)))),
+        Box::new(move |cc| Ok(Box::new(ui::TabKeysApp::new(app_ctx, cc.egui_ctx.clone(), start_minimized)))),
     );
     stop_discovery.store(true, Ordering::Relaxed);
     ctx.controller.release_all();

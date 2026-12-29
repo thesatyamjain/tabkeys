@@ -105,11 +105,20 @@ pub fn check_for_update() -> UpdateInfo {
     let tag = body.tag_name.unwrap_or_default();
     let latest = tag.trim_start_matches('v').to_string();
     let page_url = body.html_url.unwrap_or_else(|| RELEASES_PAGE_URL.into());
+    let is_installed = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("unins000.exe").exists()))
+        .unwrap_or(false);
     let mut exe_url = None;
     let mut exe_digest = None;
     for a in body.assets.unwrap_or_default() {
         let name = a.name.unwrap_or_default().to_ascii_lowercase();
-        if name.contains("rust") && name.ends_with(".exe") {
+        if is_installed && name.contains("setup") && name.ends_with(".exe") {
+            exe_url = a.browser_download_url;
+            exe_digest = a.digest;
+            break;
+        }
+        if !is_installed && name.contains("rust") && name.ends_with(".exe") {
             exe_url = a.browser_download_url;
             exe_digest = a.digest;
             break;
@@ -193,6 +202,15 @@ pub fn download_verified_asset<F: FnMut(u64, u64)>(
         let _ = fs::remove_file(&tmp);
     }
     res
+}
+
+#[cfg(windows)]
+pub fn launch_installer_update(setup_exe: &Path) -> Result<(), String> {
+    std::process::Command::new(setup_exe)
+        .args(["/VERYSILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS", "/NORESTART"])
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[cfg(windows)]

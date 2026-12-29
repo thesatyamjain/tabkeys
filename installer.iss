@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.5.1"
+  #define MyAppVersion "0.6.0"
 #endif
 
 [Setup]
@@ -30,13 +30,13 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Name: "startup"; Description: "Start TabKeys automatically when I sign in to Windows"; GroupDescription: "Startup:"; Flags: unchecked
 
 [Files]
-Source: "dist\TabKeys\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\TabKeys-rust.exe"; DestDir: "{app}"; DestName: "TabKeys.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\TabKeys"; Filename: "{app}\TabKeys.exe"
 Name: "{group}\Uninstall TabKeys"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\TabKeys"; Filename: "{app}\TabKeys.exe"; Tasks: desktopicon
-Name: "{userstartup}\TabKeys"; Filename: "{app}\TabKeys.exe"; Tasks: startup
+Name: "{userstartup}\TabKeys"; Filename: "{app}\TabKeys.exe"; Parameters: "--minimized"; Tasks: startup
 
 [Run]
 Filename: "{app}\TabKeys.exe"; Description: "Launch TabKeys"; Flags: nowait postinstall skipifsilent

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.0] - 2026-12-29
+
+### Changed
+- **Promoted the native Rust Windows host to the main `TabKeys-Setup-v0.6.0.exe` installer:**
+  - Added native Win32 system tray (`rust/src/tray.rs`): `Hide` button + window close (`X`) hide to tray, double-click restores, right-click menu (`Show`, `Copy PIN`, `New PIN`, `Open Received Folder`, `Check for Updates`, `Quit`), and `--minimized` sign-in startup flag.
+  - Embedded `static/tabkeys.ico` directly into the Windows PE executable via `winresource` (`rust/build.rs`).
+  - Replaced PowerShell adapter scan in `rust/src/server.rs` with native Win32 `iphlpapi.dll` `GetAdaptersAddresses` (`~9 ms`, zero subprocess, zero timeout — `Wi-Fi`, `Hotspot`, `USB`, `Bluetooth`, `bt_present`/`bt_connected`).
+  - Updated `rust/src/updater.rs` to self-update installed copies from `TabKeys-Setup-v*.exe` (`unins000.exe` check) and portable copies from `TabKeys-rust-v*.exe`.
+  - Updated `installer.iss` and `.github/workflows/build.yml` so `TabKeys-Setup-v0.6.0.exe` packages the single-file native Rust binary (`TabKeys.exe`), while keeping the Python portable `TabKeys-v0.6.0.exe` (with Bluetooth RFCOMM listener) as a release asset.
+
 ## [0.5.1] - 2026-12-29
 
 ### Fixed

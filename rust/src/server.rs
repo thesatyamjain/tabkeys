@@ -8,10 +8,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream, UdpSocket};
-#[cfg(windows)]
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -24,7 +21,6 @@ const MAX_CLIPBOARD_BODY_BYTES: usize = 256 * 1024;
 const MAX_CLIPBOARD_CHARS: usize = 50_000;
 const MAX_UPLOAD_BYTES: u64 = 200 * 1024 * 1024;
 const UPLOAD_CHUNK_BYTES: usize = 64 * 1024;
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Embed)]
 #[folder = "../static"]
@@ -166,94 +162,158 @@ pub fn get_hostname() -> String {
         .unwrap_or_else(|_| "TabKeys-PC".into())
 }
 
-pub fn detect_network_info() -> (Vec<Endpoint>, bool, bool) {
-    let mut endpoints = Vec::new();
-    let mut bt_present = false;
-    let mut bt_connected = false;
-
-    let ps = r#"
-$eps = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-  Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
-  Select-Object IPAddress, InterfaceAlias | ConvertTo-Json -Compress
-$bt = Get-NetAdapter -ErrorAction SilentlyContinue |
-  Where-Object { $_.InterfaceDescription -match 'Bluetooth' -or $_.Name -match 'Bluetooth' } |
-  Select-Object Status | ConvertTo-Json -Compress
-Write-Output "$eps`n$bt"
-"#;
-    #[cfg(windows)]
-    let out = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", ps])
-        .stdin(std::process::Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .output();
-    #[cfg(not(windows))]
-    let out: std::io::Result<std::process::Output> = Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "non-windows",
-    ));
-
-    if let Ok(output) = out {
-        let text = String::from_utf8_lossy(&output.stdout);
-        let mut lines = text.lines();
-        if let Some(ep_line) = lines.next() {
-            let parsed = serde_json::from_str::<serde_json::Value>(ep_line.trim()).ok();
-            let items: Vec<serde_json::Value> = match parsed {
-                Some(serde_json::Value::Array(arr)) => arr,
-                Some(obj @ serde_json::Value::Object(_)) => vec![obj],
-                _ => vec![],
-            };
-            for item in items {
-                let ip = item["IPAddress"].as_str().unwrap_or("").to_string();
-                let alias = item["InterfaceAlias"].as_str().unwrap_or("").to_string();
-                if ip.is_empty() || !is_private_ipv4(&ip) {
-                    continue;
-                }
-                let lower = alias.to_ascii_lowercase();
-                let label = if lower.contains("bluetooth") {
-                    "Bluetooth"
-                } else if lower.contains("local area connection*") || ip.starts_with("192.168.137.") {
-                    "Hotspot"
-                } else if lower.contains("usb") || lower.contains("rndis") || lower.contains("remote ndis") {
-                    "USB"
-                } else if lower.contains("wi-fi") || lower.contains("wifi") || lower.contains("wireless") {
-                    "Wi-Fi"
-                } else if lower.contains("ethernet") {
-                    "Ethernet"
-                } else {
-                    "LAN"
-                };
-                if !endpoints.iter().any(|e: &Endpoint| e.ip == ip) {
-                    endpoints.push(Endpoint {
-                        ip,
-                        label: label.to_string(),
-                    });
-                }
-            }
+#[cfg(windows)]
+fn wide_ptr_to_string(ptr: *const u16) -> String {
+    if ptr.is_null() {
+        return String::new();
+    }
+    let mut len = 0;
+    unsafe {
+        while *ptr.add(len) != 0 {
+            len += 1;
         }
-        if let Some(bt_line) = lines.next() {
-            let parsed = serde_json::from_str::<serde_json::Value>(bt_line.trim()).ok();
-            let items: Vec<serde_json::Value> = match parsed {
-                Some(serde_json::Value::Array(arr)) => arr,
-                Some(obj @ serde_json::Value::Object(_)) => vec![obj],
-                _ => vec![],
-            };
-            for item in items {
-                bt_present = true;
-                if item["Status"].as_str().unwrap_or("").eq_ignore_ascii_case("up") {
-                    bt_connected = true;
-                }
-            }
-        }
+        String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len))
+    }
+}
+
+#[cfg(windows)]
+fn detect_windows_adapters() -> (Vec<Endpoint>, bool, bool) {
+    #[repr(C)]
+    struct SocketAddress {
+        lp_sockaddr: *const u8,
+        i_sockaddr_length: i32,
+    }
+    #[repr(C)]
+    struct UnicastAddr {
+        length: u32,
+        flags: u32,
+        next: *const UnicastAddr,
+        address: SocketAddress,
+    }
+    #[repr(C)]
+    struct AdapterAddr {
+        length: u32,
+        if_index: u32,
+        next: *const AdapterAddr,
+        adapter_name: *const u8,
+        first_unicast_address: *const UnicastAddr,
+        first_anycast_address: *const u8,
+        first_multicast_address: *const u8,
+        first_dns_server_address: *const u8,
+        dns_suffix: *const u16,
+        description: *const u16,
+        friendly_name: *const u16,
+        physical_address: [u8; 8],
+        physical_address_length: u32,
+        flags: u32,
+        mtu: u32,
+        if_type: u32,
+        oper_status: i32,
+    }
+    #[link(name = "iphlpapi")]
+    extern "system" {
+        fn GetAdaptersAddresses(
+            family: u32,
+            flags: u32,
+            reserved: *const core::ffi::c_void,
+            adapter_addresses: *mut u8,
+            size_pointer: *mut u32,
+        ) -> u32;
     }
 
-    // Prioritize Wi-Fi > Hotspot > USB > Bluetooth > Ethernet > LAN
+    const AF_INET: u32 = 2;
+    const GAA_SKIP: u32 = 0x0002 | 0x0004 | 0x0008;
+    const ERROR_BUFFER_OVERFLOW: u32 = 111;
+    const IF_OPER_STATUS_UP: i32 = 1;
+    const IF_TYPE_IEEE80211: u32 = 71;
+
+    let mut size: u32 = 16384;
+    let mut buf = vec![0u8; size as usize];
+    let mut ret = unsafe { GetAdaptersAddresses(AF_INET, GAA_SKIP, std::ptr::null(), buf.as_mut_ptr(), &mut size) };
+    if ret == ERROR_BUFFER_OVERFLOW {
+        buf.resize(size as usize, 0);
+        ret = unsafe { GetAdaptersAddresses(AF_INET, GAA_SKIP, std::ptr::null(), buf.as_mut_ptr(), &mut size) };
+    }
+    if ret != 0 {
+        return (Vec::new(), false, false);
+    }
+
+    let mut endpoints: Vec<Endpoint> = Vec::new();
+    let mut bt_present = false;
+    let mut bt_connected = false;
+    let mut ptr = buf.as_ptr() as *const AdapterAddr;
+    while !ptr.is_null() {
+        let ad = unsafe { &*ptr };
+        let iface = wide_ptr_to_string(ad.friendly_name);
+        let desc = wide_ptr_to_string(ad.description);
+        let lower = format!("{iface} {desc}").to_ascii_lowercase();
+        if lower.contains("bluetooth") {
+            bt_present = true;
+            if ad.oper_status == IF_OPER_STATUS_UP {
+                bt_connected = true;
+            }
+        }
+        if ad.oper_status == IF_OPER_STATUS_UP {
+            let mut u = ad.first_unicast_address;
+            while !u.is_null() {
+                let ua = unsafe { &*u };
+                if !ua.address.lp_sockaddr.is_null() && ua.address.i_sockaddr_length >= 8 {
+                    let raw = unsafe { std::slice::from_raw_parts(ua.address.lp_sockaddr, 8) };
+                    let family = u16::from_le_bytes([raw[0], raw[1]]);
+                    if family == AF_INET as u16 {
+                        let ip_v4 = Ipv4Addr::new(raw[4], raw[5], raw[6], raw[7]);
+                        let ip = ip_v4.to_string();
+                        if ip_v4.is_private()
+                            && !ip_v4.is_loopback()
+                            && !ip.starts_with("169.254.")
+                            && !endpoints.iter().any(|e| e.ip == ip)
+                        {
+                            let label = if lower.contains("bluetooth") {
+                                "Bluetooth"
+                            } else if ip.starts_with("192.168.137.")
+                                || lower.contains("local area connection*")
+                                || lower.contains("wi-fi direct")
+                            {
+                                "Hotspot"
+                            } else if ad.if_type == IF_TYPE_IEEE80211
+                                || lower.contains("wi-fi")
+                                || lower.contains("wifi")
+                                || lower.contains("wireless")
+                            {
+                                "Wi-Fi"
+                            } else if lower.contains("usb") || lower.contains("rndis") {
+                                "USB"
+                            } else {
+                                "LAN"
+                            };
+                            endpoints.push(Endpoint {
+                                ip,
+                                label: label.to_string(),
+                            });
+                        }
+                    }
+                }
+                u = ua.next;
+            }
+        }
+        ptr = ad.next;
+    }
+    (endpoints, bt_present, bt_connected)
+}
+
+pub fn detect_network_info() -> (Vec<Endpoint>, bool, bool) {
+    #[cfg(windows)]
+    let (mut endpoints, bt_present, bt_connected) = detect_windows_adapters();
+    #[cfg(not(windows))]
+    let (mut endpoints, bt_present, bt_connected) = (Vec::<Endpoint>::new(), false, false);
+
+    // Prioritize Bluetooth > Wi-Fi > USB > Hotspot > LAN
     endpoints.sort_by_key(|e| match e.label.as_str() {
-        "Wi-Fi" => 0,
-        "Hotspot" => 1,
+        "Bluetooth" => 0,
+        "Wi-Fi" => 1,
         "USB" => 2,
-        "Bluetooth" => 3,
-        "Ethernet" => 4,
-        _ => 5,
+        "Hotspot" => 3,
+        _ => 4,
     });
 
     if endpoints.is_empty() {

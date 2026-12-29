@@ -11,13 +11,39 @@ android {
         applicationId = "com.tabkeys.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.3.5"
+        versionCode = 11
+        versionName = "0.3.6"
+    }
+
+    val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
+    val ksPass = System.getenv("ANDROID_KEYSTORE_PASSWORD")?.trim().orEmpty()
+    val ksAlias = System.getenv("ANDROID_KEY_ALIAS")?.trim().orEmpty()
+    val keyPass = System.getenv("ANDROID_KEY_PASSWORD")?.trim().orEmpty()
+    val hasPersistentKey = ksPath.isNotEmpty() && ksPass.isNotEmpty() && ksAlias.isNotEmpty() && keyPass.isNotEmpty() && file(ksPath).exists()
+
+    signingConfigs {
+        if (hasPersistentKey) {
+            create("tabkeys") {
+                storeFile = file(ksPath)
+                storeType = "PKCS12"
+                storePassword = ksPass
+                keyAlias = ksAlias
+                keyPassword = keyPass
+            }
+        }
     }
 
     buildTypes {
+        getByName("debug") {
+            if (hasPersistentKey) {
+                signingConfig = signingConfigs.getByName("tabkeys")
+            }
+        }
         release {
             isMinifyEnabled = false
+            if (hasPersistentKey) {
+                signingConfig = signingConfigs.getByName("tabkeys")
+            }
         }
     }
 

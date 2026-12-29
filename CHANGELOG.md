@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.6] - 2026-12-29
+
+### Fixed
+- Signed Android APKs with a persistent PKCS12 signing keystore stored in GitHub Actions Secrets (`android/app/build.gradle.kts`, `.github/workflows/build.yml`) instead of a random per-build debug key, fixing `App not installed as package conflicts with an existing package` on every future in-place APK update. Verified via `apksigner` in CI.
+
 ## [0.3.5] - 2026-12-29
 
 ### Fixed

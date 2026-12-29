@@ -75,7 +75,34 @@ jobs:
 
       - name: Build TabKeys APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            KS_FILE="$RUNNER_TEMP/tabkeys.p12"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KS_FILE"
+            export ANDROID_KEYSTORE_PATH="$KS_FILE"
+            export ANDROID_KEYSTORE_PASSWORD="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+            export ANDROID_KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS" | tr -d '\r\n')"
+            export ANDROID_KEY_PASSWORD="$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')"
+            # Confirm keystore opens cleanly and detect actual alias (PowerShell PFX friendlyName).
+            if ! keytool -list -keystore "$KS_FILE" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+              DETECTED_ALIAS=$(keytool -list -keystore "$KS_FILE" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" | awk -F',' '/PrivateKeyEntry/ {print $1; exit}' | xargs)
+              if [ -n "$DETECTED_ALIAS" ]; then
+                export ANDROID_KEY_ALIAS="$DETECTED_ALIAS"
+              else
+                echo "Failed to locate PrivateKeyEntry in keystore" >&2
+                exit 1
+              fi
+            fi
+          fi
+          gradle --no-daemon assembleDebug
+          if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          fi
 
       - name: Upload TabKeys-debug.apk
         uses: actions/upload-artifact@v4

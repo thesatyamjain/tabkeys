@@ -175,7 +175,13 @@ class ServerIntegrationTests(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.received_dir = Path(self.tmpdir.name) / "received"
         self.controller = input_win.InputController(dry_run=True)
-        self.httpd = server.TabKeysServer(("127.0.0.1", 0), self.pin, self.controller, received_dir=self.received_dir)
+        self.httpd = server.TabKeysServer(
+            ("127.0.0.1", 0),
+            self.pin,
+            self.controller,
+            lan_ips=["192.168.1.42"],
+            received_dir=self.received_dir,
+        )
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()

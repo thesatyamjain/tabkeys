@@ -33,6 +33,9 @@
 - Minimal native Android fullscreen wrapper (`android/`) with `FLAG_KEEP_SCREEN_ON`, immersive sticky fullscreen, saved PC URL, and `Send`-tab file chooser support.
 - GitHub Actions workflow (`.github/workflows/build.yml`) to build and upload both `TabKeys.exe` and `app-debug.apk` artifacts.
 
+### Fixed
+- Avoided slow PowerShell subprocess inside `ServerIntegrationTests` `/host` test (passed stub `lan_ips`) and dropped deprecated `android-actions/setup-android@v3` in favor of preinstalled `$ANDROID_HOME` `sdkmanager`.
+
 ### Added
 - `Smart pair cursor` toggle inside the `Options` menu (persisted in `localStorage`) to enable or disable automatic `ArrowLeft` cursor centering for paired coding symbols (`{}`, `[]`, `()`, `""`, `''`, `` `` ``) in the `Vibe` tab.
 - `Photorealistic UI` toggle inside the `Options` menu (default off, persisted in `localStorage`) applying a pure-CSS brushed anodized aluminum deck, CNC-milled keyboard well, sculpted concave keycaps with subtle backlight sheen, tactile `F`/`J` ridges, glowing `caps lock` LED, and chamfered trackpad surface in both dark and light themes.

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.1] - 2026-12-29
+
+### Fixed
+- Replaced the slow 5-second PowerShell adapter scan in `server.py` (`detect_network_info()`) with native Win32 `iphlpapi.dll` `GetAdaptersAddresses` (`~9 ms`, zero subprocess, zero timeout): fixes `Wi-Fi` being mislabeled `LAN`, `Hotspot` jumping first, and `"Bluetooth ready"` disappearing when PowerShell timed out inside the frozen Windows app.
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

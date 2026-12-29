@@ -346,6 +346,103 @@ def _classify_interface(name: str, desc: str, ip: str) -> str:
     return "LAN"
 
 
+def _detect_windows_adapters() -> tuple[list[dict[str, str]], bool, bool]:
+    """Read IPv4 adapters via iphlpapi.GetAdaptersAddresses (instant, no PowerShell)."""
+    import ctypes
+    import struct
+    from ctypes import wintypes
+
+    AF_INET = 2
+    GAA_SKIP = 0x0002 | 0x0004 | 0x0008  # anycast | multicast | dns
+    ERROR_BUFFER_OVERFLOW = 111
+    IF_OPER_STATUS_UP = 1
+    IF_TYPE_IEEE80211 = 71
+
+    class _SOCKET_ADDRESS(ctypes.Structure):
+        _fields_ = [("lpSockaddr", ctypes.c_void_p), ("iSockaddrLength", ctypes.c_int)]
+
+    class _UNICAST_ADDR(ctypes.Structure):
+        pass
+
+    _UNICAST_ADDR._fields_ = [
+        ("Length", wintypes.ULONG),
+        ("Flags", wintypes.DWORD),
+        ("Next", ctypes.POINTER(_UNICAST_ADDR)),
+        ("Address", _SOCKET_ADDRESS),
+    ]
+
+    class _ADAPTER_ADDR(ctypes.Structure):
+        pass
+
+    _ADAPTER_ADDR._fields_ = [
+        ("Length", wintypes.ULONG),
+        ("IfIndex", wintypes.DWORD),
+        ("Next", ctypes.POINTER(_ADAPTER_ADDR)),
+        ("AdapterName", ctypes.c_char_p),
+        ("FirstUnicastAddress", ctypes.POINTER(_UNICAST_ADDR)),
+        ("FirstAnycastAddress", ctypes.c_void_p),
+        ("FirstMulticastAddress", ctypes.c_void_p),
+        ("FirstDnsServerAddress", ctypes.c_void_p),
+        ("DnsSuffix", wintypes.LPWSTR),
+        ("Description", wintypes.LPWSTR),
+        ("FriendlyName", wintypes.LPWSTR),
+        ("PhysicalAddress", ctypes.c_ubyte * 8),
+        ("PhysicalAddressLength", wintypes.DWORD),
+        ("Flags", wintypes.DWORD),
+        ("Mtu", wintypes.DWORD),
+        ("IfType", wintypes.DWORD),
+        ("OperStatus", ctypes.c_int),
+    ]
+
+    fn = ctypes.windll.iphlpapi.GetAdaptersAddresses
+    fn.argtypes = (wintypes.ULONG, wintypes.ULONG, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(wintypes.ULONG))
+    fn.restype = wintypes.ULONG
+    size = wintypes.ULONG(16384)
+    buf = ctypes.create_string_buffer(size.value)
+    ret = fn(AF_INET, GAA_SKIP, None, buf, ctypes.byref(size))
+    if ret == ERROR_BUFFER_OVERFLOW:
+        buf = ctypes.create_string_buffer(size.value)
+        ret = fn(AF_INET, GAA_SKIP, None, buf, ctypes.byref(size))
+    if ret != 0:
+        raise OSError(f"GetAdaptersAddresses failed: {ret}")
+
+    endpoints: list[dict[str, str]] = []
+    seen: set[str] = set()
+    bt_present = False
+    bt_connected = False
+    ptr = ctypes.cast(buf, ctypes.POINTER(_ADAPTER_ADDR))
+    while ptr:
+        ad = ptr.contents
+        iface = ad.FriendlyName or ""
+        desc = ad.Description or ""
+        if "bluetooth" in f"{iface} {desc}".lower():
+            bt_present = True
+            if ad.OperStatus == IF_OPER_STATUS_UP:
+                bt_connected = True
+        if ad.OperStatus == IF_OPER_STATUS_UP:
+            u = ad.FirstUnicastAddress
+            while u:
+                sa = u.contents.Address
+                if sa.lpSockaddr and sa.iSockaddrLength >= 8:
+                    raw = ctypes.string_at(sa.lpSockaddr, 8)
+                    if struct.unpack_from("<H", raw, 0)[0] == AF_INET:
+                        ip = socket.inet_ntop(AF_INET, raw[4:8])
+                        if ip not in seen and not ip.startswith("169.254."):
+                            try:
+                                ip_obj = ipaddress.ip_address(ip)
+                                if ip_obj.is_private and not ip_obj.is_loopback:
+                                    seen.add(ip)
+                                    label = _classify_interface(iface, desc, ip)
+                                    if ad.IfType == IF_TYPE_IEEE80211 and label == "LAN":
+                                        label = "Wi-Fi"
+                                    endpoints.append({"ip": ip, "label": label, "iface": iface})
+                            except ValueError:
+                                pass
+                u = u.contents.Next
+        ptr = ad.Next
+    return endpoints, bt_present, bt_connected
+
+
 def detect_network_info() -> tuple[list[dict[str, str]], bool, bool]:
     """Return (endpoints, bt_adapter_present, bt_pan_connected)."""
     endpoints: list[dict[str, str]] = []
@@ -353,56 +450,9 @@ def detect_network_info() -> tuple[list[dict[str, str]], bool, bool]:
     bt_connected = False
 
     if sys.platform == "win32":
-        ps_script = (
-            "$a=@(Get-NetAdapter | Select-Object Name,InterfaceDescription,Status);"
-            "$i=@(Get-NetIPAddress -AddressFamily IPv4 | "
-            "Where-Object {$_.InterfaceAlias -notlike '*Loopback*' -and $_.IPAddress -notlike '169.254.*'} | "
-            "Select-Object InterfaceAlias,IPAddress);"
-            "@{a=$a;i=$i} | ConvertTo-Json -Depth 3 -Compress"
-        )
         try:
-            proc = subprocess.run(
-                ["powershell", "-NoProfile", "-Command", ps_script],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            if proc.returncode == 0 and proc.stdout.strip():
-                raw = json.loads(proc.stdout)
-                adapters = raw.get("a") or []
-                if isinstance(adapters, dict):
-                    adapters = [adapters]
-                desc_by_name: dict[str, str] = {}
-                for ad in adapters:
-                    name = str(ad.get("Name") or "")
-                    desc = str(ad.get("InterfaceDescription") or "")
-                    desc_by_name[name] = desc
-                    if "bluetooth" in f"{name} {desc}".lower():
-                        bt_present = True
-
-                ips = raw.get("i") or []
-                if isinstance(ips, dict):
-                    ips = [ips]
-                seen: set[str] = set()
-                for item in ips:
-                    ip = str(item.get("IPAddress") or "")
-                    iface = str(item.get("InterfaceAlias") or "")
-                    if not ip or ip in seen:
-                        continue
-                    try:
-                        ip_obj = ipaddress.ip_address(ip)
-                        if not ip_obj.is_private or ip_obj.is_loopback:
-                            continue
-                    except ValueError:
-                        continue
-                    seen.add(ip)
-                    label = _classify_interface(iface, desc_by_name.get(iface, ""), ip)
-                    if label == "Bluetooth":
-                        bt_connected = True
-                    endpoints.append({"ip": ip, "label": label, "iface": iface})
-        except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+            endpoints, bt_present, bt_connected = _detect_windows_adapters()
+        except OSError:
             pass
 
     if not endpoints:

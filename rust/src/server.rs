@@ -183,6 +183,7 @@ Write-Output "$eps`n$bt"
     #[cfg(windows)]
     let out = Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", ps])
+        .stdin(std::process::Stdio::null())
         .creation_flags(CREATE_NO_WINDOW)
         .output();
     #[cfg(not(windows))]

@@ -29,6 +29,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -175,14 +176,27 @@ class MainActivity : Activity() {
             setPadding(0, dp(10), 0, 0)
         }
 
-        val connectBtn = Button(this).apply {
-            text = "Connect to PC"
+        val scanBtn = Button(this).apply {
+            text = "Scan QR Code"
             isAllCaps = false
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#FFFAF5"))
             background = rounded("#E05A2B", null, 8)
             setPadding(dp(16), dp(12), dp(16), dp(12))
+            setOnClickListener {
+                startQrScan()
+            }
+        }
+
+        val connectBtn = Button(this).apply {
+            text = "Connect to PC"
+            isAllCaps = false
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F2EEE8"))
+            background = rounded("#2E2B27", "#444039", 8)
+            setPadding(dp(16), dp(11), dp(16), dp(11))
             setOnClickListener {
                 openUrl(urlInput.text.toString().trim())
             }
@@ -209,15 +223,19 @@ class MainActivity : Activity() {
 
         card.addView(title)
         card.addView(subtitle)
+        card.addView(
+            scanBtn,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) }
+        )
         card.addView(urlInput)
         card.addView(errorText)
         card.addView(
             connectBtn,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) }
         )
         card.addView(
             updateBtn,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
         )
         card.addView(updateStatus)
 
@@ -225,6 +243,16 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(20), dp(20), dp(20))
             addView(card, LinearLayout.LayoutParams(dp(420).coerceAtMost(resources.displayMetrics.widthPixels - dp(40)), WRAP))
+        }
+    }
+
+    private fun startQrScan() {
+        IntentIntegrator(this).apply {
+            setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+            setPrompt("Point at the QR code in TabKeys on your PC")
+            setBeepEnabled(false)
+            setOrientationLocked(false)
+            initiateScan()
         }
     }
 
@@ -370,6 +398,21 @@ class MainActivity : Activity() {
             }
             return
         }
+        val scanResult = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
+        if (scanResult != null) {
+            val contents = scanResult.contents?.trim()
+            if (!contents.isNullOrEmpty()) {
+                val parsed = Uri.parse(contents)
+                val scheme = parsed.scheme?.lowercase()
+                if ((scheme == "http" || scheme == "https") && !parsed.host.isNullOrBlank()) {
+                    urlInput.setText(contents)
+                    openUrl(contents)
+                } else {
+                    showConnect("Scanned QR is not a valid TabKeys http:// or https:// link.")
+                }
+            }
+            return
+        }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -390,7 +433,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.2.0"
+        private const val APP_VERSION = "0.2.1"
         private const val RELEASES_API = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest"
         private const val RELEASES_PAGE = "https://github.com/thesatyamjain/tabkeys/releases/latest"
         private const val KEY_URL = "pc_url"

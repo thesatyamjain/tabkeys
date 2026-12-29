@@ -36,6 +36,7 @@
 ### Fixed
 - Avoided slow PowerShell subprocess inside `ServerIntegrationTests` `/host` test (passed stub `lan_ips`) and dropped deprecated `android-actions/setup-android@v3` in favor of preinstalled `$ANDROID_HOME` `sdkmanager`.
 - Added `CREATE_NO_WINDOW` to PowerShell network detection in `server.py` and single-instance window activation (`FindWindowW` + `WM_SHOW_TABKEYS`) in `tray_win.py` so re-launching `TabKeys.exe` brings the existing window forward instead of piling up background processes.
+- Auto-hid the dedicated console window in `tray_win.py` when double-clicked directly via `python.exe` (uses `GetConsoleProcessList == 1` so existing terminals stay visible).
 
 ### Changed
 - Replaced Chrome `/host` launch in `tray_win.py` with TabKeys' own native dark Windows window (`tkinter` + crisp vector QR canvas, interface switcher, `Copy PIN`, `Copy URL`, `Received Folder`, `Hide to Tray`, and `Quit`).

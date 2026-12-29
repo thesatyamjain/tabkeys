@@ -123,6 +123,11 @@ def _setup_win32():
     u32.PostMessageW.restype = wintypes.BOOL
     u32.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
     u32.FindWindowW.restype = wintypes.HWND
+    u32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+    u32.ShowWindow.restype = wintypes.BOOL
+    k32.GetConsoleWindow.restype = wintypes.HWND
+    k32.GetConsoleProcessList.argtypes = (ctypes.POINTER(wintypes.DWORD), wintypes.DWORD)
+    k32.GetConsoleProcessList.restype = wintypes.DWORD
     u32.DestroyWindow.argtypes = (wintypes.HWND,)
     u32.GetMessageW.argtypes = (ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
     u32.TranslateMessage.argtypes = (ctypes.POINTER(wintypes.MSG),)
@@ -424,7 +429,14 @@ def main() -> int:
         return server.main() or 0
 
     port = int(os.environ.get("TABKEYS_PORT", "8765"))
-    u32, _, _ = _setup_win32()
+    u32, k32, _ = _setup_win32()
+    # Hide the console only when Explorer spawned a dedicated one for tray_win.py.
+    if not getattr(sys, "frozen", False):
+        con = k32.GetConsoleWindow()
+        if con:
+            pids = (wintypes.DWORD * 2)()
+            if k32.GetConsoleProcessList(pids, 2) == 1:
+                u32.ShowWindow(con, 0)
     pin = server.resolve_pin()
     controller = InputController()
     try:

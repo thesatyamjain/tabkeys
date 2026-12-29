@@ -55,19 +55,35 @@ ID_OPEN_RECEIVED = 1004
 ID_CHECK_UPDATE = 1005
 ID_QUIT = 1006
 
+# Design tokens (warm matte graphite hardware-companion palette, AA contrast verified)
 BG = "#181715"
-SURFACE = "#22201d"
-SURFACE_HI = "#2c2925"
-SURFACE_HOVER = "#3a3630"
-BORDER = "#36332e"
+STAGE_BG = "#141311"
+SURFACE = "#211f1c"
+SURFACE_HI = "#2b2824"
+SURFACE_HOVER = "#35312c"
+SURFACE_PRESS = "#24211e"
+HAIRLINE = "#2b2824"
+BORDER = "#36322c"
+BORDER_HI = "#4a443c"
 INK = "#f2eee8"
-DIM = "#9c9589"
+INK_SOFT = "#c9c1b4"
+DIM = "#a39b8e"
+MUTED = "#8a8276"
 ACCENT = "#e05a2b"
-ACCENT_HOVER = "#eb6737"
+ACCENT_TEXT = "#e86435"
+ACCENT_BTN = "#c94a1f"
+ACCENT_BTN_HOVER = "#d85629"
+ACCENT_BTN_PRESS = "#b23f19"
 OK = "#4cd964"
+OK_TINT = "#1e2e20"
+OK_BORDER = "#2d5a34"
 DANGER = "#f06d5e"
+DANGER_TINT = "#34211e"
+DANGER_BORDER = "#5c332d"
+ACCENT_TINT = "#33221c"
 QR_PAPER = "#fcfbf8"
 QR_INK = "#161513"
+FOCUS_RING = "#e86435"
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -116,6 +132,13 @@ def _enable_dpi_awareness() -> None:
             pass
 
 
+def _colorref(hex_color: str) -> int:
+    r = int(hex_color[1:3], 16)
+    g = int(hex_color[3:5], 16)
+    b = int(hex_color[5:7], 16)
+    return (b << 16) | (g << 8) | r
+
+
 def _apply_dark_titlebar(root: tk.Tk) -> None:
     try:
         root.update_idletasks()
@@ -125,8 +148,7 @@ def _apply_dark_titlebar(root: tk.Tk) -> None:
         dwm = ctypes.windll.dwmapi
         val = ctypes.c_int(1)
         dwm.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(val), ctypes.sizeof(val))
-        # COLORREF is 0x00BBGGRR for #1c1b19 -> 0x00191b1c
-        caption_color = ctypes.c_int(0x00191B1C)
+        caption_color = ctypes.c_int(_colorref(BG))
         dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(caption_color), ctypes.sizeof(caption_color))
     except Exception:
         pass
@@ -212,38 +234,33 @@ def _setup_win32():
     return u32, k32, shell32
 
 
-def _draw_logo(canvas: tk.Canvas, w: int = 32, h: int = 22) -> None:
+def _rounded_points(x0: float, y0: float, x1: float, y1: float, r: float) -> list[float]:
+    r = max(0.0, min(r, (x1 - x0) / 2.0, (y1 - y0) / 2.0))
+    return [
+        x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r,
+        x1, y1 - r, x1, y1, x1 - r, y1, x0 + r, y1,
+        x0, y1, x0, y1 - r, x0, y0 + r, x0, y0,
+    ]
+
+
+def _draw_rounded_rect(canvas: tk.Canvas, x0: float, y0: float, x1: float, y1: float, r: float, **kwargs) -> int:
+    return canvas.create_polygon(_rounded_points(x0, y0, x1, y1, r), smooth=True, **kwargs)
+
+
+def _draw_logo(canvas: tk.Canvas, w: int, h: int) -> None:
     sx, sy = w / 36.0, h / 24.0
-    canvas.create_rectangle(1 * sx, 1 * sy, 35 * sx, 23 * sy, fill="#2c2925", outline=INK, width=1.6)
+    canvas.create_rectangle(1 * sx, 1 * sy, 35 * sx, 23 * sy, fill=SURFACE_HI, outline=INK, width=max(1.2, 1.5 * sy))
     canvas.create_rectangle(5 * sx, 6 * sy, 10 * sx, 10 * sy, fill=INK, outline="")
     canvas.create_rectangle(12 * sx, 6 * sy, 17 * sx, 10 * sy, fill=INK, outline="")
     canvas.create_rectangle(19 * sx, 6 * sy, 31 * sx, 10 * sy, fill=ACCENT, outline="")
     canvas.create_rectangle(5 * sx, 13 * sy, 31 * sx, 18 * sy, fill=INK, outline="")
 
 
-def _draw_rounded_rect(canvas: tk.Canvas, x0: int, y0: int, x1: int, y1: int, r: int, **kwargs) -> None:
-    pts = [
-        x0 + r, y0,
-        x1 - r, y0,
-        x1, y0,
-        x1, y0 + r,
-        x1, y1 - r,
-        x1, y1,
-        x1 - r, y1,
-        x0 + r, y1,
-        x0, y1,
-        x0, y1 - r,
-        x0, y0 + r,
-        x0, y0,
-    ]
-    canvas.create_polygon(pts, smooth=True, **kwargs)
-
-
-def _draw_qr_canvas(canvas: tk.Canvas, text: str, frame_size: int = 264, margin: int = 3, bracket_color: str = ACCENT) -> None:
+def _draw_qr_canvas(canvas: tk.Canvas, text: str, frame_size: int, margin: int = 3, bracket_color: str = ACCENT) -> None:
     canvas.delete("all")
     mat = qr.make_qr_matrix(text)
     n = len(mat)
-    pad = 16
+    pad = max(12, frame_size // 15)
     qr_area = frame_size - pad * 2
     total = n + margin * 2
     # Snap module size to whole pixels so adjacent dark modules have zero hairline seams.
@@ -252,13 +269,12 @@ def _draw_qr_canvas(canvas: tk.Canvas, text: str, frame_size: int = 264, margin:
     ox = (frame_size - actual) // 2
     oy = (frame_size - actual) // 2
 
-    # Warm-white rounded QR plate
-    _draw_rounded_rect(canvas, pad - 4, pad - 4, frame_size - pad + 4, frame_size - pad + 4, 14, fill=QR_PAPER, outline="")
+    plate_pad = max(8, pad - 5)
+    _draw_rounded_rect(canvas, plate_pad, plate_pad, frame_size - plate_pad, frame_size - plate_pad, max(10, frame_size // 18), fill=QR_PAPER, outline="")
 
-    # Corner scan finder brackets (vermilion when waiting, green when connected)
-    b_len = 22
-    b_pad = 3
-    bw = 3
+    b_len = max(16, frame_size // 11)
+    b_pad = 2
+    bw = max(2, round(frame_size / 84))
     coords = [
         (b_pad, b_pad + b_len, b_pad, b_pad, b_pad + b_len, b_pad),
         (frame_size - b_pad - b_len, b_pad, frame_size - b_pad, b_pad, frame_size - b_pad, b_pad + b_len),
@@ -282,28 +298,259 @@ def _format_pin(pin: str) -> str:
     return f"{pin[:3]} {pin[3:]}" if len(pin) == 6 else pin
 
 
-def _make_btn(parent: tk.Widget, text: str, cmd, primary: bool = False) -> tk.Button:
-    bg = ACCENT if primary else SURFACE_HI
-    hover = ACCENT_HOVER if primary else SURFACE_HOVER
-    fg = "#fffaf5" if primary else INK
-    btn = tk.Button(
-        parent,
-        text=text,
-        command=cmd,
-        bg=bg,
-        fg=fg,
-        activebackground=hover,
-        activeforeground=fg,
-        relief="flat",
-        bd=0,
-        padx=12,
-        pady=7,
-        font=("Segoe UI", 9, "bold"),
-        cursor="hand2",
-    )
-    btn.bind("<Enter>", lambda _e: btn.configure(bg=hover) if str(btn.cget("bg")) != ACCENT or primary else None)
-    btn.bind("<Leave>", lambda _e: btn.configure(bg=bg) if str(btn.cget("bg")) != ACCENT or primary else None)
-    return btn
+class _RoundBtn(tk.Canvas):
+    """Canvas-drawn rounded button with hover, pressed, and keyboard focus states."""
+
+    def __init__(
+        self,
+        parent: tk.Widget,
+        text: str,
+        command,
+        parent_bg: str,
+        scale: float = 1.0,
+        variant: str = "secondary",
+        pad_x: int = 12,
+        height: int = 30,
+        radius: int = 7,
+        font_spec: tuple = ("Segoe UI", 9, "bold"),
+        width: int | None = None,
+    ) -> None:
+        self._text = text
+        self._cmd = command
+        self._variant = variant
+        self._scale = scale
+        self._radius = int(round(radius * scale))
+        self._font = tkfont.Font(root=parent, family=font_spec[0], size=font_spec[1], weight=font_spec[2] if len(font_spec) > 2 else "normal")
+        self._hovered = False
+        self._pressed = False
+        self._focused = False
+
+        h = int(round(height * scale))
+        w = int(round(width * scale)) if width is not None else max(int(round(48 * scale)), self._font.measure(text) + int(round(pad_x * 2 * scale)))
+        super().__init__(parent, width=w, height=h, bg=parent_bg, highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
+        self._cw = w
+        self._ch = h
+        self._draw()
+
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<ButtonPress-1>", self._on_press)
+        self.bind("<ButtonRelease-1>", self._on_release)
+        self.bind("<FocusIn>", self._on_focus_in)
+        self.bind("<FocusOut>", self._on_focus_out)
+        self.bind("<Return>", lambda _e: self._invoke())
+        self.bind("<space>", lambda _e: self._invoke())
+        self.bind("<Configure>", self._on_configure)
+
+    def _palette(self) -> tuple[str, str, str]:
+        if self._variant == "primary":
+            fill = ACCENT_BTN_PRESS if self._pressed else (ACCENT_BTN_HOVER if self._hovered else ACCENT_BTN)
+            edge = FOCUS_RING if self._focused else fill
+            return fill, edge, "#fffaf5"
+        if self._variant == "ghost":
+            fill = SURFACE_PRESS if self._pressed else (SURFACE_HI if self._hovered else self.cget("bg"))
+            edge = FOCUS_RING if self._focused else (BORDER if self._hovered else fill)
+            fg = INK if (self._hovered or self._focused) else DIM
+            return fill, edge, fg
+        # secondary
+        fill = SURFACE_PRESS if self._pressed else (SURFACE_HOVER if self._hovered else SURFACE_HI)
+        edge = FOCUS_RING if self._focused else (BORDER_HI if self._hovered else BORDER)
+        return fill, edge, INK
+
+    def _draw(self) -> None:
+        self.delete("all")
+        fill, edge, fg = self._palette()
+        _draw_rounded_rect(self, 1, 1, self._cw - 2, self._ch - 2, self._radius, fill=fill, outline=edge, width=1.5 if self._focused else 1)
+        self.create_text(self._cw / 2, self._ch / 2, text=self._text, fill=fg, font=self._font)
+
+    def _on_configure(self, event: tk.Event) -> None:
+        if event.width > 4 and event.height > 4 and (event.width != self._cw or event.height != self._ch):
+            self._cw = event.width
+            self._ch = event.height
+            self._draw()
+
+    def _on_enter(self, _e) -> None:
+        self._hovered = True
+        self._draw()
+
+    def _on_leave(self, _e) -> None:
+        self._hovered = False
+        self._pressed = False
+        self._draw()
+
+    def _on_press(self, _e) -> None:
+        self._pressed = True
+        self._draw()
+
+    def _on_release(self, event: tk.Event) -> None:
+        was_pressed = self._pressed
+        self._pressed = False
+        inside = 0 <= event.x <= self._cw and 0 <= event.y <= self._ch
+        self._draw()
+        if was_pressed and inside:
+            self._invoke()
+
+    def _on_focus_in(self, _e) -> None:
+        self._focused = True
+        self._draw()
+
+    def _on_focus_out(self, _e) -> None:
+        self._focused = False
+        self._draw()
+
+    def _invoke(self) -> None:
+        if self._cmd:
+            self._cmd()
+
+
+def _draw_pill(canvas: tk.Canvas, x0: float, y0: float, x1: float, y1: float, fill: str, outline: str = "", width: float = 1.0) -> None:
+    h = y1 - y0
+    if h <= 0 or x1 <= x0:
+        return
+    r = h / 2.0
+    if x1 - x0 < h:
+        canvas.create_oval(x0, y0, x1, y1, fill=fill, outline=outline, width=width)
+        return
+    if outline and width > 0:
+        # Outer stroke layer avoids internal seam between arcs and rectangle.
+        canvas.create_oval(x0, y0, x0 + h, y1, fill=outline, outline="")
+        canvas.create_oval(x1 - h, y0, x1, y1, fill=outline, outline="")
+        canvas.create_rectangle(x0 + r, y0, x1 - r, y1, fill=outline, outline="")
+        ix0, iy0, ix1, iy1 = x0 + width, y0 + width, x1 - width, y1 - width
+        ih = max(0.0, iy1 - iy0)
+        ir = ih / 2.0
+        canvas.create_oval(ix0, iy0, ix0 + ih, iy1, fill=fill, outline="")
+        canvas.create_oval(ix1 - ih, iy0, ix1, iy1, fill=fill, outline="")
+        canvas.create_rectangle(ix0 + ir, iy0, ix1 - ir, iy1, fill=fill, outline="")
+    else:
+        canvas.create_oval(x0, y0, x0 + h, y1, fill=fill, outline="")
+        canvas.create_oval(x1 - h, y0, x1, y1, fill=fill, outline="")
+        canvas.create_rectangle(x0 + r, y0, x1 - r, y1, fill=fill, outline="")
+
+
+class _ToggleSwitch(tk.Canvas):
+    """Pill toggle switch matching TabKeys' tablet Options toggles."""
+
+    def __init__(self, parent: tk.Widget, variable: tk.BooleanVar, command, parent_bg: str, scale: float = 1.0) -> None:
+        self._var = variable
+        self._cmd = command
+        self._scale = scale
+        self._hovered = False
+        self._focused = False
+        w = int(round(36 * scale))
+        h = int(round(20 * scale))
+        super().__init__(parent, width=w, height=h, bg=parent_bg, highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
+        self._cw = w
+        self._ch = h
+        self._draw()
+        self.bind("<Enter>", lambda _e: self._set_hover(True))
+        self.bind("<Leave>", lambda _e: self._set_hover(False))
+        self.bind("<ButtonRelease-1>", lambda _e: self.toggle())
+        self.bind("<FocusIn>", lambda _e: self._set_focus(True))
+        self.bind("<FocusOut>", lambda _e: self._set_focus(False))
+        self.bind("<Return>", lambda _e: self.toggle())
+        self.bind("<space>", lambda _e: self.toggle())
+
+    def _set_hover(self, state: bool) -> None:
+        self._hovered = state
+        self._draw()
+
+    def _set_focus(self, state: bool) -> None:
+        self._focused = state
+        self._draw()
+
+    def toggle(self) -> None:
+        self._var.set(not self._var.get())
+        self._draw()
+        if self._cmd:
+            self._cmd()
+
+    def sync(self) -> None:
+        self._draw()
+
+    def _draw(self) -> None:
+        self.delete("all")
+        on = bool(self._var.get())
+        track = (ACCENT_BTN_HOVER if self._hovered else ACCENT_BTN) if on else (SURFACE_HOVER if self._hovered else SURFACE_HI)
+        edge = FOCUS_RING if self._focused else (track if on else BORDER_HI)
+        stroke = 1.5 if self._focused else 1.0
+        _draw_pill(self, 0, 1, self._cw - 1, self._ch - 1, fill=track, outline=edge, width=stroke)
+        pad = max(3, int(round(3.5 * self._scale)))
+        d = max(6, self._ch - 2 - pad * 2)
+        y0 = (self._ch - d) / 2.0
+        x0 = (self._cw - 1 - pad - d) if on else pad
+        knob_fill = "#fffaf5" if on else DIM
+        self.create_oval(x0, y0, x0 + d, y0 + d, fill=knob_fill, outline="")
+
+
+class _SegmentedControl(tk.Frame):
+    """Unified recessed segmented control for switching network interfaces."""
+
+    def __init__(self, parent: tk.Widget, parent_bg: str, on_select, scale: float = 1.0) -> None:
+        super().__init__(parent, bg=STAGE_BG, highlightbackground=HAIRLINE, highlightthickness=1, padx=3, pady=3)
+        self._on_select = on_select
+        self._scale = scale
+        self._items: list[str] = []
+        self._selected = 0
+        self._hovered: int | None = None
+        self._buttons: list[tk.Canvas] = []
+        self._font = tkfont.Font(root=parent, family="Segoe UI", size=9, weight="bold")
+        self._font_dim = tkfont.Font(root=parent, family="Segoe UI", size=9)
+
+    def set_items(self, labels: list[str], selected: int) -> None:
+        self._items = labels
+        self._selected = max(0, min(selected, max(0, len(labels) - 1)))
+        for b in self._buttons:
+            b.destroy()
+        self._buttons.clear()
+
+        h = int(round(27 * self._scale))
+        pad_x = int(round(14 * self._scale))
+        for i, label in enumerate(labels):
+            w = max(int(round(62 * self._scale)), self._font.measure(label) + pad_x * 2)
+            c = tk.Canvas(self, width=w, height=h, bg=STAGE_BG, highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
+            c.pack(side="left", padx=(0 if i == 0 else 2, 0))
+            c.bind("<ButtonRelease-1>", lambda _e, idx=i: self._on_select(idx))
+            c.bind("<Return>", lambda _e, idx=i: self._on_select(idx))
+            c.bind("<space>", lambda _e, idx=i: self._on_select(idx))
+            c.bind("<Enter>", lambda _e, idx=i: self._set_hover(idx))
+            c.bind("<Leave>", lambda _e, idx=i: self._clear_hover(idx))
+            c.bind("<FocusIn>", lambda _e, idx=i: self._redraw_one(idx, focused=True))
+            c.bind("<FocusOut>", lambda _e, idx=i: self._redraw_one(idx, focused=False))
+            self._buttons.append(c)
+        self.set_selected(self._selected)
+
+    def _set_hover(self, idx: int) -> None:
+        self._hovered = idx
+        self._redraw_one(idx)
+
+    def _clear_hover(self, idx: int) -> None:
+        if self._hovered == idx:
+            self._hovered = None
+        self._redraw_one(idx)
+
+    def set_selected(self, idx: int) -> None:
+        self._selected = max(0, min(idx, max(0, len(self._buttons) - 1)))
+        for i in range(len(self._buttons)):
+            self._redraw_one(i)
+
+    def _redraw_one(self, idx: int, focused: bool = False) -> None:
+        if idx < 0 or idx >= len(self._buttons):
+            return
+        c = self._buttons[idx]
+        c.delete("all")
+        w = int(c.cget("width"))
+        h = int(c.cget("height"))
+        active = idx == self._selected
+        hovered = idx == self._hovered
+        r = max(5, int(round(6 * self._scale)))
+        if active:
+            _draw_rounded_rect(c, 0, 0, w - 1, h - 1, r, fill=SURFACE_HI, outline=FOCUS_RING if focused else BORDER_HI, width=1.5 if focused else 1)
+            c.create_text(w / 2, h / 2, text=self._items[idx], fill=INK, font=self._font)
+        else:
+            if hovered or focused:
+                _draw_rounded_rect(c, 0, 0, w - 1, h - 1, r, fill=SURFACE, outline=FOCUS_RING if focused else SURFACE, width=1)
+            c.create_text(w / 2, h / 2, text=self._items[idx], fill=INK_SOFT if hovered else DIM, font=self._font_dim)
 
 
 class TabKeysApp:
@@ -318,15 +565,16 @@ class TabKeysApp:
         self.bt_connected = False
         self.on_quit_callback = None
         self._flashing = False
+        self._flash_id: str | None = None
         self._last_connected = False
         self._ota_overlay: tk.Frame | None = None
-        self._ota_mono = "Consolas"
         self._ota_after_id: str | None = None
 
         self.root = tk.Tk()
         self.root.title(f"TabKeys v{APP_VERSION}")
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
+        self._scale = max(1.0, min(2.0, self.root.winfo_fpixels("1i") / 96.0))
         ico = server.STATIC_DIR / "tabkeys.ico"
         if ico.exists():
             try:
@@ -342,6 +590,9 @@ class TabKeysApp:
         self._center()
         self._poll_clients()
 
+    def _sc(self, px: int) -> int:
+        return int(round(px * self._scale))
+
     def _center(self) -> None:
         self.root.update_idletasks()
         w = self.root.winfo_reqwidth()
@@ -351,75 +602,119 @@ class TabKeysApp:
         self.root.geometry(f"{w}x{h}+{x}+{y}")
 
     def _build_ui(self) -> None:
+        s = self._sc
         mono = "Cascadia Mono" if "Cascadia Mono" in tkfont.families(self.root) else "Consolas"
         self._ota_mono = mono
-        wrap = tk.Frame(self.root, bg=BG, padx=22, pady=20)
-        wrap.pack(fill="both", expand=True)
+        self._qr_size = s(212)
 
-        header = tk.Frame(wrap, bg=BG)
-        header.pack(fill="x")
-        logo = tk.Canvas(header, width=32, height=22, bg=BG, highlightthickness=0)
-        logo.pack(side="left", pady=(3, 0))
-        _draw_logo(logo)
-        tk.Label(header, text="TabKeys", bg=BG, fg=INK, font=("Segoe UI", 17, "bold")).pack(side="left", padx=(9, 0))
-        tk.Label(header, text=f"v{APP_VERSION}", bg=BG, fg=DIM, font=(mono, 9)).pack(side="left", padx=(8, 0), pady=(6, 0))
-        _make_btn(header, "Update", self.check_update).pack(side="right", padx=(6, 0))
-        _make_btn(header, "Refresh", self.refresh_network).pack(side="right")
+        # Top split console: QR stage (left) + hairline + control deck (right)
+        body = tk.Frame(self.root, bg=BG)
+        body.pack(fill="both", expand=True)
 
-        live_row = tk.Frame(wrap, bg=BG)
-        live_row.pack(fill="x", pady=(7, 14))
-        self.status_dot = tk.Canvas(live_row, width=10, height=10, bg=BG, highlightthickness=0)
-        self.status_dot.pack(side="left", pady=(1, 0))
-        self.dot_id = self.status_dot.create_oval(1, 1, 9, 9, fill=DIM, outline="")
-        self.status_label = tk.Label(live_row, text="Waiting for tablet to scan QR", bg=BG, fg=DIM, font=("Segoe UI", 9))
-        self.status_label.pack(side="left", padx=(7, 0))
+        # --- Left: QR Pairing Stage (no outer card wrapper) ---
+        stage = tk.Frame(body, bg=STAGE_BG, padx=s(24), pady=s(24))
+        stage.pack(side="left", fill="y")
 
-        pin_bar = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=10)
-        pin_bar.pack(fill="x")
-        tk.Label(pin_bar, text="PIN", bg=SURFACE, fg=DIM, font=("Segoe UI", 9, "bold")).pack(side="left")
-        self.pin_label = tk.Label(pin_bar, text=_format_pin(self.pin), bg=SURFACE, fg=ACCENT, font=(mono, 20, "bold"))
-        self.pin_label.pack(side="left", padx=(12, 0))
-        _make_btn(pin_bar, "New", self.regenerate_pin).pack(side="right", padx=(6, 0))
-        _make_btn(pin_bar, "Copy", self.copy_pin).pack(side="right")
-
-        self.iface_bar = tk.Frame(wrap, bg=BG)
-        self.iface_bar.pack(fill="x", pady=(14, 8))
-
-        qr_card = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=20, pady=18)
-        qr_card.pack(fill="x")
-        self.qr_canvas = tk.Canvas(qr_card, width=264, height=264, bg=SURFACE, highlightthickness=0, cursor="hand2")
+        self.qr_canvas = tk.Canvas(stage, width=self._qr_size, height=self._qr_size, bg=STAGE_BG, highlightthickness=0, cursor="hand2")
         self.qr_canvas.pack()
         self.qr_canvas.bind("<Button-1>", lambda _e: self.copy_url())
-        self.url_label = tk.Label(qr_card, text="", bg=SURFACE, fg=INK, font=(mono, 10, "bold"), cursor="hand2")
-        self.url_label.pack(pady=(12, 2))
+
+        self.url_label = tk.Label(stage, text="", bg=STAGE_BG, fg=INK, font=(mono, 9, "bold"), cursor="hand2")
+        self.url_label.pack(pady=(s(10), s(2)))
         self.url_label.bind("<Button-1>", lambda _e: self.copy_url())
-        self.net_hint = tk.Label(qr_card, text="", bg=SURFACE, fg=DIM, font=("Segoe UI", 8), wraplength=320, justify="center")
-        self.net_hint.pack()
 
-        opts = tk.Frame(wrap, bg=BG)
-        opts.pack(fill="x", pady=(12, 0))
-        tk.Checkbutton(
-            opts,
-            text="Start TabKeys when I sign in to Windows",
-            variable=self.autostart_var,
-            command=self.toggle_autostart,
-            bg=BG,
-            fg=DIM,
-            activebackground=BG,
-            activeforeground=INK,
-            selectcolor=SURFACE,
-            font=("Segoe UI", 9),
-            highlightthickness=0,
-            bd=0,
-            cursor="hand2",
-        ).pack(side="left")
+        self.qr_hint = tk.Label(stage, text="Click QR to copy link", bg=STAGE_BG, fg=MUTED, font=("Segoe UI", 8), cursor="hand2")
+        self.qr_hint.pack()
+        self.qr_hint.bind("<Button-1>", lambda _e: self.copy_url())
 
-        actions = tk.Frame(wrap, bg=BG)
-        actions.pack(fill="x", pady=(12, 0))
-        _make_btn(actions, "Copy URL", self.copy_url).pack(side="left", padx=(0, 6))
-        _make_btn(actions, "Received", self.open_received).pack(side="left", padx=(0, 6))
-        _make_btn(actions, "Hide", self.hide).pack(side="left")
-        _make_btn(actions, "Quit", self.quit).pack(side="right")
+        tk.Frame(body, bg=HAIRLINE, width=1).pack(side="left", fill="y")
+
+        # --- Right: Control Deck (open hairline rhythm, zero nested cards) ---
+        deck = tk.Frame(body, bg=BG, padx=s(24), pady=s(20), width=s(364), height=s(318))
+        deck.pack(side="left", fill="both", expand=True)
+        deck.pack_propagate(False)
+
+        header = tk.Frame(deck, bg=BG)
+        header.pack(fill="x")
+        lw, lh = s(28), s(19)
+        logo = tk.Canvas(header, width=lw, height=lh, bg=BG, highlightthickness=0)
+        logo.pack(side="left", pady=(s(2), 0))
+        _draw_logo(logo, lw, lh)
+        tk.Label(header, text="TabKeys", bg=BG, fg=INK, font=("Segoe UI", 15, "bold")).pack(side="left", padx=(s(8), 0))
+        tk.Label(header, text=f"v{APP_VERSION}", bg=BG, fg=MUTED, font=(mono, 8)).pack(side="left", padx=(s(7), 0), pady=(s(5), 0))
+        _RoundBtn(header, "Update", self.check_update, BG, self._scale, variant="ghost", pad_x=9, height=26, font_spec=("Segoe UI", 8, "bold")).pack(side="right", padx=(s(4), 0), pady=(s(2), 0))
+        _RoundBtn(header, "Refresh", self.refresh_network, BG, self._scale, variant="ghost", pad_x=9, height=26, font_spec=("Segoe UI", 8, "bold")).pack(side="right", pady=(s(2), 0))
+
+        tk.Frame(deck, bg=HAIRLINE, height=1).pack(fill="x", pady=(s(14), s(14)))
+
+        # Live connection readout
+        status_wrap = tk.Frame(deck, bg=BG)
+        status_wrap.pack(fill="x")
+        status_top = tk.Frame(status_wrap, bg=BG)
+        status_top.pack(fill="x")
+        ds = s(8)
+        self.status_dot = tk.Canvas(status_top, width=ds + 2, height=ds + 2, bg=BG, highlightthickness=0)
+        self.status_dot.pack(side="left", pady=(s(2), 0))
+        self.dot_id = self.status_dot.create_oval(1, 1, ds + 1, ds + 1, fill=MUTED, outline="")
+        self.status_title = tk.Label(status_top, text="Waiting to pair", bg=BG, fg=INK, font=("Segoe UI", 11, "bold"), anchor="w")
+        self.status_title.pack(side="left", padx=(s(8), 0))
+        self.status_sub = tk.Label(status_wrap, text="Scan the QR code in TabKeys", bg=BG, fg=DIM, font=("Segoe UI", 9), anchor="w")
+        self.status_sub.pack(fill="x", padx=(ds + s(10), 0), pady=(s(2), 0))
+
+        # Recessed PIN strip (single rounded container drawn via Canvas outline)
+        pin_h = s(58)
+        pin_shell = tk.Frame(deck, bg=BG)
+        pin_shell.pack(fill="x", pady=(s(16), s(14)))
+        self._pin_bg = tk.Canvas(pin_shell, height=pin_h, bg=BG, highlightthickness=0)
+        self._pin_bg.pack(fill="x")
+        pin_inner = tk.Frame(self._pin_bg, bg=SURFACE)
+        pin_inner.place(relx=0, rely=0.5, relwidth=1.0, anchor="w", x=s(14), width=-s(28))
+
+        def _paint_pin_shell(event: tk.Event) -> None:
+            self._pin_bg.delete("bg_rect")
+            _draw_rounded_rect(self._pin_bg, 1, 1, event.width - 2, event.height - 2, s(10), fill=SURFACE, outline=BORDER, width=1, tags="bg_rect")
+            self._pin_bg.tag_lower("bg_rect")
+
+        self._pin_bg.bind("<Configure>", _paint_pin_shell)
+
+        tk.Label(pin_inner, text="PIN", bg=SURFACE, fg=MUTED, font=("Segoe UI", 9, "bold")).pack(side="left")
+        self.pin_label = tk.Label(pin_inner, text=_format_pin(self.pin), bg=SURFACE, fg=ACCENT_TEXT, font=(mono, 19, "bold"))
+        self.pin_label.pack(side="left", padx=(s(10), 0))
+        _RoundBtn(pin_inner, "New", self.regenerate_pin, SURFACE, self._scale, variant="secondary", pad_x=10, height=28, font_spec=("Segoe UI", 8, "bold")).pack(side="right", padx=(s(6), 0))
+        _RoundBtn(pin_inner, "Copy", self.copy_pin, SURFACE, self._scale, variant="secondary", pad_x=10, height=28, font_spec=("Segoe UI", 8, "bold")).pack(side="right")
+
+        # Network segmented control
+        iface_row = tk.Frame(deck, bg=BG)
+        iface_row.pack(fill="x")
+        tk.Label(iface_row, text="Network", bg=BG, fg=DIM, font=("Segoe UI", 9)).pack(side="left")
+        self.iface_ctrl = _SegmentedControl(iface_row, BG, self.select_iface, scale=self._scale)
+        self.iface_ctrl.pack(side="right")
+
+        # Concise transport note (never wraps into a noisy prose paragraph)
+        self.net_hint = tk.Label(deck, text="", bg=BG, fg=DIM, font=("Segoe UI", 8), anchor="w")
+        self.net_hint.pack(fill="x", pady=(s(12), 0))
+        self.bt_detail = tk.Label(deck, text="", bg=BG, fg=MUTED, font=(mono, 8), anchor="w")
+        self.bt_detail.pack(fill="x", pady=(s(2), 0))
+
+        # --- Bottom Utility Footer ---
+        tk.Frame(self.root, bg=HAIRLINE, height=1).pack(fill="x")
+        footer = tk.Frame(self.root, bg=STAGE_BG, padx=s(20), pady=s(11))
+        footer.pack(fill="x")
+
+        auto_wrap = tk.Frame(footer, bg=STAGE_BG, cursor="hand2")
+        auto_wrap.pack(side="left")
+        self.autostart_toggle = _ToggleSwitch(auto_wrap, self.autostart_var, self.toggle_autostart, STAGE_BG, scale=self._scale)
+        self.autostart_toggle.pack(side="left")
+        auto_lbl = tk.Label(auto_wrap, text="Start with Windows", bg=STAGE_BG, fg=INK_SOFT, font=("Segoe UI", 9), cursor="hand2")
+        auto_lbl.pack(side="left", padx=(s(9), 0))
+        auto_lbl.bind("<ButtonRelease-1>", lambda _e: self.autostart_toggle.toggle())
+
+        btns = tk.Frame(footer, bg=STAGE_BG)
+        btns.pack(side="right")
+        _RoundBtn(btns, "Copy URL", self.copy_url, STAGE_BG, self._scale, variant="secondary", pad_x=11, height=28, font_spec=("Segoe UI", 8, "bold")).pack(side="left", padx=(0, s(6)))
+        _RoundBtn(btns, "Received", self.open_received, STAGE_BG, self._scale, variant="secondary", pad_x=11, height=28, font_spec=("Segoe UI", 8, "bold")).pack(side="left", padx=(0, s(6)))
+        _RoundBtn(btns, "Hide", self.hide, STAGE_BG, self._scale, variant="secondary", pad_x=11, height=28, font_spec=("Segoe UI", 8, "bold")).pack(side="left", padx=(0, s(6)))
+        _RoundBtn(btns, "Quit", self.quit, STAGE_BG, self._scale, variant="ghost", pad_x=10, height=28, font_spec=("Segoe UI", 8, "bold")).pack(side="left")
 
     def _current_endpoint(self) -> dict[str, str]:
         if not self.endpoints:
@@ -435,29 +730,35 @@ class TabKeysApp:
         if devices:
             if len(devices) == 1:
                 d = devices[0]
-                label = f"Connected: {d['name']} ({d['ip']})" if d["ip"] else f"Connected: {d['name']}"
+                title = d["name"]
+                sub = f"Connected at {d['ip']}" if d["ip"] else "Connected"
             else:
                 names = ", ".join(d["name"] for d in devices[:2])
                 extra = f" (+{len(devices) - 2})" if len(devices) > 2 else ""
-                label = f"{len(devices)} connected: {names}{extra}"
-            self.status_label.configure(text=label, fg=OK)
+                title = f"{len(devices)} devices connected"
+                sub = f"{names}{extra}"
+            self.status_title.configure(text=title, fg=INK)
+            self.status_sub.configure(text=sub, fg=OK)
             self.status_dot.itemconfigure(self.dot_id, fill=OK)
         else:
-            self.status_label.configure(text="Waiting for tablet to scan QR", fg=DIM)
-            self.status_dot.itemconfigure(self.dot_id, fill=DIM)
+            self.status_title.configure(text="Waiting to pair", fg=INK)
+            self.status_sub.configure(text="Scan the QR code in TabKeys", fg=DIM)
+            self.status_dot.itemconfigure(self.dot_id, fill=MUTED)
         if connected != self._last_connected:
             self._last_connected = connected
             self._render_selected()
 
     def _update_net_hint(self) -> None:
-        notes: list[str] = []
         if self.bt_connected:
-            notes.append("Bluetooth PAN connected")
+            self.net_hint.configure(text="Bluetooth PAN connected", fg=OK)
         elif self.bt_present:
-            notes.append("BT ready (turn on Bluetooth tethering, connect Access point, then Refresh)")
+            self.net_hint.configure(text="Bluetooth ready (enable tethering on tablet)", fg=DIM)
+        else:
+            self.net_hint.configure(text="Same Wi-Fi, hotspot, or USB tethering", fg=DIM)
         if self.httpd.bt_info:
-            notes.append(f"RFCOMM {self.httpd.bt_info[0]} ch {self.httpd.bt_info[1]}")
-        self.net_hint.configure(text=" · ".join(notes) if notes else "Scan with TabKeys app or click QR to copy link")
+            self.bt_detail.configure(text=f"RFCOMM {self.httpd.bt_info[0]} (ch {self.httpd.bt_info[1]})")
+        else:
+            self.bt_detail.configure(text="")
 
     def _poll_clients(self) -> None:
         self._update_status_line()
@@ -468,14 +769,9 @@ class TabKeysApp:
         plain = f"http://{ep['ip']}:{self.port}/"
         full = f"{plain}?pin={self.pin}"
         bracket = OK if self._last_connected else ACCENT
-        _draw_qr_canvas(self.qr_canvas, full, bracket_color=bracket)
+        _draw_qr_canvas(self.qr_canvas, full, frame_size=self._qr_size, bracket_color=bracket)
         self.url_label.configure(text=plain)
-        for i, child in enumerate(self.iface_bar.winfo_children()):
-            active = i == self.selected_idx
-            child.configure(
-                bg=ACCENT if active else SURFACE_HI,
-                fg="#fffaf5" if active else INK,
-            )
+        self.iface_ctrl.set_selected(self.selected_idx)
         self._update_net_hint()
 
     def select_iface(self, idx: int) -> None:
@@ -486,11 +782,8 @@ class TabKeysApp:
         self.endpoints, self.bt_present, self.bt_connected = server.detect_network_info()
         if self.selected_idx >= len(self.endpoints):
             self.selected_idx = 0
-        for child in self.iface_bar.winfo_children():
-            child.destroy()
-        for i, ep in enumerate(self.endpoints):
-            btn = _make_btn(self.iface_bar, ep["label"], lambda idx=i: self.select_iface(idx))
-            btn.pack(side="left", padx=(0, 6))
+        labels = [ep["label"] for ep in self.endpoints] or ["Local"]
+        self.iface_ctrl.set_items(labels, self.selected_idx)
         self._render_selected()
 
     def regenerate_pin(self) -> None:
@@ -501,41 +794,53 @@ class TabKeysApp:
         self.pin_label.configure(text=_format_pin(new_pin))
         self._last_connected = False
         self._render_selected()
-        self._flash(f"New PIN {_format_pin(new_pin)} — old sessions signed out")
+        self._flash("PIN rotated", "Old tablet sessions signed out")
 
     def toggle_autostart(self) -> None:
         try:
             _set_autostart(bool(self.autostart_var.get()))
-            self._flash("Auto-start enabled" if self.autostart_var.get() else "Auto-start disabled")
+            msg = "Enabled at Windows sign-in" if self.autostart_var.get() else "Removed from Windows sign-in"
+            self._flash("Startup updated", msg)
         except OSError as exc:
             self.autostart_var.set(_is_autostart_enabled())
-            self._flash(f"Could not update startup: {exc}")
+            self.autostart_toggle.sync()
+            self._flash("Startup unchanged", str(exc))
 
-    def _flash(self, message: str) -> None:
+    def _flash(self, title: str, subtitle: str = "", qr_msg: str | None = None) -> None:
+        if self._flash_id:
+            try:
+                self.root.after_cancel(self._flash_id)
+            except tk.TclError:
+                pass
         self._flashing = True
-        self.status_label.configure(text=message, fg=INK)
+        self.status_title.configure(text=title, fg=INK)
+        self.status_sub.configure(text=subtitle, fg=OK if subtitle else DIM)
+        if qr_msg:
+            self.qr_hint.configure(text=qr_msg, fg=OK)
 
         def done() -> None:
+            self._flash_id = None
             self._flashing = False
+            self.qr_hint.configure(text="Click QR to copy link", fg=MUTED)
             self._update_status_line()
 
-        self.root.after(1800, done)
+        self._flash_id = self.root.after(1800, done)
 
     def copy_pin(self) -> None:
         try:
             self.controller.set_clipboard_text(self.pin)
-            self._flash(f"Copied PIN {self.pin}")
+            self._flash("PIN copied", f"{_format_pin(self.pin)} on clipboard")
         except OSError:
-            self._flash("Clipboard busy — try again")
+            self._flash("Clipboard busy", "Try again in a moment")
 
     def copy_url(self) -> None:
         ep = self._current_endpoint()
         url = f"http://{ep['ip']}:{self.port}/?pin={self.pin}"
         try:
             self.controller.set_clipboard_text(url)
-            self._flash("Copied auto-pair URL")
+            self._flash("Link copied", "Auto-pair URL on clipboard", qr_msg="Copied to clipboard")
         except OSError:
-            self._flash("Clipboard busy — try again")
+            self._flash("Clipboard busy", "Try again in a moment")
 
     def open_received(self) -> None:
         self.httpd.received_dir.mkdir(parents=True, exist_ok=True)
@@ -554,17 +859,20 @@ class TabKeysApp:
 
     def _draw_ota_glyph(self, canvas: tk.Canvas, kind: str) -> None:
         canvas.delete("all")
-        color = OK if kind == "ok" else (DANGER if kind == "error" else ACCENT)
-        ring_bg = "#253526" if kind == "ok" else ("#372320" if kind == "error" else "#37261f")
-        canvas.create_oval(5, 5, 59, 59, fill=ring_bg, outline=color, width=3)
+        s = self._sc
+        size = s(56)
+        color = OK if kind == "ok" else (DANGER if kind == "error" else ACCENT_TEXT)
+        ring_bg = OK_TINT if kind == "ok" else (DANGER_TINT if kind == "error" else ACCENT_TINT)
+        canvas.create_oval(s(4), s(4), size - s(4), size - s(4), fill=ring_bg, outline=color, width=max(2, s(2)))
+        sw = max(2.5, 3.0 * self._scale)
         if kind == "ok":
-            canvas.create_line(20, 33, 29, 42, 45, 23, fill=color, width=3.5, capstyle="round", joinstyle="round")
+            canvas.create_line(s(18), s(29), s(25), s(36), s(39), s(20), fill=color, width=sw, capstyle="round", joinstyle="round")
         elif kind == "error":
-            canvas.create_line(22, 22, 42, 42, fill=color, width=3.5, capstyle="round")
-            canvas.create_line(42, 22, 22, 42, fill=color, width=3.5, capstyle="round")
+            canvas.create_line(s(20), s(20), s(36), s(36), fill=color, width=sw, capstyle="round")
+            canvas.create_line(s(36), s(20), s(20), s(36), fill=color, width=sw, capstyle="round")
         else:
-            canvas.create_line(32, 19, 32, 40, fill=color, width=3.5, capstyle="round")
-            canvas.create_line(23, 32, 32, 41, 41, 32, fill=color, width=3.5, capstyle="round", joinstyle="round")
+            canvas.create_line(s(28), s(16), s(28), s(35), fill=color, width=sw, capstyle="round")
+            canvas.create_line(s(20), s(28), s(28), s(36), s(36), s(28), fill=color, width=sw, capstyle="round", joinstyle="round")
 
     def _show_ota_card(
         self,
@@ -577,43 +885,50 @@ class TabKeysApp:
         auto_close_ms: int = 0,
     ) -> dict[str, tk.Widget]:
         self._close_ota_overlay()
-        border = OK if kind == "ok" else (DANGER if kind == "error" else BORDER)
+        s = self._sc
+        card_w = s(368)
+        border = DANGER_BORDER if kind == "error" else (OK_BORDER if kind == "ok" else BORDER)
         overlay = tk.Frame(self.root, bg=BG)
         overlay.place(relx=0, rely=0, relwidth=1, relheight=1)
-        card = tk.Frame(overlay, bg=SURFACE, highlightbackground=border, highlightthickness=1, padx=26, pady=24)
-        card.place(relx=0.5, rely=0.5, anchor="center", width=330)
+        card = tk.Frame(overlay, bg=SURFACE, highlightbackground=border, highlightthickness=1, padx=s(28), pady=s(24))
+        card.place(relx=0.5, rely=0.5, anchor="center", width=card_w)
 
-        glyph = tk.Canvas(card, width=64, height=64, bg=SURFACE, highlightthickness=0)
+        gs = s(56)
+        glyph = tk.Canvas(card, width=gs, height=gs, bg=SURFACE, highlightthickness=0)
         glyph.pack()
         self._draw_ota_glyph(glyph, kind)
 
-        tk.Label(card, text=title, bg=SURFACE, fg=INK, font=("Segoe UI", 14, "bold")).pack(pady=(12, 4))
+        tk.Label(card, text=title, bg=SURFACE, fg=INK, font=("Segoe UI", 14, "bold")).pack(pady=(s(12), s(4)))
         detail_lbl = tk.Label(
             card,
             text=detail,
             bg=SURFACE,
             fg=DIM,
             font=(self._ota_mono if kind in ("ok", "update") else "Segoe UI", 9),
-            wraplength=272,
+            wraplength=s(300),
             justify="center",
         )
         detail_lbl.pack()
 
         widgets: dict[str, tk.Widget] = {"detail": detail_lbl}
         if show_progress:
-            track = tk.Canvas(card, width=264, height=8, bg=BG, highlightthickness=0)
-            track.pack(pady=(16, 0))
-            bar_id = track.create_rectangle(0, 0, 0, 8, fill=ACCENT, outline="")
+            tw, th = s(310), s(8)
+            track = tk.Canvas(card, width=tw, height=th, bg=SURFACE, highlightthickness=0)
+            track.pack(pady=(s(16), 0))
+            _draw_pill(track, 0, 0, tw, th, fill=STAGE_BG)
             widgets["track"] = track
-            widgets["bar_id"] = bar_id  # type: ignore[assignment]
+            widgets["track_w"] = tw  # type: ignore[assignment]
+            widgets["track_h"] = th  # type: ignore[assignment]
 
         if primary or secondary:
             row = tk.Frame(card, bg=SURFACE)
-            row.pack(fill="x", pady=(18, 0))
+            row.pack(fill="x", pady=(s(18), 0))
+            inner_w = 310
+            btn_w = 151 if (primary and secondary) else inner_w
             if secondary:
-                _make_btn(row, secondary[0], secondary[1]).pack(side="left", expand=True, fill="x", padx=(0, 6 if primary else 0))
+                _RoundBtn(row, secondary[0], secondary[1], SURFACE, self._scale, variant="secondary", height=34, width=btn_w).pack(side="left", padx=(0, s(8) if primary else 0))
             if primary:
-                _make_btn(row, primary[0], primary[1], primary=True).pack(side="left", expand=True, fill="x")
+                _RoundBtn(row, primary[0], primary[1], SURFACE, self._scale, variant="primary", height=34, width=btn_w).pack(side="left")
 
         self._ota_overlay = overlay
         if auto_close_ms > 0:
@@ -621,7 +936,7 @@ class TabKeysApp:
         return widgets
 
     def check_update(self) -> None:
-        self._show_ota_card("update", "Checking for Updates", "Contacting GitHub Releases…")
+        self._show_ota_card("update", "Checking for Updates", "Contacting GitHub Releases...")
 
         def worker() -> None:
             info = updater.check_for_update(APP_VERSION)
@@ -669,7 +984,7 @@ class TabKeysApp:
             self._show_ota_card(
                 "update",
                 "Update Available",
-                f"v{APP_VERSION}  →  v{latest}",
+                f"v{APP_VERSION} to v{latest}",
                 primary=("Install Update", lambda: self._start_ota_download(latest, asset_info, is_onedir)),
                 secondary=("Later", self._close_ota_overlay),
             )
@@ -678,7 +993,7 @@ class TabKeysApp:
         self._show_ota_card(
             "update",
             "Update Available",
-            f"v{APP_VERSION}  →  v{latest}",
+            f"v{APP_VERSION} to v{latest}",
             primary=("Open Releases", lambda: (self._close_ota_overlay(), webbrowser.open(page_url))),
             secondary=("Later", self._close_ota_overlay),
         )
@@ -687,12 +1002,13 @@ class TabKeysApp:
         widgets = self._show_ota_card(
             "update",
             f"Downloading v{latest}",
-            "0% · Verifies SHA-256",
+            "0%  Verifies SHA-256",
             show_progress=True,
         )
         track: tk.Canvas = widgets["track"]  # type: ignore[assignment]
-        bar_id: int = widgets["bar_id"]  # type: ignore[assignment]
         detail_lbl: tk.Label = widgets["detail"]  # type: ignore[assignment]
+        tw: int = widgets["track_w"]  # type: ignore[assignment]
+        th: int = widgets["track_h"]  # type: ignore[assignment]
         last_pct = [-1]
 
         def on_progress(done: int, total: int) -> None:
@@ -701,12 +1017,15 @@ class TabKeysApp:
             pct = min(100, int(done * 100 / total))
             if pct != last_pct[0] and (pct % 2 == 0 or pct == 100):
                 last_pct[0] = pct
-                w = int(264 * pct / 100)
-                text = "Verifying SHA-256…" if pct >= 100 else f"{pct}% · {done / (1024 * 1024):.1f} / {total / (1024 * 1024):.1f} MB"
+                w = max(th, int(tw * pct / 100)) if pct > 0 else 0
+                text = "Verifying SHA-256..." if pct >= 100 else f"{pct}%  {done / (1024 * 1024):.1f} / {total / (1024 * 1024):.1f} MB"
 
                 def ui() -> None:
                     if self._ota_overlay is not None:
-                        track.coords(bar_id, 0, 0, w, 8)
+                        track.delete("all")
+                        _draw_pill(track, 0, 0, tw, th, fill=STAGE_BG)
+                        if w > 0:
+                            _draw_pill(track, 0, 0, w, th, fill=ACCENT)
                         detail_lbl.configure(text=text)
 
                 self.root.after(0, ui)
@@ -737,7 +1056,7 @@ class TabKeysApp:
         threading.Thread(target=dl_worker, daemon=True).start()
 
     def _finish_exe_update(self, new_exe, is_onedir: bool = False) -> None:
-        self._show_ota_card("ok", "Installing Update", "Restarting TabKeys…")
+        self._show_ota_card("ok", "Installing Update", "Restarting TabKeys...")
         if is_onedir:
             updater.launch_windows_installer_update(new_exe)
         else:

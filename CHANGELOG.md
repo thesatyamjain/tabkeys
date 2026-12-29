@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.8] - 2026-12-29
+
+### Changed
+- Redesigned the native Windows desktop app (`tray_win.py`) into a fresh horizontal two-zone console:
+  - Seamless dark Windows 11 title bar matched directly to `#181715`.
+  - Clean QR pairing stage on the left (`#141311`, zero outer card wrapper, pixel-snapped warm-ivory plate, green/vermilion scan brackets, click-to-copy URL & hover hint) separated by a `1px` hairline from the control deck.
+  - Custom DPI-aware Canvas controls: rounded buttons (`_RoundBtn`) with hover/pressed/keyboard focus states, unified recessed network segmented control (`_SegmentedControl`), and pill `Start with Windows` toggle switch (`_ToggleSwitch`) matching the tablet UI.
+  - Rebalanced hierarchy: prominent live device readout (`LAVA LT4901` / `Connected at ...`), concise Bluetooth transport lines (no middle-dot soup or wrapped instructions), quiet `Quit` action, AA contrast tokens (`>= 4.5:1`), and widened rounded OTA cards.
+
 ## [0.4.7] - 2026-12-29
 
 ### Changed

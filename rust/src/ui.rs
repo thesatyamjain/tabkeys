@@ -366,11 +366,7 @@ fn ui_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 }
 
 impl eframe::App for TabKeysApp {
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        if !self.dark_caption_applied {
-            apply_dark_titlebar(frame);
-            self.dark_caption_applied = true;
-        }
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if self.minimized_pending {
             self.minimized_pending = false;
             self.hide_to_tray(ctx);
@@ -499,11 +495,12 @@ impl eframe::App for TabKeysApp {
 
         // Bottom utility footer
         egui::TopBottomPanel::bottom("footer")
-            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(20.0, 11.0)))
+            .exact_height(50.0)
+            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(18.0, 0.0)))
             .show_separator_line(true)
             .show(ctx, |ui| {
                 ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
-                ui.horizontal(|ui| {
+                ui.horizontal_centered(|ui| {
                     let mut on = self.autostart;
                     if ui_toggle(ui, &mut on).changed() {
                         match set_autostart(on) {
@@ -535,46 +532,40 @@ impl eframe::App for TabKeysApp {
                 });
             });
 
-        // Main horizontal two-zone console
-        egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(BG))
-            .show(ctx, |ui| {
-                let ota_snapshot = self.ota.lock().unwrap().clone();
-                if !matches!(ota_snapshot, OtaState::Idle) {
+        let ota_snapshot = self.ota.lock().unwrap().clone();
+        if !matches!(ota_snapshot, OtaState::Idle) {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(BG))
+                .show(ctx, |ui| {
                     self.render_ota_overlay(ui, ota_snapshot);
-                    return;
-                }
+                });
+        } else {
+            // Fixed-width Left QR Stage so vertical_centered never steals right-deck space.
+            egui::SidePanel::left("qr_stage")
+                .exact_width(260.0)
+                .resizable(false)
+                .show_separator_line(true)
+                .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(20.0, 22.0)))
+                .show(ctx, |ui| {
+                    ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
+                    ui.vertical_centered(|ui| {
+                        let bracket = if connected { OK } else { ACCENT };
+                        if self.draw_qr(ui, 212.0, bracket).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
+                        }
+                        ui.add_space(10.0);
+                        if ui.add(egui::Label::new(RichText::new(&plain_url).font(FontId::monospace(12.5)).strong().color(INK)).sense(Sense::click())).clicked() {
+                            self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
+                        }
+                        ui.add_space(2.0);
+                        ui.label(RichText::new("Click QR to copy link").size(11.0).color(MUTED));
+                    });
+                });
 
-                ui.horizontal_top(|ui| {
-                    // Left QR Stage
-                    egui::Frame::none()
-                        .fill(STAGE_BG)
-                        .inner_margin(egui::Margin::symmetric(24.0, 24.0))
-                        .show(ui, |ui| {
-                            ui.vertical_centered(|ui| {
-                                let bracket = if connected { OK } else { ACCENT };
-                                if self.draw_qr(ui, 212.0, bracket).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                                    self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
-                                }
-                                ui.add_space(10.0);
-                                if ui.add(egui::Label::new(RichText::new(&plain_url).font(FontId::monospace(12.5)).strong().color(INK)).sense(Sense::click())).clicked() {
-                                    self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
-                                }
-                                ui.add_space(2.0);
-                                ui.label(RichText::new("Click QR to copy link").size(11.0).color(MUTED));
-                            });
-                        });
-
-                    let (sep, _) = ui.allocate_exact_size(Vec2::new(1.0, 270.0), Sense::hover());
-                    ui.painter().rect_filled(sep, Rounding::ZERO, HAIRLINE);
-
-                    // Right Control Deck (title moved to integrated window frame)
-                    egui::Frame::none()
-                        .fill(BG)
-                        .inner_margin(egui::Margin::symmetric(24.0, 26.0))
-                        .show(ui, |ui| {
-                            ui.set_width(316.0);
-
+            // Right Control Deck fills exact remaining 365px.
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(24.0, 24.0)))
+                .show(ctx, |ui| {
                             let (dot, title, sub, sub_col) = if let Some((ft, fs, _)) = &self.flash {
                                 (OK, ft.clone(), fs.clone(), OK)
                             } else if let Some(d) = devices.first() {
@@ -668,9 +659,8 @@ impl eframe::App for TabKeysApp {
                                 ui.add_space(2.0);
                                 ui.label(RichText::new(format!("RFCOMM {mac} (ch {ch})")).font(FontId::monospace(10.5)).color(MUTED));
                             }
-                        });
                 });
-            });
+        }
 
         // Crisp 1px outer frame border for the frameless window.
         let screen = ctx.screen_rect();

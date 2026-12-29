@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.5] - 2026-12-29
+
+### Fixed
+- Fixed Rust frameless window layout (`rust/src/main.rs`, `rust/src/ui.rs`):
+  - Replaced `horizontal_top` + `vertical_centered` with a fixed `260px` `egui::SidePanel::left("qr_stage")` so the QR stage never steals horizontal width or pushes the right control deck off-screen.
+  - Sized window to exact `625 × 392` so the bottom `Start with Windows` footer is never clipped, and dropped `DwmSetWindowAttribute` on the frameless window to eliminate the top black band.
+
 ## [0.7.4] - 2026-12-29
 
 ### Changed

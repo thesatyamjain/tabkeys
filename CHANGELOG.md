@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.3] - 2026-12-29
+
+### Changed
+- Styled the mobile/tablet Exit/Disconnect button in red (`--danger`) across both the web/WebView top bar (`#btn-unpair` in `static/style.css`, dark & light modes) and `NativeKeyboardActivity.kt` (`#34211E` / `#5C332D` / `#F06D5E`).
+
 ## [0.7.2] - 2026-12-29
 
 ### Fixed

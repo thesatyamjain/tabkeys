@@ -409,6 +409,30 @@ button:focus-visible, input:focus-visible {
   padding: 6px;
 }
 
+#btn-unpair {
+  color: var(--danger);
+  background: rgba(240, 109, 94, 0.12);
+  border-color: rgba(240, 109, 94, 0.38);
+}
+
+#btn-unpair:hover,
+#btn-unpair:active {
+  background: rgba(240, 109, 94, 0.22);
+  border-color: var(--danger);
+}
+
+@media (prefers-color-scheme: light) {
+  #btn-unpair {
+    background: rgba(180, 45, 32, 0.09);
+    border-color: rgba(180, 45, 32, 0.35);
+  }
+  #btn-unpair:hover,
+  #btn-unpair:active {
+    background: rgba(180, 45, 32, 0.18);
+    border-color: var(--danger);
+  }
+}
+
 .menu-wrap {
   position: relative;
 }

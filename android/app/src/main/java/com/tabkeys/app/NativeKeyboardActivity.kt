@@ -95,6 +95,9 @@ class NativeKeyboardActivity : Activity() {
             transport.releaseAll()
             transport.disconnect()
             finish()
+        }.apply {
+            setTextColor(danger)
+            background = rounded(Color.parseColor("#34211E"), Color.parseColor("#5C332D"), 6)
         }
         bar.addView(title)
         bar.addView(tabKeys)

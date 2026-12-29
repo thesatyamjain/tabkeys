@@ -75,7 +75,8 @@ fn main() -> eframe::Result<()> {
     let start_minimized = std::env::args().any(|a| a == "--minimized");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([625.0, 369.0])
+            .with_inner_size([625.0, 356.0])
+            .with_decorations(false)
             .with_resizable(false)
             .with_maximize_button(false)
             .with_visible(!start_minimized)

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.4] - 2026-12-29
+
+### Changed
+- **Integrated custom frameless title bar in the Rust Windows app (`rust/src/main.rs`, `rust/src/ui.rs`):** removed the separate OS caption strip (`with_decorations(false)`) and merged `TabKeys v0.7.4`, logo, drag-to-move handle, `Refresh`, `Update`, minimize (`–`), and close/hide (`×` with red hover) into one crisp `36px` top bar with a `1px` outer frame border. Gives the control deck cleaner vertical breathing room (`625 × 356`).
+
 ## [0.7.3] - 2026-12-29
 
 ### Changed

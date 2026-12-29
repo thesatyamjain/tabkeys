@@ -438,6 +438,65 @@ impl eframe::App for TabKeysApp {
             }
         }
 
+        // Integrated frameless window title bar (drag to move, logo, Refresh, Update, Minimize, Close/Hide)
+        egui::TopBottomPanel::top("titlebar")
+            .exact_height(36.0)
+            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(14.0, 0.0)))
+            .show_separator_line(true)
+            .show(ctx, |ui| {
+                ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
+                ui.horizontal_centered(|ui| {
+                    let drag_start = ui.min_rect().left();
+                    draw_logo(ui, 22.0, 15.0);
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("TabKeys").size(13.5).strong().color(INK));
+                    ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(10.5)).color(MUTED));
+
+                    // Make the empty middle area drag the window
+                    let right_reserved = 216.0;
+                    let drag_w = (ui.available_width() - right_reserved).max(20.0);
+                    let (drag_rect, drag_resp) = ui.allocate_exact_size(Vec2::new(drag_w, 34.0), Sense::click_and_drag());
+                    let _ = (drag_start, drag_rect);
+                    if drag_resp.drag_started_by(egui::PointerButton::Primary) {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Custom Close (hides to tray) with red hover
+                        let (cr, c_resp) = ui.allocate_exact_size(Vec2::new(30.0, 26.0), Sense::click());
+                        let c_bg = if c_resp.hovered() { DANGER_TINT } else { Color32::TRANSPARENT };
+                        let c_fg = if c_resp.hovered() { DANGER } else { DIM };
+                        ui.painter().rect_filled(cr, Rounding::same(6.0), c_bg);
+                        let cc = cr.center();
+                        let s = Stroke::new(1.6, c_fg);
+                        ui.painter().line_segment([cc + Vec2::new(-4.5, -4.5), cc + Vec2::new(4.5, 4.5)], s);
+                        ui.painter().line_segment([cc + Vec2::new(4.5, -4.5), cc + Vec2::new(-4.5, 4.5)], s);
+                        if c_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            self.hide_to_tray(ctx);
+                        }
+
+                        // Custom Minimize button
+                        let (mr, m_resp) = ui.allocate_exact_size(Vec2::new(30.0, 26.0), Sense::click());
+                        let m_bg = if m_resp.hovered() { SURFACE_HI } else { Color32::TRANSPARENT };
+                        let m_fg = if m_resp.hovered() { INK } else { DIM };
+                        ui.painter().rect_filled(mr, Rounding::same(6.0), m_bg);
+                        let mc = mr.center();
+                        ui.painter().line_segment([mc + Vec2::new(-4.5, 1.0), mc + Vec2::new(4.5, 1.0)], Stroke::new(1.6, m_fg));
+                        if m_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                        }
+
+                        ui.add_space(4.0);
+                        if ui_btn(ui, "Update", false, true).clicked() {
+                            self.start_update_check();
+                        }
+                        if ui_btn(ui, "Refresh", false, true).clicked() {
+                            self.refresh_network();
+                        }
+                    });
+                });
+            });
+
         // Bottom utility footer
         egui::TopBottomPanel::bottom("footer")
             .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(20.0, 11.0)))
@@ -506,34 +565,15 @@ impl eframe::App for TabKeysApp {
                             });
                         });
 
-                    let (sep, _) = ui.allocate_exact_size(Vec2::new(1.0, 318.0), Sense::hover());
+                    let (sep, _) = ui.allocate_exact_size(Vec2::new(1.0, 270.0), Sense::hover());
                     ui.painter().rect_filled(sep, Rounding::ZERO, HAIRLINE);
 
-                    // Right Control Deck
+                    // Right Control Deck (title moved to integrated window frame)
                     egui::Frame::none()
                         .fill(BG)
-                        .inner_margin(egui::Margin::symmetric(24.0, 20.0))
+                        .inner_margin(egui::Margin::symmetric(24.0, 26.0))
                         .show(ui, |ui| {
                             ui.set_width(316.0);
-                            ui.horizontal(|ui| {
-                                draw_logo(ui, 28.0, 19.0);
-                                ui.add_space(4.0);
-                                ui.label(RichText::new("TabKeys").size(20.0).strong().color(INK));
-                                ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(11.0)).color(MUTED));
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui_btn(ui, "Update", false, true).clicked() {
-                                        self.start_update_check();
-                                    }
-                                    if ui_btn(ui, "Refresh", false, true).clicked() {
-                                        self.refresh_network();
-                                    }
-                                });
-                            });
-
-                            ui.add_space(12.0);
-                            let (hr, _) = ui.allocate_exact_size(Vec2::new(316.0, 1.0), Sense::hover());
-                            ui.painter().rect_filled(hr, Rounding::ZERO, HAIRLINE);
-                            ui.add_space(14.0);
 
                             let (dot, title, sub, sub_col) = if let Some((ft, fs, _)) = &self.flash {
                                 (OK, ft.clone(), fs.clone(), OK)
@@ -631,6 +671,11 @@ impl eframe::App for TabKeysApp {
                         });
                 });
             });
+
+        // Crisp 1px outer frame border for the frameless window.
+        let screen = ctx.screen_rect();
+        ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("win_border")))
+            .rect_stroke(screen.shrink(0.5), Rounding::ZERO, Stroke::new(1.0, BORDER));
     }
 }
 

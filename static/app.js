@@ -1,0 +1,1728 @@
+(() => {
+  "use strict";
+
+  const TOKEN_KEY = "tabkeys_token";
+  const FROW_KEY = "tabkeys_show_frow";
+  const HAPTIC_KEY = "tabkeys_haptic";
+  const GLIDE_KEY = "tabkeys_glide";
+  const SUGGEST_KEY = "tabkeys_suggest";
+  const AUTOPAIR_KEY = "tabkeys_autopair";
+  const PHOTO_KEY = "tabkeys_photo";
+  const VIBE_PROFILE_KEY = "tabkeys_vibe_profile";
+
+  const state = {
+    token: sessionStorage.getItem(TOKEN_KEY) || "",
+    showFrow: localStorage.getItem(FROW_KEY) !== "0",
+    haptic: localStorage.getItem(HAPTIC_KEY) !== "0",
+    glide: localStorage.getItem(GLIDE_KEY) !== "0",
+    suggest: localStorage.getItem(SUGGEST_KEY) !== "0",
+    autoPair: localStorage.getItem(AUTOPAIR_KEY) !== "0",
+    photo: localStorage.getItem(PHOTO_KEY) === "1",
+    vibeProfile: localStorage.getItem(VIBE_PROFILE_KEY) || "cursor",
+    caps: false,
+    // mod -> "off" | "armed" | "locked"
+    mods: { ctrl: "off", shift: "off", alt: "off", win: "off" },
+    lastModTap: { ctrl: 0, shift: 0, alt: 0, win: 0 },
+    lastGlide: null, // { word, sent, needsSpace }
+    justGlided: false,
+    currentWord: "",
+    wordCapMode: "lower", // "lower" | "title" | "upper"
+  };
+
+  const MOD_BY_CODE = {
+    ControlLeft: "ctrl",
+    ControlRight: "ctrl",
+    ShiftLeft: "shift",
+    ShiftRight: "shift",
+    AltLeft: "alt",
+    AltRight: "alt",
+    MetaLeft: "win",
+    MetaRight: "win",
+  };
+
+  const REPEAT_DELAY_MS = 340;
+  const REPEAT_INTERVAL_MS = 48;
+  const DOUBLE_TAP_MS = 360;
+
+  // Elements
+  const pairScreen = document.getElementById("pair-screen");
+  const pairForm = document.getElementById("pair-form");
+  const pinInput = document.getElementById("pin-input");
+  const pairError = document.getElementById("pair-error");
+  const pairSubmit = document.getElementById("pair-submit");
+  const deck = document.getElementById("deck");
+  const statusText = document.getElementById("status-text");
+  const textBar = document.getElementById("text-bar");
+  const textInput = document.getElementById("text-input");
+  const textSendEnter = document.getElementById("text-send-enter");
+  const btnMenu = document.getElementById("btn-menu");
+  const optionsMenu = document.getElementById("options-menu");
+  const btnTextBar = document.getElementById("btn-text-bar");
+  const btnGlide = document.getElementById("btn-glide");
+  const btnSuggest = document.getElementById("btn-suggest");
+  const btnAutopair = document.getElementById("btn-autopair");
+  const btnPhoto = document.getElementById("btn-photo");
+  const btnFrow = document.getElementById("btn-frow");
+  const btnHaptic = document.getElementById("btn-haptic");
+  const btnUnlock = document.getElementById("btn-unlock");
+  const btnFullscreen = document.getElementById("btn-fullscreen");
+  const btnUnpair = document.getElementById("btn-unpair");
+  const glideBar = document.getElementById("glide-bar");
+  const viewKeys = document.getElementById("view-keys");
+  const viewPad = document.getElementById("view-pad");
+  const viewNum = document.getElementById("view-num");
+  const viewVibe = document.getElementById("view-vibe");
+  const viewSend = document.getElementById("view-send");
+  const vibeProfilesEl = document.getElementById("vibe-profiles");
+  const vibePromptForm = document.getElementById("vibe-prompt-form");
+  const vibePromptInput = document.getElementById("vibe-prompt-input");
+  const vibeNlBtn = document.getElementById("vibe-nl-btn");
+  const vibeActionsEl = document.getElementById("vibe-actions");
+  const vibeSymbolsEl = document.getElementById("vibe-symbols");
+  const vibePromptsEl = document.getElementById("vibe-prompts");
+  const vibeNavEl = document.getElementById("vibe-nav");
+  const trackpadSurface = document.getElementById("trackpad-surface");
+  const clipForm = document.getElementById("clip-form");
+  const clipInput = document.getElementById("clip-input");
+  const btnClipCopy = document.getElementById("btn-clip-copy");
+  const btnClipPaste = document.getElementById("btn-clip-paste");
+  const clipStatus = document.getElementById("clip-status");
+  const fileInput = document.getElementById("file-input");
+  const uploadStatus = document.getElementById("upload-status");
+  const uploadList = document.getElementById("upload-list");
+
+  function k(label, code, opts = {}) {
+    return { label, code, ...opts };
+  }
+
+  const KEYBOARD_ROWS = [
+    {
+      fn: true,
+      keys: [
+        k("esc", "Escape", { w: 1.35, cls: "key-fn key-left" }),
+        k("F1", "F1", { cls: "key-fn" }),
+        k("F2", "F2", { cls: "key-fn" }),
+        k("F3", "F3", { cls: "key-fn" }),
+        k("F4", "F4", { cls: "key-fn" }),
+        k("F5", "F5", { cls: "key-fn" }),
+        k("F6", "F6", { cls: "key-fn" }),
+        k("F7", "F7", { cls: "key-fn" }),
+        k("F8", "F8", { cls: "key-fn" }),
+        k("F9", "F9", { cls: "key-fn" }),
+        k("F10", "F10", { cls: "key-fn" }),
+        k("F11", "F11", { cls: "key-fn" }),
+        k("F12", "F12", { cls: "key-fn" }),
+        k("prtsc", "PrintScreen", { w: 0.85, cls: "key-fn" }),
+        k("del", "Delete", { w: 0.8, cls: "key-fn key-right" }),
+      ],
+    },
+    {
+      keys: [
+        k("`", "Backquote", { sub: "~" }),
+        k("1", "1", { sub: "!" }),
+        k("2", "2", { sub: "@" }),
+        k("3", "3", { sub: "#" }),
+        k("4", "4", { sub: "$" }),
+        k("5", "5", { sub: "%" }),
+        k("6", "6", { sub: "^" }),
+        k("7", "7", { sub: "&" }),
+        k("8", "8", { sub: "*" }),
+        k("9", "9", { sub: "(" }),
+        k("0", "0", { sub: ")" }),
+        k("-", "Minus", { sub: "_" }),
+        k("=", "Equal", { sub: "+" }),
+        k("delete", "Backspace", { w: 2, cls: "key-mod key-right" }),
+      ],
+    },
+    {
+      keys: [
+        k("tab", "Tab", { w: 1.5, cls: "key-mod key-left" }),
+        ..."QWERTYUIOP".split("").map((c) => k(c, c, { alpha: true })),
+        k("[", "BracketLeft", { sub: "{" }),
+        k("]", "BracketRight", { sub: "}" }),
+        k("\\", "Backslash", { w: 1.5, sub: "|" }),
+      ],
+    },
+    {
+      keys: [
+        k("caps lock", "CapsLock", { w: 1.75, cls: "key-mod key-left key-caps" }),
+        ..."ASDFGHJKL".split("").map((c) => k(c, c, { alpha: true })),
+        k(";", "Semicolon", { sub: ":" }),
+        k("'", "Quote", { sub: '"' }),
+        k("return", "Enter", { w: 2.25, cls: "key-accent key-right" }),
+      ],
+    },
+    {
+      keys: [
+        k("shift", "ShiftLeft", { w: 2.25, cls: "key-mod key-left", mod: "shift" }),
+        ..."ZXCVBNM".split("").map((c) => k(c, c, { alpha: true })),
+        k(",", "Comma", { sub: "<" }),
+        k(".", "Period", { sub: ">" }),
+        k("/", "Slash", { sub: "?" }),
+        k("shift", "ShiftRight", { w: 2.75, cls: "key-mod key-right", mod: "shift" }),
+      ],
+    },
+    {
+      keys: [
+        k("fn", "FnToggle", { w: 1, cls: "key-mod key-left", fnToggle: true }),
+        k("ctrl", "ControlLeft", { w: 1, cls: "key-mod key-left", mod: "ctrl" }),
+        k("alt", "AltLeft", { w: 1, cls: "key-mod key-left", mod: "alt", sub: "opt" }),
+        k("win", "MetaLeft", { w: 1.25, cls: "key-mod key-left", mod: "win", sub: "cmd" }),
+        k("", "Space", { w: 5.5, cls: "key-space", ariaLabel: "Space" }),
+        k("win", "MetaRight", { w: 1.25, cls: "key-mod key-right", mod: "win", sub: "cmd" }),
+        k("alt", "AltRight", { w: 1, cls: "key-mod key-right", mod: "alt", sub: "opt" }),
+        k("", "ArrowLeft", { w: 1, cls: "key-mod key-arrow", arrow: "left", ariaLabel: "Left arrow" }),
+        {
+          stack: [
+            k("", "ArrowUp", { cls: "key-mod key-half key-arrow", arrow: "up", ariaLabel: "Up arrow" }),
+            k("", "ArrowDown", { cls: "key-mod key-half key-arrow", arrow: "down", ariaLabel: "Down arrow" }),
+          ],
+          w: 1,
+        },
+        k("", "ArrowRight", { w: 1, cls: "key-mod key-arrow", arrow: "right", ariaLabel: "Right arrow" }),
+      ],
+    },
+  ];
+
+  const NAV_ROWS = [
+    [k("Prev", "MediaPrev", { cls: "key-fn" }), k("Play", "MediaPlayPause", { cls: "key-accent" }), k("Next", "MediaNext", { cls: "key-fn" })],
+    [k("Vol-", "VolumeDown", { cls: "key-mod" }), k("Mute", "VolumeMute", { cls: "key-mod" }), k("Vol+", "VolumeUp", { cls: "key-mod" })],
+    [k("Ins", "Insert", { cls: "key-mod" }), k("Home", "Home", { cls: "key-mod" }), k("PgUp", "PageUp", { cls: "key-mod" })],
+    [k("Del", "Delete", { cls: "key-mod" }), k("End", "End", { cls: "key-mod" }), k("PgDn", "PageDown", { cls: "key-mod" })],
+    [{ gap: 1 }, k("↑", "ArrowUp", { cls: "key-mod" }), { gap: 1 }],
+    [k("←", "ArrowLeft", { cls: "key-mod" }), k("↓", "ArrowDown", { cls: "key-mod" }), k("→", "ArrowRight", { cls: "key-mod" })],
+  ];
+
+  const NUMPAD_ROWS = [
+    [k("Num", "NumLock", { cls: "key-mod" }), k("/", "NumpadDivide", { cls: "key-mod" }), k("*", "NumpadMultiply", { cls: "key-mod" }), k("Bksp", "Backspace", { cls: "key-mod" })],
+    [k("7", "Numpad7"), k("8", "Numpad8"), k("9", "Numpad9"), k("-", "NumpadSubtract", { cls: "key-mod" })],
+    [k("4", "Numpad4"), k("5", "Numpad5"), k("6", "Numpad6"), k("+", "NumpadAdd", { cls: "key-mod" })],
+    [k("1", "Numpad1"), k("2", "Numpad2"), k("3", "Numpad3"), k("Tab", "Tab", { cls: "key-mod" })],
+    [k("0", "Numpad0", { w: 2 }), k(".", "NumpadDecimal"), k("Enter", "NumpadEnter", { cls: "key-accent" })],
+  ];
+
+  function buzz() {
+    if (state.haptic && typeof navigator.vibrate === "function") {
+      navigator.vibrate(7);
+    }
+  }
+
+  function setStatus(text, kind = "") {
+    statusText.textContent = text;
+    statusText.className = "status-text" + (kind ? ` is-${kind}` : "");
+  }
+
+  function showPairScreen(message = "") {
+    deck.hidden = true;
+    pairScreen.hidden = false;
+    if (message) {
+      pairError.textContent = message;
+      pairError.hidden = false;
+    } else {
+      pairError.hidden = true;
+    }
+    pinInput.focus();
+  }
+
+  function showDeck() {
+    pairScreen.hidden = true;
+    deck.hidden = false;
+    setStatus("Connected");
+  }
+
+  async function apiPost(path, body) {
+    const headers = { "Content-Type": "application/json" };
+    if (state.token) {
+      headers["X-TabKeys-Token"] = state.token;
+    }
+    const res = await fetch(path, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      credentials: "same-origin",
+      keepalive: body.type === "release_all",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== "/api/pair") {
+      state.token = "";
+      sessionStorage.removeItem(TOKEN_KEY);
+      resetModVisuals();
+      showPairScreen("Session ended. Enter the pairing PIN again.");
+      return null;
+    }
+    return { status: res.status, data };
+  }
+
+  // Coalescing FIFO queue: first key sends immediately, queued keys batch into one HTTP round-trip.
+  const pendingQueue = [];
+  let flushingQueue = false;
+
+  async function flushInputQueue() {
+    if (flushingQueue) return;
+    flushingQueue = true;
+    try {
+      while (pendingQueue.length > 0) {
+        const chunk = pendingQueue.splice(0, 32);
+        const body =
+          chunk.length === 1
+            ? chunk[0].payload
+            : { type: "batch", actions: chunk.map((item) => item.payload) };
+        let ok = false;
+        try {
+          const result = await apiPost("/api/input", body);
+          if (result && result.data.ok) {
+            ok = true;
+            updateModStatus();
+          } else if (result) {
+            setStatus(result.data.error || "Send error", "error");
+          }
+        } catch {
+          setStatus("PC unreachable", "error");
+        }
+        for (const item of chunk) {
+          item.resolve(ok);
+        }
+      }
+    } finally {
+      flushingQueue = false;
+    }
+  }
+
+  function sendInput(payload) {
+    return new Promise((resolve) => {
+      pendingQueue.push({ payload, resolve });
+      flushInputQueue();
+    });
+  }
+
+  function activeArmedMods() {
+    return Object.entries(state.mods)
+      .filter(([, s]) => s === "armed")
+      .map(([m]) => m);
+  }
+
+  function lockedMods() {
+    return Object.entries(state.mods)
+      .filter(([, s]) => s === "locked")
+      .map(([m]) => m);
+  }
+
+  function updateModStatus() {
+    const locked = lockedMods();
+    const armed = activeArmedMods();
+    if (locked.length) {
+      setStatus(`Lock: ${locked.join("+").toUpperCase()}`, "locked");
+    } else if (armed.length) {
+      setStatus(`Next: ${armed.join("+").toUpperCase()}`, "locked");
+    } else {
+      setStatus("Connected");
+    }
+  }
+
+  function syncModButtons() {
+    document.querySelectorAll(".key[data-mod]").forEach((el) => {
+      const m = el.dataset.mod;
+      el.dataset.state = state.mods[m] || "off";
+    });
+    document.querySelectorAll(".key[data-code='CapsLock']").forEach((el) => {
+      el.dataset.state = state.caps ? "locked" : "off";
+    });
+    // MacBook-style: letter caps always show clean uppercase legends.
+    document.querySelectorAll(".key[data-alpha='1']").forEach((el) => {
+      el.textContent = el.dataset.code.toUpperCase();
+    });
+    document.querySelectorAll(".key[data-fn-toggle='1']").forEach((el) => {
+      el.dataset.state = state.showFrow ? "armed" : "off";
+    });
+    updateModStatus();
+  }
+
+  function toggleFnRow() {
+    state.showFrow = !state.showFrow;
+    localStorage.setItem(FROW_KEY, state.showFrow ? "1" : "0");
+    setToggleState(btnFrow, state.showFrow);
+    viewKeys.querySelectorAll(".kb-row.is-fn").forEach((r) => {
+      r.hidden = !state.showFrow;
+    });
+    invalidateKeyRects();
+    syncModButtons();
+  }
+
+  function resetModVisuals() {
+    state.mods = { ctrl: "off", shift: "off", alt: "off", win: "off" };
+    syncModButtons();
+  }
+
+  function releaseAll() {
+    resetModVisuals();
+    sendInput({ type: "release_all" });
+  }
+
+  function handleModifierTap(mod) {
+    const now = performance.now();
+    const current = state.mods[mod];
+    const isDouble = now - state.lastModTap[mod] < DOUBLE_TAP_MS;
+    state.lastModTap[mod] = now;
+
+    if (current === "off") {
+      state.mods[mod] = "armed";
+    } else if (current === "armed") {
+      if (isDouble) {
+        state.mods[mod] = "locked";
+        sendInput({ type: "mod", code: mod, down: true });
+      } else {
+        state.mods[mod] = "off";
+      }
+    } else {
+      state.mods[mod] = "off";
+      sendInput({ type: "mod", code: mod, down: false });
+    }
+    syncModButtons();
+  }
+
+  function clearGlideBar() {
+    glideBar.hidden = true;
+    glideBar.replaceChildren();
+    state.lastGlide = null;
+  }
+
+  function applyCase(word, shiftArmed, shiftLocked, caps) {
+    if (shiftLocked || caps) return word.toUpperCase();
+    if (shiftArmed) return word[0].toUpperCase() + word.slice(1);
+    return word;
+  }
+
+  function getPrefixSuggestions(prefix, limit = 3) {
+    const words = window.TABKEYS_WORDS;
+    if (!words || prefix.length < 2) return [];
+    const low = prefix.toLowerCase();
+    const out = [];
+    for (let i = 0; i < words.length && out.length < limit; i += 1) {
+      const w = words[i];
+      if (w.length > low.length && w.startsWith(low)) {
+        out.push(w);
+      }
+    }
+    return out;
+  }
+
+  function formatByWordCase(word, mode) {
+    if (mode === "upper") return word.toUpperCase();
+    if (mode === "title") return word[0].toUpperCase() + word.slice(1);
+    return word;
+  }
+
+  function renderTypingSuggestions() {
+    if (!state.suggest || state.currentWord.length < 2) {
+      clearGlideBar();
+      return;
+    }
+    const matches = getPrefixSuggestions(state.currentWord, 3);
+    if (!matches.length) {
+      clearGlideBar();
+      return;
+    }
+    const typedLen = state.currentWord.length;
+    glideBar.replaceChildren();
+    state.lastGlide = null;
+    matches.forEach((rawWord, idx) => {
+      const display = formatByWordCase(rawWord, state.wordCapMode);
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "glide-chip" + (idx === 0 ? " is-top" : "");
+      chip.setAttribute("role", "option");
+      chip.setAttribute("aria-selected", String(idx === 0));
+      chip.textContent = display;
+      chip.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        buzz();
+        const suffix = display.slice(typedLen) + " ";
+        state.currentWord = "";
+        state.wordCapMode = "lower";
+        clearGlideBar();
+        sendInput({ type: "text", text: suffix });
+      });
+      glideBar.appendChild(chip);
+    });
+    glideBar.hidden = false;
+  }
+
+  function fireKey(code) {
+    state.justGlided = false;
+    const isAlpha = code.length === 1 && code >= "A" && code <= "Z";
+    const mods = activeArmedMods();
+    const hasShortcutMod = hasNonShiftMod();
+
+    if (code === "CapsLock") {
+      state.caps = !state.caps;
+      sendInput({ type: "key", code, mods: [] });
+      syncModButtons();
+      return;
+    }
+
+    sendInput({ type: "key", code, mods });
+    if (mods.length) {
+      for (const m of mods) {
+        state.mods[m] = "off";
+      }
+      syncModButtons();
+    }
+
+    if (hasShortcutMod || !state.suggest) {
+      state.currentWord = "";
+      state.wordCapMode = "lower";
+      clearGlideBar();
+      return;
+    }
+
+    if (isAlpha) {
+      if (state.currentWord.length === 0) {
+        if (state.caps || mods.includes("shift") || state.mods.shift === "locked") {
+          state.wordCapMode = state.caps || state.mods.shift === "locked" ? "upper" : "title";
+        } else {
+          state.wordCapMode = "lower";
+        }
+      }
+      state.currentWord += code.toLowerCase();
+      renderTypingSuggestions();
+    } else if (code === "Backspace") {
+      if (state.currentWord.length > 0) {
+        state.currentWord = state.currentWord.slice(0, -1);
+        renderTypingSuggestions();
+      } else {
+        clearGlideBar();
+      }
+    } else {
+      state.currentWord = "";
+      state.wordCapMode = "lower";
+      clearGlideBar();
+    }
+  }
+
+  function hasNonShiftMod() {
+    return (
+      state.mods.ctrl !== "off" ||
+      state.mods.alt !== "off" ||
+      state.mods.win !== "off"
+    );
+  }
+
+  let glideCanvas = null;
+  let keyPopEl = null;
+  let keyPopTimer = null;
+  let activeGlide = null;
+  let cachedAccent = "";
+  let keyRectCache = new WeakMap();
+  let viewKeysRect = null;
+  let glideRaf = 0;
+  const pendingTaps = new Map();
+
+  function invalidateKeyRects() {
+    keyRectCache = new WeakMap();
+    viewKeysRect = null;
+    cachedAccent = "";
+  }
+
+  window.addEventListener("resize", invalidateKeyRects, { passive: true });
+  window.addEventListener("orientationchange", invalidateKeyRects, { passive: true });
+
+  function getCachedViewRect() {
+    if (!viewKeysRect) viewKeysRect = viewKeys.getBoundingClientRect();
+    return viewKeysRect;
+  }
+
+  function showKeyPop(btn, label) {
+    if (!label) return;
+    if (!keyPopEl) {
+      keyPopEl = document.createElement("div");
+      keyPopEl.className = "key-pop";
+      keyPopEl.setAttribute("aria-hidden", "true");
+    }
+    if (keyPopEl.parentElement !== viewKeys) {
+      viewKeys.appendChild(keyPopEl);
+    }
+    if (keyPopTimer) {
+      clearTimeout(keyPopTimer);
+      keyPopTimer = null;
+    }
+    const pr = getCachedViewRect();
+    let r = keyRectCache.get(btn);
+    if (!r) {
+      r = btn.getBoundingClientRect();
+      keyRectCache.set(btn, r);
+    }
+    keyPopEl.textContent = label;
+    keyPopEl.style.left = `${r.left + r.width / 2 - pr.left}px`;
+    keyPopEl.style.top = `${r.top - pr.top - 6}px`;
+    keyPopEl.classList.add("is-visible");
+  }
+
+  function hideKeyPop(delayMs = 0) {
+    if (!keyPopEl) return;
+    if (keyPopTimer) clearTimeout(keyPopTimer);
+    if (delayMs > 0) {
+      keyPopTimer = setTimeout(() => {
+        keyPopEl?.classList.remove("is-visible");
+        keyPopTimer = null;
+      }, delayMs);
+    } else {
+      keyPopEl.classList.remove("is-visible");
+      keyPopTimer = null;
+    }
+  }
+
+  function flushPendingTaps() {
+    for (const g of pendingTaps.values()) {
+      g.startEl.classList.remove("is-down");
+      fireKey(g.startCode);
+    }
+    pendingTaps.clear();
+    if (activeGlide && !activeGlide.gliding) {
+      activeGlide = null;
+    }
+  }
+  let fadeTimer = null;
+
+  function ensureGlideCanvas() {
+    if (!glideCanvas) {
+      glideCanvas = document.createElement("canvas");
+      glideCanvas.className = "glide-canvas";
+      glideCanvas.setAttribute("aria-hidden", "true");
+    }
+    if (glideCanvas.parentElement !== viewKeys) {
+      viewKeys.appendChild(glideCanvas);
+    }
+    return glideCanvas;
+  }
+
+  function drawGlideTrail(ptsPx, rect) {
+    const cv = ensureGlideCanvas();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    if (fadeTimer) {
+      clearTimeout(fadeTimer);
+      fadeTimer = null;
+    }
+    cv.classList.remove("is-fading");
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    if (ptsPx.length < 2) return;
+
+    if (!cachedAccent) {
+      cachedAccent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#e05a2b";
+    }
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = cachedAccent;
+    const start = Math.max(0, ptsPx.length - 48);
+    for (let i = start + 1; i < ptsPx.length; i += 1) {
+      const t = (i - start) / Math.max(1, ptsPx.length - 1 - start);
+      ctx.globalAlpha = 0.25 + 0.7 * t;
+      ctx.lineWidth = 3 + 7 * t;
+      ctx.beginPath();
+      ctx.moveTo(ptsPx[i - 1].x, ptsPx[i - 1].y);
+      ctx.lineTo(ptsPx[i].x, ptsPx[i].y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function fadeGlideTrail() {
+    if (!glideCanvas) return;
+    glideCanvas.classList.add("is-fading");
+    if (fadeTimer) clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => {
+      if (glideCanvas) {
+        const ctx = glideCanvas.getContext("2d");
+        ctx.clearRect(0, 0, glideCanvas.width, glideCanvas.height);
+        glideCanvas.classList.remove("is-fading");
+      }
+      fadeTimer = null;
+    }, 230);
+  }
+
+  function getAlphaCenters(rect) {
+    const centers = {};
+    viewKeys.querySelectorAll(".key[data-alpha='1']").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      centers[el.dataset.code.toLowerCase()] = {
+        x: (r.left + r.width / 2 - rect.left) / rect.width,
+        y: (r.top + r.height / 2 - rect.top) / rect.height,
+      };
+    });
+    return centers;
+  }
+
+  function renderGlideSuggestions(candidates, prefixSpace) {
+    glideBar.replaceChildren();
+    if (!candidates.length) {
+      glideBar.hidden = true;
+      return;
+    }
+    candidates.forEach((word, idx) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "glide-chip" + (idx === 0 ? " is-top" : "");
+      chip.setAttribute("role", "option");
+      chip.setAttribute("aria-selected", String(idx === 0));
+      chip.textContent = word;
+      chip.addEventListener("click", async () => {
+        if (!state.lastGlide || word === state.lastGlide.word) return;
+        buzz();
+        const prevLen = state.lastGlide.sent.length;
+        const nextSent = (prefixSpace ? " " : "") + word;
+        for (let i = 0; i < prevLen; i += 1) {
+          await sendInput({ type: "key", code: "Backspace", mods: [] });
+        }
+        await sendInput({ type: "text", text: nextSent });
+        state.lastGlide = { word, sent: nextSent };
+        state.justGlided = true;
+        glideBar.querySelectorAll(".glide-chip").forEach((c) => {
+          const active = c === chip;
+          c.classList.toggle("is-top", active);
+          c.setAttribute("aria-selected", String(active));
+        });
+      });
+      glideBar.appendChild(chip);
+    });
+    glideBar.hidden = false;
+  }
+
+  async function finishGlide(g) {
+    fadeGlideTrail();
+    const normPts = g.points.map((p) => ({ x: p.x / g.rect.width, y: p.y / g.rect.height }));
+    const centers = getAlphaCenters(g.rect);
+    const matches =
+      window.TabKeysGlide && window.TABKEYS_WORDS
+        ? window.TabKeysGlide.matchGlide(normPts, centers, window.TABKEYS_WORDS, 3)
+        : [];
+    if (!matches.length) {
+      setStatus("No word match");
+      return;
+    }
+
+    const shiftArmed = state.mods.shift === "armed";
+    const shiftLocked = state.mods.shift === "locked";
+    const cased = matches.map((w) => applyCase(w, shiftArmed, shiftLocked, state.caps));
+    const prefixSpace = state.justGlided;
+    const sent = (prefixSpace ? " " : "") + cased[0];
+
+    if (shiftArmed) {
+      state.mods.shift = "off";
+      syncModButtons();
+    }
+    const ok = await sendInput({ type: "text", text: sent });
+    if (ok) {
+      state.currentWord = "";
+      state.wordCapMode = "lower";
+      state.lastGlide = { word: cased[0], sent };
+      state.justGlided = true;
+      renderGlideSuggestions(cased, prefixSpace);
+      buzz();
+    }
+  }
+
+  function createKeyElement(def) {
+    if (def.gap) {
+      const gap = document.createElement("div");
+      gap.className = "key-gap";
+      gap.style.setProperty("--w", String(def.gap));
+      return gap;
+    }
+    if (def.stack) {
+      const wrap = document.createElement("div");
+      wrap.className = "key-stack";
+      wrap.style.setProperty("--w", String(def.w || 1));
+      for (const subDef of def.stack) {
+        wrap.appendChild(createKeyElement(subDef));
+      }
+      return wrap;
+    }
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "key" + (def.cls ? ` ${def.cls}` : "");
+    btn.style.setProperty("--w", String(def.w || 1));
+    btn.dataset.code = def.code;
+    if (def.ariaLabel) {
+      btn.setAttribute("aria-label", def.ariaLabel);
+    }
+    if (def.fnToggle) {
+      btn.dataset.fnToggle = "1";
+      btn.dataset.state = state.showFrow ? "armed" : "off";
+    }
+    if (def.mod) {
+      btn.dataset.mod = def.mod;
+      btn.dataset.state = "off";
+    }
+    if (def.arrow) {
+      const d = {
+        left: "M9 2L4 6l5 4",
+        right: "M5 2l5 4-5 4",
+        up: "M2 8l4-4 4 4",
+        down: "M2 4l4 4 4-4",
+      }[def.arrow];
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 12 12");
+      svg.setAttribute("width", def.arrow === "up" || def.arrow === "down" ? "11" : "13");
+      svg.setAttribute("height", def.arrow === "up" || def.arrow === "down" ? "11" : "13");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "1.6");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+      btn.appendChild(svg);
+    } else if (def.alpha) {
+      btn.dataset.alpha = "1";
+      btn.textContent = def.label.toUpperCase();
+    } else if (def.sub) {
+      const sub = document.createElement("span");
+      sub.className = "key-sub";
+      sub.textContent = def.sub;
+      const main = document.createElement("span");
+      main.textContent = def.label;
+      btn.append(sub, main);
+    } else if (def.label) {
+      btn.textContent = def.label;
+    }
+
+    let repeatDelay = null;
+    let repeatTimer = null;
+
+    const clearRepeat = () => {
+      if (repeatDelay) {
+        clearTimeout(repeatDelay);
+        repeatDelay = null;
+      }
+      if (repeatTimer) {
+        clearInterval(repeatTimer);
+        repeatTimer = null;
+      }
+      btn.classList.remove("is-down");
+    };
+
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      btn.classList.add("is-down");
+      buzz();
+
+      if (def.fnToggle) {
+        flushPendingTaps();
+        toggleFnRow();
+        return;
+      }
+
+      const mod = MOD_BY_CODE[def.code];
+      if (mod) {
+        flushPendingTaps();
+        handleModifierTap(mod);
+        return;
+      }
+
+      // Flush any earlier waiting letter tap in press order (true rollover, zero drops/swaps).
+      if (pendingTaps.size > 0) {
+        flushPendingTaps();
+      }
+
+      const previewLabel = def.alpha
+        ? (state.mods.shift !== "off" || state.caps ? def.label.toUpperCase() : def.label.toLowerCase())
+        : def.sub && state.mods.shift !== "off"
+          ? def.sub
+          : def.label.length === 1
+            ? def.label
+            : "";
+
+      if (previewLabel && btn.closest("#view-keys")) {
+        showKeyPop(btn, previewLabel);
+      }
+
+      if (def.alpha && state.glide && !hasNonShiftMod()) {
+        const rect = viewKeys.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const entry = {
+          pointerId: e.pointerId,
+          startCode: def.code,
+          startEl: btn,
+          startRect: btn.getBoundingClientRect(),
+          startX: e.clientX,
+          startY: e.clientY,
+          rect,
+          points: [{ x: px, y: py }],
+          gliding: false,
+        };
+        pendingTaps.set(e.pointerId, entry);
+        activeGlide = entry;
+        return;
+      }
+
+      try {
+        btn.setPointerCapture?.(e.pointerId);
+      } catch {}
+
+      fireKey(def.code);
+      if (def.code !== "CapsLock") {
+        repeatDelay = setTimeout(() => {
+          repeatTimer = setInterval(() => fireKey(def.code), REPEAT_INTERVAL_MS);
+        }, REPEAT_DELAY_MS);
+      }
+    });
+
+    const releaseBtn = () => {
+      clearRepeat();
+      hideKeyPop(65);
+    };
+    btn.addEventListener("pointerup", releaseBtn);
+    btn.addEventListener("pointercancel", releaseBtn);
+    btn.addEventListener("lostpointercapture", clearRepeat);
+    return btn;
+  }
+
+  function buildKeyboard() {
+    viewKeys.replaceChildren();
+    for (const row of KEYBOARD_ROWS) {
+      const rowEl = document.createElement("div");
+      rowEl.className = "kb-row" + (row.fn ? " is-fn" : "");
+      if (row.fn) {
+        rowEl.hidden = !state.showFrow;
+      }
+      for (const def of row.keys) {
+        rowEl.appendChild(createKeyElement(def));
+      }
+      viewKeys.appendChild(rowEl);
+    }
+
+    viewNum.replaceChildren();
+    const navCol = document.createElement("div");
+    navCol.className = "num-col num-col-nav";
+    for (const keys of NAV_ROWS) {
+      const rowEl = document.createElement("div");
+      rowEl.className = "kb-row";
+      for (const def of keys) rowEl.appendChild(createKeyElement(def));
+      navCol.appendChild(rowEl);
+    }
+    const padCol = document.createElement("div");
+    padCol.className = "num-col num-col-pad";
+    for (const keys of NUMPAD_ROWS) {
+      const rowEl = document.createElement("div");
+      rowEl.className = "kb-row";
+      for (const def of keys) rowEl.appendChild(createKeyElement(def));
+      padCol.appendChild(rowEl);
+    }
+    viewNum.append(navCol, padCol);
+    ensureGlideCanvas();
+    syncModButtons();
+  }
+
+  function setupGlideListeners() {
+    viewKeys.addEventListener("pointermove", (e) => {
+      if (!activeGlide || e.pointerId !== activeGlide.pointerId) return;
+      const px = e.clientX - activeGlide.rect.left;
+      const py = e.clientY - activeGlide.rect.top;
+      activeGlide.points.push({ x: px, y: py });
+      if (!activeGlide.gliding) {
+        const sr = activeGlide.startRect;
+        const leftKey =
+          e.clientX < sr.left || e.clientX > sr.right || e.clientY < sr.top || e.clientY > sr.bottom;
+        const moved = Math.hypot(e.clientX - activeGlide.startX, e.clientY - activeGlide.startY);
+        if (leftKey || moved > 18) {
+          activeGlide.gliding = true;
+          pendingTaps.delete(e.pointerId);
+          activeGlide.startEl.classList.remove("is-down");
+          hideKeyPop();
+        }
+      }
+      if (activeGlide.gliding) {
+        e.preventDefault();
+        if (!glideRaf) {
+          const gRef = activeGlide;
+          glideRaf = requestAnimationFrame(() => {
+            glideRaf = 0;
+            if (activeGlide === gRef) {
+              drawGlideTrail(gRef.points, gRef.rect);
+            }
+          });
+        }
+      }
+    });
+
+    const endGlide = (e) => {
+      const pending = pendingTaps.get(e.pointerId);
+      if (pending) {
+        pendingTaps.delete(e.pointerId);
+        pending.startEl.classList.remove("is-down");
+        if (activeGlide && activeGlide.pointerId === e.pointerId) {
+          activeGlide = null;
+        }
+        fireKey(pending.startCode);
+        hideKeyPop(65);
+        return;
+      }
+      if (!activeGlide || e.pointerId !== activeGlide.pointerId) return;
+      const g = activeGlide;
+      activeGlide = null;
+      g.startEl.classList.remove("is-down");
+      if (!g.gliding) {
+        fireKey(g.startCode);
+      } else {
+        finishGlide(g);
+      }
+    };
+
+    viewKeys.addEventListener("pointerup", endGlide);
+    viewKeys.addEventListener("pointercancel", (e) => {
+      pendingTaps.delete(e.pointerId);
+      hideKeyPop();
+      if (!activeGlide || e.pointerId !== activeGlide.pointerId) return;
+      activeGlide.startEl.classList.remove("is-down");
+      activeGlide = null;
+      fadeGlideTrail();
+    });
+  }
+
+  // Trackpad pointer handling (1-finger move/tap, 2-finger scroll/right-click)
+  function setupTrackpad() {
+    const pointers = new Map();
+    let lastX = 0;
+    let lastY = 0;
+    let lastScrollY = 0;
+    let moved = false;
+    let maxPointers = 0;
+    let accumX = 0;
+    let accumY = 0;
+    let moveRaf = 0;
+    const SENSITIVITY = 1.6;
+
+    const flushMove = () => {
+      moveRaf = 0;
+      const dx = Math.max(-500, Math.min(500, Math.trunc(accumX)));
+      const dy = Math.max(-500, Math.min(500, Math.trunc(accumY)));
+      accumX -= dx;
+      accumY -= dy;
+      if (dx !== 0 || dy !== 0) {
+        sendInput({ type: "mouse_move", dx, dy });
+      }
+    };
+
+    const avgY = () => {
+      let sum = 0;
+      for (const p of pointers.values()) sum += p.y;
+      return sum / pointers.size;
+    };
+
+    trackpadSurface.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try {
+        trackpadSurface.setPointerCapture?.(e.pointerId);
+      } catch {}
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      maxPointers = Math.max(maxPointers, pointers.size);
+      if (pointers.size === 1) {
+        lastX = e.clientX;
+        lastY = e.clientY;
+        moved = false;
+      } else if (pointers.size === 2) {
+        lastScrollY = avgY();
+      }
+    });
+
+    trackpadSurface.addEventListener("pointermove", (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      e.preventDefault();
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        const dx = (e.clientX - lastX) * SENSITIVITY;
+        const dy = (e.clientY - lastY) * SENSITIVITY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        if (Math.abs(dx) > 1.2 || Math.abs(dy) > 1.2) moved = true;
+        accumX += dx;
+        accumY += dy;
+        if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
+      } else if (pointers.size === 2) {
+        const curY = avgY();
+        const delta = Math.trunc((curY - lastScrollY) * 2.5);
+        if (Math.abs(delta) >= 24) {
+          moved = true;
+          lastScrollY = curY;
+          sendInput({ type: "mouse_scroll", dy: Math.max(-1000, Math.min(1000, delta)) });
+        }
+      }
+    });
+
+    const onEnd = (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0) {
+        if (!moved) {
+          buzz();
+          sendInput({ type: "mouse_click", button: maxPointers >= 2 ? "right" : "left" });
+        }
+        maxPointers = 0;
+        moved = false;
+      }
+    };
+
+    trackpadSurface.addEventListener("pointerup", onEnd);
+    trackpadSurface.addEventListener("pointercancel", onEnd);
+  }
+
+  // Pairing
+  async function tryPair(pin) {
+    pairSubmit.disabled = true;
+    pairError.hidden = true;
+    try {
+      const res = await apiPost("/api/pair", { pin });
+      if (!res || !res.data.ok) {
+        pairError.textContent = (res && res.data.error) || "Could not pair.";
+        pairError.hidden = false;
+        pinInput.select();
+        return;
+      }
+      state.token = res.data.token || "";
+      if (state.token) {
+        sessionStorage.setItem(TOKEN_KEY, state.token);
+      }
+      pinInput.value = "";
+      showDeck();
+    } catch {
+      pairError.textContent = "Cannot reach PC server. Check Wi-Fi.";
+      pairError.hidden = false;
+    } finally {
+      pairSubmit.disabled = false;
+    }
+  }
+
+  pairForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pin = pinInput.value.replace(/\D/g, "");
+    if (pin.length !== 6) {
+      pairError.textContent = "Enter all 6 digits.";
+      pairError.hidden = false;
+      return;
+    }
+    tryPair(pin);
+  });
+
+  // Top bar controls
+  document.querySelectorAll(".mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const view = btn.dataset.view;
+      document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
+      viewKeys.hidden = view !== "keys";
+      viewPad.hidden = view !== "pad";
+      viewNum.hidden = view !== "num";
+      viewVibe.hidden = view !== "vibe";
+      viewSend.hidden = view !== "send";
+      invalidateKeyRects();
+    });
+  });
+
+  function setToggleState(el, on) {
+    el.setAttribute("aria-pressed", String(on));
+    el.setAttribute("aria-checked", String(on));
+  }
+
+  function closeOptionsMenu() {
+    optionsMenu.hidden = true;
+    btnMenu.setAttribute("aria-expanded", "false");
+  }
+
+  btnMenu.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = optionsMenu.hidden;
+    optionsMenu.hidden = !open;
+    btnMenu.setAttribute("aria-expanded", String(open));
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    if (!optionsMenu.hidden && !optionsMenu.contains(e.target) && !btnMenu.contains(e.target)) {
+      closeOptionsMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !optionsMenu.hidden) {
+      closeOptionsMenu();
+      btnMenu.focus();
+    }
+  });
+
+  btnTextBar.addEventListener("click", () => {
+    const show = textBar.hidden;
+    textBar.hidden = !show;
+    setToggleState(btnTextBar, show);
+    closeOptionsMenu();
+    if (show) textInput.focus();
+  });
+
+  textBar.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = textInput.value;
+    if (!text) return;
+    const ok = await sendInput({ type: "text", text });
+    if (ok) {
+      if (textSendEnter.checked) {
+        await sendInput({ type: "key", code: "Enter", mods: [] });
+      }
+      textInput.value = "";
+    }
+  });
+
+  setToggleState(btnGlide, state.glide);
+  btnGlide.addEventListener("click", () => {
+    state.glide = !state.glide;
+    localStorage.setItem(GLIDE_KEY, state.glide ? "1" : "0");
+    setToggleState(btnGlide, state.glide);
+    if (!state.glide && state.currentWord.length < 2) clearGlideBar();
+  });
+
+  setToggleState(btnSuggest, state.suggest);
+  btnSuggest.addEventListener("click", () => {
+    state.suggest = !state.suggest;
+    localStorage.setItem(SUGGEST_KEY, state.suggest ? "1" : "0");
+    setToggleState(btnSuggest, state.suggest);
+    if (!state.suggest) {
+      state.currentWord = "";
+      clearGlideBar();
+    }
+  });
+
+  function applyRealism() {
+    document.documentElement.dataset.realism = state.photo ? "photo" : "matte";
+  }
+
+  applyRealism();
+  setToggleState(btnPhoto, state.photo);
+  btnPhoto.addEventListener("click", () => {
+    state.photo = !state.photo;
+    localStorage.setItem(PHOTO_KEY, state.photo ? "1" : "0");
+    setToggleState(btnPhoto, state.photo);
+    applyRealism();
+  });
+
+  setToggleState(btnAutopair, state.autoPair);
+  btnAutopair.addEventListener("click", () => {
+    state.autoPair = !state.autoPair;
+    localStorage.setItem(AUTOPAIR_KEY, state.autoPair ? "1" : "0");
+    setToggleState(btnAutopair, state.autoPair);
+  });
+
+  setToggleState(btnFrow, state.showFrow);
+  btnFrow.addEventListener("click", toggleFnRow);
+
+  setToggleState(btnHaptic, state.haptic);
+  btnHaptic.addEventListener("click", () => {
+    state.haptic = !state.haptic;
+    localStorage.setItem(HAPTIC_KEY, state.haptic ? "1" : "0");
+    setToggleState(btnHaptic, state.haptic);
+    if (state.haptic) buzz();
+  });
+
+  btnUnlock.addEventListener("click", () => {
+    buzz();
+    releaseAll();
+    closeOptionsMenu();
+  });
+
+  btnFullscreen.addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Fullscreen may be unsupported on some iOS Safari versions.
+    }
+  });
+
+  btnUnpair.addEventListener("click", async () => {
+    await apiPost("/api/unpair", {});
+    state.token = "";
+    sessionStorage.removeItem(TOKEN_KEY);
+    resetModVisuals();
+    showPairScreen();
+  });
+
+  function setSendStatus(el, text, kind = "") {
+    el.textContent = text;
+    el.className = "send-status" + (kind ? ` is-${kind}` : "");
+  }
+
+  function formatBytes(n) {
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  async function sendClipboard(paste) {
+    const text = clipInput.value;
+    if (!text) {
+      setSendStatus(clipStatus, "Enter or paste some text first.", "error");
+      return;
+    }
+    btnClipCopy.disabled = true;
+    btnClipPaste.disabled = true;
+    setSendStatus(clipStatus, paste ? "Sending & pasting..." : "Copying to PC...");
+    try {
+      const res = await apiPost("/api/clipboard", { text, paste });
+      if (!res) return;
+      if (!res.data.ok) {
+        setSendStatus(clipStatus, res.data.error || "Failed to send text.", "error");
+        return;
+      }
+      buzz();
+      setSendStatus(
+        clipStatus,
+        paste ? `Pasted ${res.data.length} chars to PC.` : `Copied ${res.data.length} chars to PC clipboard.`,
+        "ok"
+      );
+      clipInput.value = "";
+    } catch {
+      setSendStatus(clipStatus, "PC unreachable. Check connection.", "error");
+    } finally {
+      btnClipCopy.disabled = false;
+      btnClipPaste.disabled = false;
+    }
+  }
+
+  btnClipCopy.addEventListener("click", () => sendClipboard(false));
+  clipForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendClipboard(true);
+  });
+
+  async function uploadFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    fileInput.disabled = true;
+    try {
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i];
+        if (!file.size) {
+          setSendStatus(uploadStatus, `Skipped empty file: ${file.name}`, "error");
+          continue;
+        }
+        setSendStatus(uploadStatus, `Sending ${i + 1}/${files.length}: ${file.name} (${formatBytes(file.size)})...`);
+        const headers = {
+          "Content-Type": "application/octet-stream",
+          "X-Filename": encodeURIComponent(file.name),
+        };
+        if (state.token) {
+          headers["X-TabKeys-Token"] = state.token;
+        }
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          headers,
+          body: file,
+          credentials: "same-origin",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          state.token = "";
+          sessionStorage.removeItem(TOKEN_KEY);
+          showPairScreen("Session ended. Enter the pairing PIN again.");
+          return;
+        }
+        if (!data.ok) {
+          setSendStatus(uploadStatus, `${file.name}: ${data.error || "Upload failed"}`, "error");
+          continue;
+        }
+        const li = document.createElement("li");
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = data.filename;
+        const sizeSpan = document.createElement("span");
+        sizeSpan.textContent = formatBytes(data.size);
+        li.append(nameSpan, sizeSpan);
+        uploadList.prepend(li);
+        setSendStatus(uploadStatus, `Saved to received\\${data.filename}`, "ok");
+        buzz();
+      }
+    } catch {
+      setSendStatus(uploadStatus, "Upload failed — check connection.", "error");
+    } finally {
+      fileInput.disabled = false;
+      fileInput.value = "";
+    }
+  }
+
+  fileInput.addEventListener("change", () => uploadFiles(fileInput.files));
+
+  document.querySelectorAll(".macro-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      buzz();
+      const parts = btn.dataset.macro.split("+");
+      const code = parts.pop();
+      const mods = parts.map((p) => MOD_BY_CODE[p]).filter(Boolean);
+      sendInput({ type: "key", code, mods });
+    });
+  });
+
+  document.querySelectorAll(".mouse-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      buzz();
+      sendInput({ type: "mouse_click", button: btn.dataset.mouse });
+    });
+  });
+
+  // Never leave modifiers stuck if tab goes hidden or closes
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && !deck.hidden && lockedMods().length) {
+      releaseAll();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    if (!deck.hidden && lockedMods().length) {
+      releaseAll();
+    }
+  });
+
+  const COMMON_EDIT_ACTIONS = [
+    { label: "Save", sub: "Ctrl+S", code: "S", mods: ["ctrl"] },
+    { label: "Undo", sub: "Ctrl+Z", code: "Z", mods: ["ctrl"] },
+    { label: "Redo", sub: "Ctrl+Sh+Z", code: "Z", mods: ["ctrl", "shift"] },
+    { label: "Comment", sub: "Ctrl+/", code: "Slash", mods: ["ctrl"] },
+    { label: "Format", sub: "Sh+Alt+F", code: "F", mods: ["shift", "alt"] },
+    { label: "Copy", sub: "Ctrl+C", code: "C", mods: ["ctrl"], cls: "key-mod" },
+    { label: "Paste", sub: "Ctrl+V", code: "V", mods: ["ctrl"], cls: "key-mod" },
+    { label: "Cut", sub: "Ctrl+X", code: "X", mods: ["ctrl"], cls: "key-mod" },
+    { label: "Find", sub: "Ctrl+F", code: "F", mods: ["ctrl"], cls: "key-mod" },
+    { label: "Select All", sub: "Ctrl+A", code: "A", mods: ["ctrl"], cls: "key-mod" },
+  ];
+
+  const VIBE_PROFILES = {
+    cursor: {
+      name: "Cursor",
+      actions: [
+        { label: "Accept", sub: "Ctrl+Ent", code: "Enter", mods: ["ctrl"], cls: "key-accent" },
+        { label: "Reject", sub: "Esc", code: "Escape", mods: [], cls: "key-mod" },
+        { label: "Complete", sub: "Tab", code: "Tab", mods: [], cls: "key-mod" },
+        { label: "Newline", sub: "Shift+Ent", code: "Enter", mods: ["shift"], cls: "key-mod" },
+        { label: "Stop / ^C", sub: "Ctrl+C", code: "C", mods: ["ctrl"], cls: "key-mod" },
+        { label: "AI Chat", sub: "Ctrl+L", code: "L", mods: ["ctrl"] },
+        { label: "Composer", sub: "Ctrl+I", code: "I", mods: ["ctrl"] },
+        { label: "Inline AI", sub: "Ctrl+K", code: "K", mods: ["ctrl"] },
+        { label: "Open File", sub: "Ctrl+P", code: "P", mods: ["ctrl"] },
+        { label: "Terminal", sub: "Ctrl+`", code: "Backquote", mods: ["ctrl"] },
+        ...COMMON_EDIT_ACTIONS,
+      ],
+      prompts: [
+        "Fix the error",
+        "Explain this",
+        "Refactor cleanly",
+        "Write tests",
+        "Keep it minimal",
+        "git status",
+        "git diff",
+      ],
+    },
+    windsurf: {
+      name: "Windsurf",
+      actions: [
+        { label: "Accept", sub: "Alt+Ent", code: "Enter", mods: ["alt"], cls: "key-accent" },
+        { label: "Reject", sub: "Esc", code: "Escape", mods: [], cls: "key-mod" },
+        { label: "Complete", sub: "Tab", code: "Tab", mods: [], cls: "key-mod" },
+        { label: "Newline", sub: "Shift+Ent", code: "Enter", mods: ["shift"], cls: "key-mod" },
+        { label: "Stop / ^C", sub: "Ctrl+C", code: "C", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Cascade", sub: "Ctrl+L", code: "L", mods: ["ctrl"] },
+        { label: "Inline AI", sub: "Ctrl+I", code: "I", mods: ["ctrl"] },
+        { label: "Palette", sub: "Ctrl+Sh+P", code: "P", mods: ["ctrl", "shift"] },
+        { label: "Open File", sub: "Ctrl+P", code: "P", mods: ["ctrl"] },
+        { label: "Terminal", sub: "Ctrl+`", code: "Backquote", mods: ["ctrl"] },
+        ...COMMON_EDIT_ACTIONS,
+      ],
+      prompts: [
+        "Fix the error",
+        "Explain this flow",
+        "Refactor cleanly",
+        "Write tests",
+        "Continue",
+        "git status",
+        "git diff",
+      ],
+    },
+    antigravity: {
+      name: "Antigravity",
+      actions: [
+        { label: "Send / OK", sub: "Enter", code: "Enter", mods: [], cls: "key-accent" },
+        { label: "Cancel", sub: "Esc", code: "Escape", mods: [], cls: "key-mod" },
+        { label: "Complete", sub: "Tab", code: "Tab", mods: [], cls: "key-mod" },
+        { label: "Newline", sub: "Shift+Ent", code: "Enter", mods: ["shift"], cls: "key-mod" },
+        { label: "Stop / ^C", sub: "Ctrl+C", code: "C", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Chat", sub: "Ctrl+L", code: "L", mods: ["ctrl"] },
+        { label: "Inline AI", sub: "Ctrl+I", code: "I", mods: ["ctrl"] },
+        { label: "Palette", sub: "Ctrl+Sh+P", code: "P", mods: ["ctrl", "shift"] },
+        { label: "Open File", sub: "Ctrl+P", code: "P", mods: ["ctrl"] },
+        { label: "Terminal", sub: "Ctrl+`", code: "Backquote", mods: ["ctrl"] },
+        ...COMMON_EDIT_ACTIONS,
+      ],
+      prompts: [
+        "Fix it",
+        "Continue",
+        "/plan",
+        "/compact",
+        "/goal",
+        "Keep it minimal",
+        "Write tests",
+      ],
+    },
+    claude: {
+      name: "Claude Code",
+      actions: [
+        { label: "Approve", sub: "Enter", code: "Enter", mods: [], cls: "key-accent" },
+        { label: "Interrupt", sub: "Esc", code: "Escape", mods: [], cls: "key-mod" },
+        { label: "Mode", sub: "Shift+Tab", code: "Tab", mods: ["shift"], cls: "key-mod" },
+        { label: "Newline", sub: "Shift+Ent", code: "Enter", mods: ["shift"], cls: "key-mod" },
+        { label: "Stop / ^C", sub: "Ctrl+C", code: "C", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Clear", sub: "Ctrl+L", code: "L", mods: ["ctrl"] },
+        { label: "History", sub: "Ctrl+R", code: "R", mods: ["ctrl"] },
+        { label: "Transcript", sub: "Ctrl+O", code: "O", mods: ["ctrl"] },
+        { label: "Background", sub: "Ctrl+B", code: "B", mods: ["ctrl"] },
+        { label: "Exit CLI", sub: "Ctrl+D", code: "D", mods: ["ctrl"] },
+        { label: "Complete", sub: "Tab", code: "Tab", mods: [] },
+        { label: "Prev", sub: "ArrowUp", code: "ArrowUp", mods: [] },
+        { label: "Next", sub: "ArrowDown", code: "ArrowDown", mods: [] },
+        { label: "Yes", sub: "Y", code: "Y", mods: [] },
+        { label: "No", sub: "N", code: "N", mods: [] },
+        { label: "Copy", sub: "Ctrl+C", code: "C", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Paste", sub: "Ctrl+V", code: "V", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Undo", sub: "Ctrl+Z", code: "Z", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Find", sub: "Ctrl+F", code: "F", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Select All", sub: "Ctrl+A", code: "A", mods: ["ctrl"], cls: "key-mod" },
+      ],
+      prompts: [
+        "/plan",
+        "/compact",
+        "/clear",
+        "/help",
+        "/model",
+        "Fix the error",
+        "Run tests",
+        "git status",
+        "git diff",
+      ],
+    },
+    vscode: {
+      name: "VS Code / CLI",
+      actions: [
+        { label: "Run / Debug", sub: "F5", code: "F5", mods: [], cls: "key-accent" },
+        { label: "Stop / ^C", sub: "Ctrl+C", code: "C", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Complete", sub: "Tab", code: "Tab", mods: [], cls: "key-mod" },
+        { label: "Newline", sub: "Shift+Ent", code: "Enter", mods: ["shift"], cls: "key-mod" },
+        { label: "Cancel", sub: "Esc", code: "Escape", mods: [], cls: "key-mod" },
+        { label: "Copilot", sub: "Ctrl+Alt+I", code: "I", mods: ["ctrl", "alt"] },
+        { label: "Inline Chat", sub: "Ctrl+I", code: "I", mods: ["ctrl"] },
+        { label: "Palette", sub: "Ctrl+Sh+P", code: "P", mods: ["ctrl", "shift"] },
+        { label: "Open File", sub: "Ctrl+P", code: "P", mods: ["ctrl"] },
+        { label: "Terminal", sub: "Ctrl+`", code: "Backquote", mods: ["ctrl"] },
+        { label: "Explorer", sub: "Ctrl+Sh+E", code: "E", mods: ["ctrl", "shift"] },
+        { label: "Git Panel", sub: "Ctrl+Sh+G", code: "G", mods: ["ctrl", "shift"] },
+        { label: "Sidebar", sub: "Ctrl+B", code: "B", mods: ["ctrl"] },
+        { label: "Bottom", sub: "Ctrl+J", code: "J", mods: ["ctrl"] },
+        { label: "Format", sub: "Sh+Alt+F", code: "F", mods: ["shift", "alt"] },
+        ...COMMON_EDIT_ACTIONS.slice(0, 3),
+        { label: "Paste", sub: "Ctrl+V", code: "V", mods: ["ctrl"], cls: "key-mod" },
+        { label: "Find", sub: "Ctrl+F", code: "F", mods: ["ctrl"], cls: "key-mod" },
+      ],
+      prompts: [
+        "codex",
+        "gemini",
+        "Fix the error",
+        "Explain this",
+        "Write tests",
+        "git status",
+        "git diff",
+      ],
+    },
+  };
+
+  const VIBE_SYMBOLS = [
+    { text: "{}", cursorBack: true },
+    { text: "[]", cursorBack: true },
+    { text: "()", cursorBack: true },
+    { text: '""', cursorBack: true },
+    { text: "''", cursorBack: true },
+    { text: "``", cursorBack: true },
+    { text: "=>" },
+    { text: "->" },
+    { text: "===" },
+    { text: "!=" },
+    { text: "&&" },
+    { text: "||" },
+    { text: "// " },
+    { text: ";" },
+    { text: "$" },
+    { text: "~" },
+    { text: "|" },
+    { text: "\\" },
+  ];
+
+  function renderVibeProfile() {
+    const profile = VIBE_PROFILES[state.vibeProfile] || VIBE_PROFILES.cursor;
+    vibeProfilesEl.querySelectorAll(".vibe-prof-btn").forEach((b) => {
+      const active = b.dataset.profile === state.vibeProfile;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+
+    vibeActionsEl.replaceChildren();
+    for (const act of profile.actions) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "key vibe-key" + (act.cls ? ` ${act.cls}` : "");
+      const main = document.createElement("span");
+      main.textContent = act.label;
+      const sub = document.createElement("span");
+      sub.className = "key-sub";
+      sub.textContent = act.sub;
+      btn.append(main, sub);
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        btn.classList.add("is-down");
+        buzz();
+        sendInput({ type: "key", code: act.code, mods: act.mods });
+      });
+      const up = () => btn.classList.remove("is-down");
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+      vibeActionsEl.appendChild(btn);
+    }
+
+    vibePromptsEl.replaceChildren();
+    for (const prompt of profile.prompts) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "vibe-chip";
+      chip.textContent = prompt;
+      chip.addEventListener("click", () => {
+        buzz();
+        sendInput({ type: "text", text: prompt });
+      });
+      vibePromptsEl.appendChild(chip);
+    }
+  }
+
+  function buildVibePanel() {
+    if (!VIBE_PROFILES[state.vibeProfile]) {
+      state.vibeProfile = "cursor";
+    }
+    vibeProfilesEl.replaceChildren();
+    for (const [id, prof] of Object.entries(VIBE_PROFILES)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vibe-prof-btn";
+      btn.dataset.profile = id;
+      btn.setAttribute("role", "tab");
+      btn.textContent = prof.name;
+      btn.addEventListener("click", () => {
+        buzz();
+        state.vibeProfile = id;
+        localStorage.setItem(VIBE_PROFILE_KEY, id);
+        renderVibeProfile();
+      });
+      vibeProfilesEl.appendChild(btn);
+    }
+
+    renderVibeProfile();
+
+    vibeSymbolsEl.replaceChildren();
+    for (const sym of VIBE_SYMBOLS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "key vibe-sym";
+      btn.textContent = sym.text.trim();
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        btn.classList.add("is-down");
+        buzz();
+        sendInput({ type: "text", text: sym.text });
+        if (sym.cursorBack && state.autoPair) {
+          sendInput({ type: "key", code: "ArrowLeft", mods: [] });
+        }
+      });
+      const up = () => btn.classList.remove("is-down");
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+      vibeSymbolsEl.appendChild(btn);
+    }
+
+    vibeNavEl.replaceChildren();
+    const navDefs = [
+      k("esc", "Escape", { w: 1, cls: "key-mod" }),
+      k("tab", "Tab", { w: 1, cls: "key-mod" }),
+      k("delete", "Backspace", { w: 1.2, cls: "key-mod" }),
+      k("", "ArrowLeft", { w: 0.9, cls: "key-mod key-arrow", arrow: "left", ariaLabel: "Left arrow" }),
+      k("", "ArrowUp", { w: 0.9, cls: "key-mod key-arrow", arrow: "up", ariaLabel: "Up arrow" }),
+      k("", "ArrowDown", { w: 0.9, cls: "key-mod key-arrow", arrow: "down", ariaLabel: "Down arrow" }),
+      k("", "ArrowRight", { w: 0.9, cls: "key-mod key-arrow", arrow: "right", ariaLabel: "Right arrow" }),
+      k("space", "Space", { w: 1.6 }),
+      k("return", "Enter", { w: 1.4, cls: "key-accent" }),
+    ];
+    for (const def of navDefs) {
+      vibeNavEl.appendChild(createKeyElement(def));
+    }
+  }
+
+  vibeNlBtn.addEventListener("click", () => {
+    buzz();
+    sendInput({ type: "key", code: "Enter", mods: ["shift"] });
+  });
+
+  vibePromptForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = vibePromptInput.value;
+    if (!text) return;
+    buzz();
+    let ok = false;
+    if (text.length <= 200) {
+      ok = await sendInput({ type: "text", text });
+    } else {
+      try {
+        const res = await apiPost("/api/clipboard", { text, paste: true });
+        ok = Boolean(res && res.data.ok);
+      } catch {
+        setStatus("PC unreachable", "error");
+      }
+    }
+    if (ok) {
+      sendInput({ type: "key", code: "Enter", mods: [] });
+      vibePromptInput.value = "";
+    }
+  });
+
+  // Boot
+  if (window.isSecureContext && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+  buildKeyboard();
+  buildVibePanel();
+  setupGlideListeners();
+  setupTrackpad();
+
+  const params = new URLSearchParams(window.location.search);
+  const urlPin = params.get("pin");
+  if (urlPin) {
+    // Strip PIN from URL bar immediately so it isn't left in history.
+    history.replaceState(null, "", window.location.pathname);
+    tryPair(urlPin.replace(/\D/g, ""));
+  } else {
+    fetch("/api/session", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.paired) showDeck();
+        else showPairScreen();
+      })
+      .catch(() => showPairScreen());
+  }
+})();

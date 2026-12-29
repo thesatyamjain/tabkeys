@@ -1,0 +1,39 @@
+# Changelog
+
+## Unreleased
+
+### Added
+- Initial TabKeys Windows server (`server.py`, `input_win.py`, `start.bat`) using Python stdlib and Win32 `SendInput`.
+- Responsive tablet web UI (`static/`) with full 6-row keyboard, sticky/locked modifiers, Unicode text bar, trackpad with shortcuts, and numpad/media view.
+- Unit and integration tests (`tests/test_tabkeys.py`) covering struct layout, Unicode encoding, pairing auth, rate limiting, and payload validation.
+- Zero-dependency ISO/IEC 18004 QR code generator (`qr.py`) printing a scannable terminal QR on startup and serving a loopback-only `/host` SVG QR pairing page (auto-opened by `start.bat`).
+- Bluetooth support: live `Bluetooth` / `Wi-Fi` / `USB Tethering` / `Hotspot` interface detection with guided Bluetooth PAN pairing on `/host`, plus optional stdlib `AF_BLUETOOTH` RFCOMM server (`bt_server.py`, `--bluetooth`).
+- `Send` tab with Win32 Unicode clipboard copy/auto-paste (`POST /api/clipboard`, up to 50,000 chars) and streaming file/media upload (`POST /api/upload`, up to 200 MB per file) saving sanitized unique filenames into `received/`.
+- PWA installability assets: generated `icon-192.png` and `icon-512.png`, updated `manifest.json` (`standalone`, maskable PNG icons), added pass-through `sw.js` with `Service-Worker-Allowed: /`, and registered it on secure contexts.
+- Offline glide (swipe) typing (`static/words.js`, `static/glide.js`) with vermilion canvas trail, top-bar `Glide` toggle, smart spacing, capitalization, and 3-word alternate bar.
+
+### Fixed
+- Portrait keyboard layout in `static/style.css` so all keys (`PrtSc`, `Del`, `Bksp`, `\`, `Enter`, arrows) fit edge-to-edge without right-side clipping or horizontal scrolling, and tightened the keyboard panel around its rows instead of leaving an empty bordered box above them.
+- Refined desktop/tablet landscape keyboard UI: exact ANSI 15u row widths, stacked half-height inverted-T `↑`/`↓` arrows, proportional keycap heights anchored cleanly at bottom above Android's gesture bar, and subtle keycap top highlights.
+- MacBook Magic Keyboard UX: uppercase letter legends, bottom-aligned lowercase modifier labels (`fn`, `ctrl`, `alt/opt`, `win/cmd`, `tab`, `caps lock`, `shift`, `return`, `delete`), green `caps lock` LED indicator, blank spacebar, compact full-width F-row with on-keyboard `fn` toggle, crisp inline SVG arrows, and short 1px scissor-switch travel.
+- Silenced harmless `ConnectionResetError` / `ConnectionAbortedError` / `BrokenPipeError` tracebacks on HTTP/1.1 keep-alive disconnects in `server.py`.
+- Touch typing improvements: FIFO ordered `sendInput` queue, true multi-touch rollover (`pendingTaps` flush in press order so fast two-thumb typing never drops or swaps letters), floating key preview popup above pressed keys, subtle `F`/`J` home-row bars, and snappier key repeat (340ms delay / 48ms interval).
+- Faster typing latency: enabled `TCP_NODELAY` on HTTP sockets and added coalescing `batch` input dispatch (`POST /api/input` `{"type": "batch", "actions": [...]}` capped at 32, no nested batches).
+- Top bar polish: added inline TabKeys SVG logo mark next to wordmark, grouped `Text bar` / `Glide typing` / `Fn row` / `Vibration` / `Unlock stuck keys` into a matching `Options` dropdown menu with toggle switches, and replaced the `Exit` text label with a matching inline SVG disconnect icon.
+- Added `Vibe` coding keyboard tab with prompt/dictation bar, 20 AI/editor shortcut keys, smart-paired coding symbols (`{}`, `[]`, `()`, `""`, `''`, `` `` `` auto-centering cursor), quick prompt chips, and bottom navigation strip.
+- Live offline text suggestions as you type (reusing `TABKEYS_WORDS` and `#glide-bar`): completes remaining suffix + space in one action, tracks `Backspace` and word casing, and adds a `Suggestions` toggle in the `Options` menu.
+
+### Fixed
+- Populated hardware scan codes via `MapVirtualKeyW` and staged modifier chord timing in `input_win.py`, plus a 30ms settle delay after `set_clipboard_text` before `Ctrl+V`, so `Ctrl+C`/`Ctrl+V`/`Ctrl+X` and `Win+V` register reliably in Chromium, Electron, VS Code, and Windows shell.
+- Fixed `Vibe` tab vertical overlap on short landscape tablets where `flex: 1; min-height: 0` compressed `.vibe-actions` under `.vibe-symbols`; changed to `flex: 0 0 auto` with compact `max-height: 620px` sizing.
+- Eliminated UI lag during fast typing and gliding: removed expensive `box-shadow`/`background-color` transitions, simplified photorealistic keycap layers to crisp single gradients + hard skirts (dropped 64x blurred drop shadows & `text-shadow`), cached key rects & accent color to stop forced reflows, and throttled glide trail draws to `requestAnimationFrame`.
+
+### Added
+- Silent Windows system-tray app (`tray_win.py`), no-CMD launcher (`TabKeys.vbs`), Windows icon (`static/tabkeys.ico`), and PyInstaller build script (`build_exe.bat`), with frozen-path support in `server.py`.
+- Minimal native Android fullscreen wrapper (`android/`) with `FLAG_KEEP_SCREEN_ON`, immersive sticky fullscreen, saved PC URL, and `Send`-tab file chooser support.
+- GitHub Actions workflow (`.github/workflows/build.yml`) to build and upload both `TabKeys.exe` and `app-debug.apk` artifacts.
+
+### Added
+- `Smart pair cursor` toggle inside the `Options` menu (persisted in `localStorage`) to enable or disable automatic `ArrowLeft` cursor centering for paired coding symbols (`{}`, `[]`, `()`, `""`, `''`, `` `` ``) in the `Vibe` tab.
+- `Photorealistic UI` toggle inside the `Options` menu (default off, persisted in `localStorage`) applying a pure-CSS brushed anodized aluminum deck, CNC-milled keyboard well, sculpted concave keycaps with subtle backlight sheen, tactile `F`/`J` ridges, glowing `caps lock` LED, and chamfered trackpad surface in both dark and light themes.
+- Per-app profiles in the `Vibe` tab (`Cursor`, `Windsurf`, `Antigravity`, `Claude Code`, `VS Code / CLI`) with tailored shortcut grids and quick prompt / CLI slash-command chips persisted in `localStorage`.

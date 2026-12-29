@@ -1,0 +1,108 @@
+/* Lightweight geometric glide-typing matcher (zero dependencies). */
+(function (root) {
+  "use strict";
+
+  const SAMPLES = 24;
+  const START_END_MAX_DIST = 0.24;
+
+  function polylineLength(pts) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    }
+    return total;
+  }
+
+  function resample(pts, n) {
+    if (pts.length === 0) return [];
+    if (pts.length === 1) return Array.from({ length: n }, () => ({ x: pts[0].x, y: pts[0].y }));
+    const total = polylineLength(pts);
+    if (total === 0) return Array.from({ length: n }, () => ({ x: pts[0].x, y: pts[0].y }));
+    const step = total / (n - 1);
+    const out = [{ x: pts[0].x, y: pts[0].y }];
+    let acc = 0;
+    let i = 1;
+    let prev = pts[0];
+    while (i < pts.length && out.length < n) {
+      const curr = pts[i];
+      const d = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+      if (acc + d >= step) {
+        const t = d > 0 ? (step - acc) / d : 0;
+        const p = { x: prev.x + t * (curr.x - prev.x), y: prev.y + t * (curr.y - prev.y) };
+        out.push(p);
+        prev = p;
+        acc = 0;
+      } else {
+        acc += d;
+        prev = curr;
+        i += 1;
+      }
+    }
+    while (out.length < n) {
+      const last = pts[pts.length - 1];
+      out.push({ x: last.x, y: last.y });
+    }
+    return out;
+  }
+
+  function wordPoints(word, centers) {
+    const pts = [];
+    let prevChar = "";
+    for (let i = 0; i < word.length; i += 1) {
+      const ch = word[i];
+      if (ch === prevChar) continue;
+      const c = centers[ch];
+      if (!c) return null;
+      pts.push(c);
+      prevChar = ch;
+    }
+    return pts;
+  }
+
+  function matchGlide(rawPath, centers, words, limit = 3) {
+    if (!rawPath || rawPath.length < 2 || !centers || !words) return [];
+    const userLen = polylineLength(rawPath);
+    if (userLen < 0.04) return [];
+
+    const userSample = resample(rawPath, SAMPLES);
+    const startPt = userSample[0];
+    const endPt = userSample[SAMPLES - 1];
+    const scored = [];
+
+    for (let rank = 0; rank < words.length; rank += 1) {
+      const word = words[rank];
+      const cFirst = centers[word[0]];
+      const cLast = centers[word[word.length - 1]];
+      if (!cFirst || !cLast) continue;
+
+      const startDist = Math.hypot(startPt.x - cFirst.x, startPt.y - cFirst.y);
+      const endDist = Math.hypot(endPt.x - cLast.x, endPt.y - cLast.y);
+      if (startDist > START_END_MAX_DIST || endDist > START_END_MAX_DIST) continue;
+
+      const wPts = wordPoints(word, centers);
+      if (!wPts) continue;
+      const wLen = polylineLength(wPts);
+      const wSample = resample(wPts, SAMPLES);
+
+      let sumDist = 0;
+      for (let i = 0; i < SAMPLES; i += 1) {
+        sumDist += Math.hypot(userSample[i].x - wSample[i].x, userSample[i].y - wSample[i].y);
+      }
+      const meanDist = sumDist / SAMPLES;
+      const lenPenalty = Math.abs(userLen - wLen) * 0.14;
+      const freqBonus = Math.min(rank, 1500) * 0.000018;
+      const score = meanDist + 0.55 * (startDist + endDist) + lenPenalty + freqBonus;
+      scored.push({ word, score });
+    }
+
+    scored.sort((a, b) => a.score - b.score);
+    return scored.slice(0, limit).map((x) => x.word);
+  }
+
+  const api = { matchGlide, polylineLength, resample };
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  } else {
+    root.TabKeysGlide = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : window);

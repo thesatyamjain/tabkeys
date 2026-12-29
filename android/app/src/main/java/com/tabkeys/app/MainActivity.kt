@@ -1,0 +1,296 @@
+package com.tabkeys.app
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+
+class MainActivity : Activity() {
+
+    private val prefs by lazy { getSharedPreferences("tabkeys", MODE_PRIVATE) }
+    private lateinit var root: FrameLayout
+    private lateinit var connectPanel: LinearLayout
+    private lateinit var urlInput: EditText
+    private lateinit var errorText: TextView
+    private lateinit var webView: WebView
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.statusBarColor = Color.parseColor("#1C1B19")
+        window.navigationBarColor = Color.parseColor("#1C1B19")
+
+        root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#1C1B19"))
+        }
+
+        webView = WebView(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#1C1B19"))
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = false
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                setSupportZoom(false)
+                builtInZoomControls = false
+                displayZoomControls = false
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+            }
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val scheme = request.url.scheme?.lowercase()
+                    return scheme != "http" && scheme != "https"
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
+                ) {
+                    if (request.isForMainFrame) {
+                        showConnect("Cannot reach PC. Check URL, Wi-Fi/Bluetooth, and TabKeys on PC.")
+                    }
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView,
+                    callback: ValueCallback<Array<Uri>>,
+                    params: FileChooserParams
+                ): Boolean {
+                    fileCallback?.onReceiveValue(null)
+                    fileCallback = callback
+                    return try {
+                        val intent = params.createIntent()
+                        startActivityForResult(intent, REQ_FILE)
+                        true
+                    } catch (_: Exception) {
+                        fileCallback = null
+                        false
+                    }
+                }
+            }
+        }
+
+        connectPanel = buildConnectPanel()
+        root.addView(webView, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(connectPanel, FrameLayout.LayoutParams(MATCH, MATCH))
+        setContentView(root)
+        enableImmersive()
+
+        val savedUrl = prefs.getString(KEY_URL, "") ?: ""
+        if (savedUrl.isNotEmpty()) {
+            urlInput.setText(savedUrl)
+            openUrl(savedUrl)
+        } else {
+            urlInput.setText("http://192.168.1.42:8765/")
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    private fun rounded(fill: String, stroke: String? = null, radiusDp: Int = 8): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(Color.parseColor(fill))
+            cornerRadius = dp(radiusDp).toFloat()
+            if (stroke != null) setStroke(dp(1), Color.parseColor(stroke))
+        }
+
+    private fun buildConnectPanel(): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded("#23211E", "#3A3731", 12)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+        }
+
+        val title = TextView(this).apply {
+            text = "TabKeys"
+            textSize = 26f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F2EEE8"))
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "Enter your PC URL (or paste the ?pin= link from /host)."
+            textSize = 14f
+            setTextColor(Color.parseColor("#A8A196"))
+            setPadding(0, dp(6), 0, dp(16))
+        }
+
+        urlInput = EditText(this).apply {
+            hint = "http://192.168.1.42:8765/"
+            setHintTextColor(Color.parseColor("#757068"))
+            setTextColor(Color.parseColor("#F2EEE8"))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            isSingleLine = true
+            background = rounded("#1C1B19", "#444039", 8)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+
+        errorText = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.parseColor("#F06D5E"))
+            visibility = View.GONE
+            setPadding(0, dp(10), 0, 0)
+        }
+
+        val connectBtn = Button(this).apply {
+            text = "Connect to PC"
+            isAllCaps = false
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#FFFAF5"))
+            background = rounded("#E05A2B", null, 8)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setOnClickListener {
+                openUrl(urlInput.text.toString().trim())
+            }
+        }
+
+        card.addView(title)
+        card.addView(subtitle)
+        card.addView(urlInput)
+        card.addView(errorText)
+        card.addView(
+            connectBtn,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) }
+        )
+
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            addView(card, LinearLayout.LayoutParams(dp(420).coerceAtMost(resources.displayMetrics.widthPixels - dp(40)), WRAP))
+        }
+    }
+
+    private fun openUrl(raw: String) {
+        val candidate = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
+        val parsed = Uri.parse(candidate)
+        val scheme = parsed.scheme?.lowercase()
+        if ((scheme != "http" && scheme != "https") || parsed.host.isNullOrBlank()) {
+            showConnect("Enter a valid http:// or https:// PC address.")
+            return
+        }
+        errorText.visibility = View.GONE
+        val baseUrl = "$scheme://${parsed.host}${if (parsed.port != -1) ":${parsed.port}" else ""}/"
+        prefs.edit().putString(KEY_URL, baseUrl).apply()
+        connectPanel.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        webView.loadUrl(candidate)
+        enableImmersive()
+    }
+
+    private fun showConnect(message: String? = null) {
+        webView.visibility = View.GONE
+        connectPanel.visibility = View.VISIBLE
+        if (message != null) {
+            errorText.text = message
+            errorText.visibility = View.VISIBLE
+        } else {
+            errorText.visibility = View.GONE
+        }
+    }
+
+    private fun enableImmersive() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let {
+                it.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enableImmersive()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_FILE) {
+            val cb = fileCallback
+            fileCallback = null
+            if (cb != null) {
+                val results = if (resultCode == RESULT_OK) {
+                    WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                } else {
+                    null
+                }
+                cb.onReceiveValue(results)
+            }
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (webView.visibility == View.VISIBLE) {
+            showConnect(null)
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    override fun onDestroy() {
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val KEY_URL = "pc_url"
+        private const val REQ_FILE = 1001
+        private const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
+        private const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
+    }
+}

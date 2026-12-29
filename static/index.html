@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#1c1b19">
+  <title>TabKeys</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="pair-screen" class="pair-screen" aria-labelledby="pair-title">
+    <form id="pair-form" class="pair-card" autocomplete="off">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 36 24" width="36" height="24" fill="none">
+          <rect x="1" y="1" width="34" height="22" rx="4" fill="currentColor" opacity="0.14" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="5" y="6" width="5" height="4" rx="1" fill="currentColor"/>
+          <rect x="12" y="6" width="5" height="4" rx="1" fill="currentColor"/>
+          <rect x="19" y="6" width="12" height="4" rx="1" fill="#e05a2b"/>
+          <rect x="5" y="13" width="26" height="5" rx="1" fill="currentColor"/>
+        </svg>
+      </div>
+      <h1 id="pair-title" class="pair-title">TabKeys</h1>
+      <p class="pair-desc">Enter the 6-digit pairing PIN shown in your PC terminal.</p>
+      <label class="sr-only" for="pin-input">6-digit pairing PIN</label>
+      <input
+        id="pin-input"
+        class="pin-input"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]{6}"
+        maxlength="6"
+        placeholder="000000"
+        autocomplete="one-time-code"
+        required
+      >
+      <p id="pair-error" class="pair-error" role="alert" hidden></p>
+      <button id="pair-submit" class="btn-primary" type="submit">Pair with PC</button>
+    </form>
+  </main>
+
+  <div id="deck" class="deck" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-lockup" aria-label="TabKeys">
+          <svg class="brand-icon" viewBox="0 0 36 24" width="24" height="16" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="34" height="22" rx="4.5" fill="currentColor" opacity="0.14" stroke="currentColor" stroke-width="1.8"/>
+            <rect x="5" y="6" width="5" height="4" rx="1" fill="currentColor"/>
+            <rect x="12" y="6" width="5" height="4" rx="1" fill="currentColor"/>
+            <rect x="19" y="6" width="12" height="4" rx="1" fill="#e05a2b"/>
+            <rect x="5" y="13" width="26" height="5" rx="1" fill="currentColor"/>
+          </svg>
+          <span class="wordmark">TabKeys</span>
+        </span>
+        <nav class="mode-tabs" aria-label="Input mode">
+          <button type="button" class="mode-btn is-active" data-view="keys">Keys</button>
+          <button type="button" class="mode-btn" data-view="pad">Trackpad</button>
+          <button type="button" class="mode-btn" data-view="num">Numpad</button>
+          <button type="button" class="mode-btn" data-view="vibe">Vibe</button>
+          <button type="button" class="mode-btn" data-view="send">Send</button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <span id="status-text" class="status-text" aria-live="polite">Ready</span>
+        <div class="menu-wrap">
+          <button id="btn-menu" type="button" class="tool-btn menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="options-menu" title="Keyboard options">
+            <span>Options</span>
+            <svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 4.5L6 8l3.5-3.5"/>
+            </svg>
+          </button>
+          <div id="options-menu" class="options-menu" role="menu" aria-label="Keyboard options" hidden>
+            <button id="btn-text-bar" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="false" aria-checked="false">
+              <span>Text bar</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <button id="btn-glide" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
+              <span>Glide typing</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <button id="btn-suggest" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
+              <span>Suggestions</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <button id="btn-autopair" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
+              <span>Smart pair cursor</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <button id="btn-photo" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="false" aria-checked="false">
+              <span>Photorealistic UI</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <button id="btn-frow" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
+              <span>Fn row</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <button id="btn-haptic" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
+              <span>Vibration</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <div class="menu-sep" role="separator"></div>
+            <button id="btn-unlock" type="button" class="menu-item" role="menuitem" title="Release stuck modifier keys">
+              <span>Unlock stuck keys</span>
+            </button>
+          </div>
+        </div>
+        <button id="btn-fullscreen" type="button" class="tool-btn icon-btn" aria-label="Toggle fullscreen" title="Toggle fullscreen">
+          <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M2 6.5V2h4.5M11.5 2H16v4.5M16 11.5V16h-4.5M6.5 16H2v-4.5"/>
+          </svg>
+        </button>
+        <button id="btn-unpair" type="button" class="tool-btn icon-btn" aria-label="Disconnect tablet" title="Disconnect tablet">
+          <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 2.5H4a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 4 15.5h3"/>
+            <path d="M11.5 5.5L15 9l-3.5 3.5"/>
+            <path d="M15 9H7"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <form id="text-bar" class="text-bar" hidden>
+      <label class="sr-only" for="text-input">Text to type on PC</label>
+      <input
+        id="text-input"
+        class="text-input"
+        type="text"
+        maxlength="200"
+        placeholder="Type or dictate text to send to PC"
+        autocomplete="off"
+      >
+      <label class="enter-toggle">
+        <input id="text-send-enter" type="checkbox">
+        <span>Enter</span>
+      </label>
+      <button type="submit" class="btn-send">Send</button>
+    </form>
+
+    <div id="glide-bar" class="glide-bar" role="listbox" aria-label="Glide word suggestions" hidden></div>
+
+    <section id="view-keys" class="panel is-active" aria-label="Keyboard"></section>
+
+    <section id="view-pad" class="panel pad-panel" aria-label="Trackpad" hidden>
+      <div class="macro-strip" aria-label="Shortcuts">
+        <button type="button" class="macro-btn" data-macro="ControlLeft+Z">Undo</button>
+        <button type="button" class="macro-btn" data-macro="ControlLeft+C">Copy</button>
+        <button type="button" class="macro-btn" data-macro="ControlLeft+X">Cut</button>
+        <button type="button" class="macro-btn" data-macro="ControlLeft+V">Paste</button>
+        <button type="button" class="macro-btn" data-macro="ControlLeft+A">Select All</button>
+        <button type="button" class="macro-btn" data-macro="AltLeft+Tab">Alt+Tab</button>
+        <button type="button" class="macro-btn" data-macro="MetaLeft+D">Desktop</button>
+        <button type="button" class="macro-btn" data-macro="ControlLeft+ShiftLeft+Escape">Task Mgr</button>
+      </div>
+      <div id="trackpad-surface" class="trackpad-surface" role="application" aria-label="Touch trackpad: drag to move, tap to click, two fingers to scroll or right-click">
+        <span class="pad-hint">Drag to move · Tap click · 2-finger scroll / right-click</span>
+      </div>
+      <div class="mouse-buttons">
+        <button type="button" class="mouse-btn" data-mouse="left">Left</button>
+        <button type="button" class="mouse-btn mouse-btn-mid" data-mouse="middle">Middle</button>
+        <button type="button" class="mouse-btn" data-mouse="right">Right</button>
+      </div>
+    </section>
+
+    <section id="view-num" class="panel num-panel" aria-label="Numpad and navigation" hidden></section>
+
+    <section id="view-vibe" class="panel vibe-panel" aria-label="Vibe coding keyboard" hidden>
+      <div id="vibe-profiles" class="vibe-profiles" role="tablist" aria-label="App profile"></div>
+      <form id="vibe-prompt-form" class="vibe-prompt-bar">
+        <label class="sr-only" for="vibe-prompt-input">Prompt or command to send</label>
+        <input
+          id="vibe-prompt-input"
+          class="text-input"
+          type="text"
+          maxlength="2000"
+          placeholder="Dictate or type a prompt, then Send"
+          autocomplete="off"
+        >
+        <button id="vibe-nl-btn" type="button" class="tool-btn vibe-nl-btn" title="Insert newline (Shift+Enter)">Newline</button>
+        <button type="submit" class="btn-send">Send</button>
+      </form>
+
+      <div id="vibe-actions" class="vibe-actions" aria-label="AI and editor shortcuts"></div>
+      <div id="vibe-symbols" class="vibe-symbols" aria-label="Coding symbols and pairs"></div>
+      <div id="vibe-prompts" class="vibe-prompts" aria-label="Quick prompts"></div>
+      <div id="vibe-nav" class="vibe-nav" aria-label="Navigation keys"></div>
+    </section>
+
+    <section id="view-send" class="panel send-panel" aria-label="Send text and media to PC" hidden>
+      <div class="send-grid">
+        <form id="clip-form" class="send-block">
+          <h2 class="send-heading">Paste text to PC</h2>
+          <p class="send-desc">Copies straight to your Windows clipboard (up to 50,000 chars).</p>
+          <label class="sr-only" for="clip-input">Text for PC clipboard</label>
+          <textarea
+            id="clip-input"
+            class="clip-input"
+            maxlength="50000"
+            placeholder="Paste links, paragraphs, or notes here..."
+          ></textarea>
+          <div class="send-actions">
+            <button id="btn-clip-copy" type="button" class="tool-btn send-btn-sec">Copy to PC</button>
+            <button id="btn-clip-paste" type="submit" class="btn-send">Copy &amp; Paste (Ctrl+V)</button>
+          </div>
+          <p id="clip-status" class="send-status" aria-live="polite"></p>
+        </form>
+
+        <div class="send-block">
+          <h2 class="send-heading">Send photos, videos &amp; files</h2>
+          <p class="send-desc">Saved into the <code>received\</code> folder inside TabKeys on your PC (max 200 MB per file).</p>
+          <label class="file-drop" for="file-input">
+            <input id="file-input" class="sr-only" type="file" multiple>
+            <span class="file-drop-title">Choose media or files</span>
+            <span class="file-drop-sub">Images, videos, PDFs, or any file</span>
+          </label>
+          <p id="upload-status" class="send-status" aria-live="polite"></p>
+          <ul id="upload-list" class="upload-list" aria-label="Sent files"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/words.js" defer></script>
+  <script src="/glide.js" defer></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>

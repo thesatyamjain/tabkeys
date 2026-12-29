@@ -5,9 +5,14 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -59,6 +64,8 @@ class MainActivity : Activity() {
     private lateinit var errorText: TextView
     private lateinit var detectedList: LinearLayout
     private lateinit var discoverStatus: TextView
+    private lateinit var manualToggle: TextView
+    private lateinit var manualSection: LinearLayout
     private lateinit var updateBtn: Button
     private lateinit var updateStatus: TextView
     private lateinit var webView: WebView
@@ -174,47 +181,91 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
-    private fun rounded(fill: String, stroke: String? = null, radiusDp: Int = 8): GradientDrawable =
+    private fun rounded(fill: String, stroke: String? = null, radiusDp: Int = 10): GradientDrawable =
         GradientDrawable().apply {
             setColor(Color.parseColor(fill))
             cornerRadius = dp(radiusDp).toFloat()
             if (stroke != null) setStroke(dp(1), Color.parseColor(stroke))
         }
 
+    private fun rippled(fill: String, stroke: String? = null, radiusDp: Int = 10, ripple: String = "#33FFFFFF"): RippleDrawable =
+        RippleDrawable(ColorStateList.valueOf(Color.parseColor(ripple)), rounded(fill, stroke, radiusDp), rounded("#FFFFFF", null, radiusDp))
+
+    private fun brandLogoView(): View = object : View(this) {
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F2EEE8")
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+        }
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F2EEE8")
+            style = Paint.Style.FILL
+        }
+        private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E05A2B")
+            style = Paint.Style.FILL
+        }
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#2E2B27")
+            style = Paint.Style.FILL
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val sx = width / 36f
+            val sy = height / 24f
+            val outer = RectF(1f * sx, 1f * sy, 35f * sx, 23f * sy)
+            canvas.drawRoundRect(outer, 4.5f * sx, 4.5f * sy, bgPaint)
+            canvas.drawRoundRect(outer, 4.5f * sx, 4.5f * sy, strokePaint)
+            canvas.drawRoundRect(RectF(5f * sx, 6f * sy, 10f * sx, 10f * sy), 1.2f * sx, 1.2f * sy, fillPaint)
+            canvas.drawRoundRect(RectF(12f * sx, 6f * sy, 17f * sx, 10f * sy), 1.2f * sx, 1.2f * sy, fillPaint)
+            canvas.drawRoundRect(RectF(19f * sx, 6f * sy, 31f * sx, 10f * sy), 1.2f * sx, 1.2f * sy, accentPaint)
+            canvas.drawRoundRect(RectF(5f * sx, 13f * sy, 31f * sx, 18f * sy), 1.2f * sx, 1.2f * sy, fillPaint)
+        }
+    }
+
+    private fun setManualVisible(show: Boolean) {
+        manualSection.visibility = if (show) View.VISIBLE else View.GONE
+        manualToggle.text = if (show) "Hide manual address" else "Enter address manually"
+    }
+
     private fun buildConnectPanel(): ScrollView {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded("#23211E", "#3A3731", 12)
-            setPadding(dp(22), dp(20), dp(22), dp(20))
+            background = rounded("#22201D", "#34312C", 16)
+            setPadding(dp(24), dp(24), dp(24), dp(20))
         }
 
-        val headerRow = LinearLayout(this).apply {
+        val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM
+            gravity = Gravity.CENTER_VERTICAL
+            addView(brandLogoView(), LinearLayout.LayoutParams(dp(34), dp(23)).apply { rightMargin = dp(10) })
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = "TabKeys"
+                    textSize = 23f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#F2EEE8"))
+                }
+            )
         }
-
-        val title = TextView(this).apply {
-            text = "TabKeys"
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#F2EEE8"))
-        }
-
-        val versionTag = TextView(this).apply {
-            text = "v$APP_VERSION"
-            textSize = 12f
-            setTextColor(Color.parseColor("#A8A196"))
-            setPadding(dp(8), 0, 0, dp(3))
-        }
-
-        headerRow.addView(title)
-        headerRow.addView(versionTag)
 
         val subtitle = TextView(this).apply {
-            text = "Pick a detected PC, scan its QR code, or enter its address."
-            textSize = 13f
+            text = "Connect to your PC over Wi-Fi, USB, or Bluetooth."
+            textSize = 13.5f
             setTextColor(Color.parseColor("#A8A196"))
-            setPadding(0, dp(4), 0, dp(14))
+            setPadding(0, dp(8), 0, dp(20))
+        }
+
+        val scanBtn = Button(this).apply {
+            text = "Scan QR Code"
+            isAllCaps = false
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#FFFAF5"))
+            background = rippled("#E05A2B", null, 10, "#40FFFFFF")
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            stateListAnimator = null
+            setOnClickListener { startQrScan() }
         }
 
         val discoverHeader = LinearLayout(this).apply {
@@ -223,21 +274,20 @@ class MainActivity : Activity() {
         }
 
         discoverStatus = TextView(this).apply {
-            text = "Searching Wi-Fi for TabKeys PCs..."
+            text = "Searching Wi-Fi for PCs..."
             textSize = 12f
-            setTextColor(Color.parseColor("#A8A196"))
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#9C9589"))
             layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
         }
 
-        val findBtn = Button(this).apply {
-            text = "Find PC"
-            isAllCaps = false
+        val findBtn = TextView(this).apply {
+            text = "Refresh"
             textSize = 12f
-            setTextColor(Color.parseColor("#F2EEE8"))
-            background = rounded("#2E2B27", "#444039", 6)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            minHeight = 0
-            minimumHeight = 0
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#D8D1C7"))
+            background = rippled("#2C2925", "#3E3A34", 6, "#28FFFFFF")
+            setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener { discoverPcs() }
         }
 
@@ -249,13 +299,15 @@ class MainActivity : Activity() {
         }
 
         urlInput = EditText(this).apply {
-            hint = "http://192.168.1.42:8765/"
-            setHintTextColor(Color.parseColor("#757068"))
+            hint = "192.168.1.42:8765"
+            setHintTextColor(Color.parseColor("#6E6960"))
             setTextColor(Color.parseColor("#F2EEE8"))
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             isSingleLine = true
-            background = rounded("#1C1B19", "#444039", 8)
+            background = rounded("#181715", "#3E3A34", 9)
             setPadding(dp(12), dp(11), dp(12), dp(11))
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -267,37 +319,16 @@ class MainActivity : Activity() {
             }
         }
 
-        errorText = TextView(this).apply {
-            textSize = 13f
-            setTextColor(Color.parseColor("#F06D5E"))
-            visibility = View.GONE
-            setPadding(0, dp(8), 0, 0)
-        }
-
-        val scanBtn = Button(this).apply {
-            text = "Scan QR Code"
-            isAllCaps = false
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#FFFAF5"))
-            background = rounded("#E05A2B", null, 8)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            setOnClickListener {
-                startQrScan()
-            }
-        }
-
         val connectBtn = Button(this).apply {
             text = "Connect"
             isAllCaps = false
-            textSize = 14f
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#F2EEE8"))
-            background = rounded("#2E2B27", "#444039", 8)
+            background = rippled("#2C2925", "#3E3A34", 9, "#28FFFFFF")
             setPadding(dp(14), dp(11), dp(14), dp(11))
-            setOnClickListener {
-                openUrl(urlInput.text.toString().trim())
-            }
+            stateListAnimator = null
+            setOnClickListener { openUrl(urlInput.text.toString().trim()) }
         }
 
         val urlRow = LinearLayout(this).apply {
@@ -307,30 +338,51 @@ class MainActivity : Activity() {
             addView(connectBtn, LinearLayout.LayoutParams(WRAP, WRAP))
         }
 
+        manualSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            addView(urlRow)
+        }
+
+        manualToggle = TextView(this).apply {
+            text = "Enter address manually"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#A8A196"))
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            setOnClickListener { setManualVisible(manualSection.visibility != View.VISIBLE) }
+        }
+
+        errorText = TextView(this).apply {
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#F06D5E"))
+            visibility = View.GONE
+            setPadding(0, dp(10), 0, 0)
+        }
+
         val divider = View(this).apply {
-            setBackgroundColor(Color.parseColor("#34312C"))
+            setBackgroundColor(Color.parseColor("#312E29"))
         }
 
         updateStatus = TextView(this).apply {
-            text = "App updates verify SHA-256 automatically"
+            text = "v$APP_VERSION"
             textSize = 12f
-            setTextColor(Color.parseColor("#A8A196"))
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor("#8F887D"))
             layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
         }
 
         updateBtn = Button(this).apply {
-            text = "Check Update"
+            text = "Check update"
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#F2EEE8"))
-            background = rounded("#2E2B27", "#444039", 6)
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setTextColor(Color.parseColor("#D8D1C7"))
+            background = rippled("#2C2925", "#3E3A34", 7, "#28FFFFFF")
+            setPadding(dp(11), dp(7), dp(11), dp(7))
             minHeight = 0
             minimumHeight = 0
-            setOnClickListener {
-                checkForUpdate(updateStatus, silent = false)
-            }
+            stateListAnimator = null
+            setOnClickListener { checkForUpdate(updateStatus, silent = false) }
         }
 
         val updateRow = LinearLayout(this).apply {
@@ -340,32 +392,40 @@ class MainActivity : Activity() {
             addView(updateBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
         }
 
-        card.addView(headerRow)
+        card.addView(brandRow)
         card.addView(subtitle)
+        card.addView(
+            scanBtn,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(20) }
+        )
         card.addView(discoverHeader)
         card.addView(
             detectedList,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8); bottomMargin = dp(12) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8); bottomMargin = dp(10) }
         )
         card.addView(
-            scanBtn,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) }
+            manualToggle,
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) }
         )
-        card.addView(urlRow)
+        card.addView(
+            manualSection,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
+        )
         card.addView(errorText)
         card.addView(
             divider,
-            LinearLayout.LayoutParams(MATCH, dp(1)).apply { topMargin = dp(14); bottomMargin = dp(12) }
+            LinearLayout.LayoutParams(MATCH, dp(1)).apply { topMargin = dp(18); bottomMargin = dp(12) }
         )
         card.addView(updateRow)
 
         val container = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setBackgroundColor(Color.parseColor("#181715"))
+            setPadding(dp(20), dp(24), dp(20), dp(24))
             addView(
                 card,
                 LinearLayout.LayoutParams(
-                    dp(460).coerceAtMost(resources.displayMetrics.widthPixels - dp(32)),
+                    dp(440).coerceAtMost(resources.displayMetrics.widthPixels - dp(40)),
                     WRAP
                 )
             )
@@ -373,6 +433,7 @@ class MainActivity : Activity() {
 
         return ScrollView(this).apply {
             isFillViewport = true
+            setBackgroundColor(Color.parseColor("#181715"))
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(container, FrameLayout.LayoutParams(MATCH, WRAP))
         }
@@ -439,29 +500,58 @@ class MainActivity : Activity() {
                 discovering = false
                 detectedList.removeAllViews()
                 if (found.isEmpty()) {
-                    discoverStatus.text = "No PC auto-detected on Wi-Fi yet"
+                    discoverStatus.text = "No PCs found on Wi-Fi"
+                    setManualVisible(true)
                     return@runOnUiThread
                 }
-                discoverStatus.text = if (found.size == 1) "Found 1 TabKeys PC:" else "Found ${found.size} TabKeys PCs:"
+                discoverStatus.text = if (found.size == 1) "Nearby PC" else "Nearby PCs (${found.size})"
                 for ((ip, info) in found) {
                     val (pcName, port) = info
                     val url = "http://$ip:$port/"
-                    val btn = Button(this).apply {
-                        text = "$pcName  ·  $ip"
-                        isAllCaps = false
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        textSize = 13f
-                        typeface = Typeface.DEFAULT_BOLD
-                        setTextColor(Color.parseColor("#F2EEE8"))
-                        background = rounded("#1C1B19", "#E05A2B", 8)
-                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = rippled("#2A2824", "#3B3731", 10, "#24FFFFFF")
+                        setPadding(dp(14), dp(12), dp(14), dp(12))
+                        isClickable = true
+                        isFocusable = true
                         setOnClickListener {
                             urlInput.setText(url)
                             openUrl(url)
                         }
                     }
+                    val dot = View(this).apply {
+                        background = rounded("#4CD964", null, 4)
+                    }
+                    val labels = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(
+                            TextView(this@MainActivity).apply {
+                                text = pcName
+                                textSize = 14f
+                                typeface = Typeface.DEFAULT_BOLD
+                                setTextColor(Color.parseColor("#F2EEE8"))
+                            }
+                        )
+                        addView(
+                            TextView(this@MainActivity).apply {
+                                text = "$ip:$port"
+                                textSize = 11.5f
+                                typeface = Typeface.MONOSPACE
+                                setTextColor(Color.parseColor("#9C9589"))
+                            }
+                        )
+                    }
+                    val chevron = TextView(this).apply {
+                        text = "›"
+                        textSize = 20f
+                        setTextColor(Color.parseColor("#8F887D"))
+                    }
+                    row.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(12) })
+                    row.addView(labels, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    row.addView(chevron)
                     detectedList.addView(
-                        btn,
+                        row,
                         LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) }
                     )
                 }
@@ -745,6 +835,7 @@ class MainActivity : Activity() {
         if (message != null) {
             errorText.text = message
             errorText.visibility = View.VISIBLE
+            setManualVisible(true)
             discoverPcs()
         } else {
             errorText.visibility = View.GONE
@@ -857,7 +948,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.9"
+        private const val APP_VERSION = "0.3.10"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.10] - 2026-12-29
+
+### Changed
+- Redesigned Android connect screen (`MainActivity.kt`): vector TabKeys logo mark, single vermilion `Scan QR Code` focal button with `RippleDrawable` feedback, clean `Nearby PC` cards (green live dot, bold hostname, muted monospace IP, right chevron — no competing orange outline), collapsible `Enter address manually` input (auto-expands if no PCs are found or on error), and quiet monospace version/update footer row.
+
 ## [0.3.9] - 2026-12-29
 
 ### Changed

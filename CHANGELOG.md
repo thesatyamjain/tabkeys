@@ -38,6 +38,7 @@
 
 ### Changed
 - Replaced Chrome `/host` launch in `tray_win.py` with TabKeys' own native dark Windows window (`tkinter` + crisp vector QR canvas, interface switcher, `Copy PIN`, `Copy URL`, `Received Folder`, `Hide to Tray`, and `Quit`).
+- Added `publish-release` job in `.github/workflows/build.yml` to automatically attach direct `TabKeys.exe` and `TabKeys.apk` downloads to the GitHub **Releases** (`latest`) page.
 
 ### Added
 - `Smart pair cursor` toggle inside the `Options` menu (persisted in `localStorage`) to enable or disable automatic `ArrowLeft` cursor centering for paired coding symbols (`{}`, `[]`, `()`, `""`, `''`, `` `` ``) in the `Vibe` tab.

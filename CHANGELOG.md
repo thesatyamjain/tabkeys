@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] - 2026-12-29
+
+### Added
+- Added native single-binary **Rust** Windows host under `rust/` (`TabKeys-rust-v0.5.0.exe`), built alongside Python and Android in GitHub Actions:
+  - GPU-rendered `eframe`/`egui` (`glow`) horizontal two-zone matte warm-graphite UI with seamless dark Windows 11 title bar, crisp QR plate, vermilion/green scan brackets, live device readout, unified network segmented control, pill autostart toggle, and dark OTA cards with live progress bar.
+  - Embeds `static/*` (including `cascadia-mono-700.woff2`) directly inside one standalone `.exe` via `rust-embed` (zero Python/WebView2 runtime required).
+  - Full API parity: HTTP/1.1 keep-alive (safe `Connection: close` on unread POSTs), `tungstenite` RFC 6455 `/ws`, UDP discovery `:8766`, constant-time PIN auth + rate limiting, Win32 `SendInput` (scan codes + Unicode surrogates + mouse/scroll/batch), `CF_UNICODETEXT` + `CF_HDROP` clipboard, streaming 200 MB file upload, and SHA-256 verified GitHub OTA updater.
+
 ## [0.4.12] - 2026-12-29
 
 ### Fixed

@@ -1,0 +1,698 @@
+use crate::auth::generate_pin;
+use crate::server::{detect_network_info, AppContext, Endpoint};
+use crate::updater::{self, UpdateInfo};
+use crate::version::APP_VERSION;
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, RichText, Rounding, Sense, Stroke, Vec2};
+use qrcode::{Color, QrCode};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+const BG: Color32 = Color32::from_rgb(0x18, 0x17, 0x15);
+const STAGE_BG: Color32 = Color32::from_rgb(0x14, 0x13, 0x11);
+const SURFACE: Color32 = Color32::from_rgb(0x21, 0x1f, 0x1c);
+const SURFACE_HI: Color32 = Color32::from_rgb(0x2b, 0x28, 0x24);
+const HAIRLINE: Color32 = Color32::from_rgb(0x2b, 0x28, 0x24);
+const BORDER: Color32 = Color32::from_rgb(0x36, 0x32, 0x2c);
+const BORDER_HI: Color32 = Color32::from_rgb(0x4a, 0x44, 0x3c);
+const INK: Color32 = Color32::from_rgb(0xf2, 0xee, 0xe8);
+const INK_SOFT: Color32 = Color32::from_rgb(0xc9, 0xc1, 0xb4);
+const DIM: Color32 = Color32::from_rgb(0xa3, 0x9b, 0x8e);
+const MUTED: Color32 = Color32::from_rgb(0x8a, 0x82, 0x76);
+const ACCENT: Color32 = Color32::from_rgb(0xe0, 0x5a, 0x2b);
+const ACCENT_TEXT: Color32 = Color32::from_rgb(0xe8, 0x64, 0x35);
+const ACCENT_BTN: Color32 = Color32::from_rgb(0xc9, 0x4a, 0x1f);
+const ACCENT_BTN_HOVER: Color32 = Color32::from_rgb(0xd8, 0x56, 0x29);
+const OK: Color32 = Color32::from_rgb(0x4c, 0xd9, 0x64);
+const OK_TINT: Color32 = Color32::from_rgb(0x1e, 0x2e, 0x20);
+const OK_BORDER: Color32 = Color32::from_rgb(0x2d, 0x5a, 0x34);
+const DANGER: Color32 = Color32::from_rgb(0xf0, 0x6d, 0x5e);
+const DANGER_TINT: Color32 = Color32::from_rgb(0x34, 0x21, 0x1e);
+const DANGER_BORDER: Color32 = Color32::from_rgb(0x5c, 0x33, 0x2d);
+const ACCENT_TINT: Color32 = Color32::from_rgb(0x33, 0x22, 0x1c);
+const QR_PAPER: Color32 = Color32::from_rgb(0xfc, 0xfb, 0xf8);
+const QR_INK: Color32 = Color32::from_rgb(0x16, 0x15, 0x13);
+
+const RUN_REG_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_REG_NAME: &str = "TabKeys";
+
+#[derive(Clone)]
+enum OtaState {
+    Idle,
+    Checking,
+    UpToDate,
+    Available { latest: String, url: Option<String>, digest: Option<String>, page_url: String },
+    Downloading { latest: String, pct: f32, label: String },
+    Installing,
+    Error { title: String, detail: String, retry_url: Option<String>, retry_digest: Option<String>, latest: String },
+}
+
+pub struct TabKeysApp {
+    ctx: Arc<AppContext>,
+    endpoints: Vec<Endpoint>,
+    selected_idx: usize,
+    bt_present: bool,
+    bt_connected: bool,
+    autostart: bool,
+    flash: Option<(String, String, Instant)>,
+    ota: Arc<Mutex<OtaState>>,
+    dark_caption_applied: bool,
+    qr_cache_url: String,
+    qr_cache_n: usize,
+    qr_cache_bits: Vec<bool>,
+}
+
+impl TabKeysApp {
+    pub fn new(ctx: Arc<AppContext>) -> Self {
+        let (endpoints, bt_present, bt_connected) = detect_network_info();
+        Self {
+            ctx,
+            endpoints,
+            selected_idx: 0,
+            bt_present,
+            bt_connected,
+            autostart: is_autostart_enabled(),
+            flash: None,
+            ota: Arc::new(Mutex::new(OtaState::Idle)),
+            dark_caption_applied: false,
+            qr_cache_url: String::new(),
+            qr_cache_n: 0,
+            qr_cache_bits: Vec::new(),
+        }
+    }
+
+    fn current_ep(&self) -> Endpoint {
+        self.endpoints
+            .get(self.selected_idx)
+            .cloned()
+            .unwrap_or_else(|| Endpoint {
+                ip: "127.0.0.1".into(),
+                label: "Local".into(),
+            })
+    }
+
+    fn flash_msg(&mut self, title: &str, sub: &str) {
+        self.flash = Some((title.to_string(), sub.to_string(), Instant::now() + Duration::from_secs(2)));
+    }
+
+    fn refresh_network(&mut self) {
+        let (eps, bp, bc) = detect_network_info();
+        self.endpoints = eps;
+        self.bt_present = bp;
+        self.bt_connected = bc;
+        if self.selected_idx >= self.endpoints.len() {
+            self.selected_idx = 0;
+        }
+    }
+
+    fn rotate_pin(&mut self) {
+        let new_pin = generate_pin();
+        self.ctx.controller.release_all();
+        self.ctx.auth.rotate_pin(new_pin);
+        self.flash_msg("PIN rotated", "Old tablet sessions signed out");
+    }
+
+    fn copy_text(&mut self, text: &str, title: &str, sub: &str) {
+        match self.ctx.controller.set_clipboard_text(text) {
+            Ok(()) => self.flash_msg(title, sub),
+            Err(_) => self.flash_msg("Clipboard busy", "Try again in a moment"),
+        }
+    }
+
+    fn start_update_check(&self) {
+        *self.ota.lock().unwrap() = OtaState::Checking;
+        let ota = Arc::clone(&self.ota);
+        thread::spawn(move || {
+            let info: UpdateInfo = updater::check_for_update();
+            let mut g = ota.lock().unwrap();
+            if !info.ok {
+                *g = OtaState::Error {
+                    title: "Update Check Failed".into(),
+                    detail: info.error.unwrap_or_else(|| "Could not reach GitHub.".into()),
+                    retry_url: None,
+                    retry_digest: None,
+                    latest: String::new(),
+                };
+            } else if !info.available {
+                *g = OtaState::UpToDate;
+            } else {
+                *g = OtaState::Available {
+                    latest: info.latest,
+                    url: info.exe_url,
+                    digest: info.exe_digest,
+                    page_url: info.page_url,
+                };
+            }
+        });
+    }
+
+    fn start_download(&self, latest: String, url: String, digest: Option<String>) {
+        *self.ota.lock().unwrap() = OtaState::Downloading {
+            latest: latest.clone(),
+            pct: 0.0,
+            label: "0%  Verifies SHA-256".into(),
+        };
+        let ota = Arc::clone(&self.ota);
+        thread::spawn(move || {
+            let dest: PathBuf = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.join(format!(".TabKeys-rust-{latest}.exe"))))
+                .unwrap_or_else(|| PathBuf::from(format!(".TabKeys-rust-{latest}.exe")));
+            let ota_p = Arc::clone(&ota);
+            let latest_p = latest.clone();
+            let res = updater::download_verified_asset(&url, &dest, digest.as_deref(), |done, total| {
+                if total > 0 {
+                    let pct = (done as f32 / total as f32).clamp(0.0, 1.0);
+                    let label = if pct >= 0.999 {
+                        "Verifying SHA-256...".into()
+                    } else {
+                        format!(
+                            "{}%  {:.1} / {:.1} MB",
+                            (pct * 100.0) as u32,
+                            done as f64 / 1_048_576.0,
+                            total as f64 / 1_048_576.0
+                        )
+                    };
+                    *ota_p.lock().unwrap() = OtaState::Downloading {
+                        latest: latest_p.clone(),
+                        pct,
+                        label,
+                    };
+                }
+            });
+            match res {
+                Ok(path) => {
+                    *ota.lock().unwrap() = OtaState::Installing;
+                    #[cfg(windows)]
+                    let _ = updater::apply_exe_update(&path);
+                    #[cfg(not(windows))]
+                    let _ = path;
+                    thread::sleep(Duration::from_millis(450));
+                    std::process::exit(0);
+                }
+                Err(e) => {
+                    *ota.lock().unwrap() = OtaState::Error {
+                        title: "Update Failed".into(),
+                        detail: e,
+                        retry_url: Some(url),
+                        retry_digest: digest,
+                        latest,
+                    };
+                }
+            }
+        });
+    }
+
+    fn ensure_qr(&mut self, text: &str) {
+        if self.qr_cache_url == text {
+            return;
+        }
+        if let Ok(code) = QrCode::new(text.as_bytes()) {
+            self.qr_cache_n = code.width();
+            self.qr_cache_bits = code.to_colors().into_iter().map(|c| c == Color::Dark).collect();
+            self.qr_cache_url = text.to_string();
+        }
+    }
+
+    fn draw_qr(&self, ui: &mut egui::Ui, size: f32, bracket: Color32) -> egui::Response {
+        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+        let p = ui.painter();
+        let plate = rect.shrink(10.0);
+        p.rect_filled(plate, Rounding::same(12.0), QR_PAPER);
+
+        let b_len = 18.0;
+        let b_pad = 2.0;
+        let stroke = Stroke::new(2.5, bracket);
+        let l = rect.left() + b_pad;
+        let r = rect.right() - b_pad;
+        let t = rect.top() + b_pad;
+        let b = rect.bottom() - b_pad;
+        for pts in [
+            [Pos2::new(l, t + b_len), Pos2::new(l, t), Pos2::new(l + b_len, t)],
+            [Pos2::new(r - b_len, t), Pos2::new(r, t), Pos2::new(r, t + b_len)],
+            [Pos2::new(l, b - b_len), Pos2::new(l, b), Pos2::new(l + b_len, b)],
+            [Pos2::new(r - b_len, b), Pos2::new(r, b), Pos2::new(r, b - b_len)],
+        ] {
+            p.line_segment([pts[0], pts[1]], stroke);
+            p.line_segment([pts[1], pts[2]], stroke);
+        }
+
+        if self.qr_cache_n > 0 {
+            let margin = 3.0;
+            let total = self.qr_cache_n as f32 + margin * 2.0;
+            let cell = ((size - 28.0) / total).floor().max(2.0);
+            let actual = cell * total;
+            let ox = rect.left() + (size - actual) * 0.5;
+            let oy = rect.top() + (size - actual) * 0.5;
+            let n = self.qr_cache_n;
+            for row in 0..n {
+                for col in 0..n {
+                    if self.qr_cache_bits[row * n + col] {
+                        let x0 = ox + (col as f32 + margin) * cell;
+                        let y0 = oy + (row as f32 + margin) * cell;
+                        p.rect_filled(Rect::from_min_size(Pos2::new(x0, y0), Vec2::splat(cell)), Rounding::ZERO, QR_INK);
+                    }
+                }
+            }
+        }
+        resp
+    }
+}
+
+fn draw_logo(ui: &mut egui::Ui, w: f32, h: f32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
+    let sx = w / 36.0;
+    let sy = h / 24.0;
+    let p = ui.painter();
+    p.rect(rect, Rounding::same(3.0), SURFACE_HI, Stroke::new(1.5, INK));
+    let r = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        Rect::from_min_max(
+            Pos2::new(rect.left() + x0 * sx, rect.top() + y0 * sy),
+            Pos2::new(rect.left() + x1 * sx, rect.top() + y1 * sy),
+        )
+    };
+    p.rect_filled(r(5.0, 6.0, 10.0, 10.0), Rounding::same(1.0), INK);
+    p.rect_filled(r(12.0, 6.0, 17.0, 10.0), Rounding::same(1.0), INK);
+    p.rect_filled(r(19.0, 6.0, 31.0, 10.0), Rounding::same(1.0), ACCENT);
+    p.rect_filled(r(5.0, 13.0, 31.0, 18.0), Rounding::same(1.0), INK);
+}
+
+fn ui_btn(ui: &mut egui::Ui, text: &str, primary: bool, ghost: bool) -> egui::Response {
+    let (fill, hover, stroke, fg) = if primary {
+        (ACCENT_BTN, ACCENT_BTN_HOVER, Stroke::NONE, Color32::from_rgb(0xff, 0xfa, 0xf5))
+    } else if ghost {
+        (Color32::TRANSPARENT, SURFACE_HI, Stroke::NONE, DIM)
+    } else {
+        (SURFACE_HI, Color32::from_rgb(0x35, 0x31, 0x2c), Stroke::new(1.0, BORDER), INK)
+    };
+    let btn = egui::Button::new(RichText::new(text).size(12.5).strong().color(fg))
+        .fill(fill)
+        .stroke(stroke)
+        .rounding(Rounding::same(7.0))
+        .min_size(Vec2::new(0.0, 28.0));
+    let old = ui.style().visuals.widgets.hovered;
+    let mut hovered = old;
+    hovered.bg_fill = hover;
+    hovered.bg_stroke = if ghost { Stroke::new(1.0, BORDER) } else { Stroke::new(1.0, BORDER_HI) };
+    ui.style_mut().visuals.widgets.hovered = hovered;
+    let resp = ui.add(btn);
+    ui.style_mut().visuals.widgets.hovered = old;
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn ui_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
+    let desired = Vec2::new(36.0, 20.0);
+    let (rect, mut resp) = ui.allocate_exact_size(desired, Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    let track = if *on { ACCENT_BTN } else { SURFACE_HI };
+    let edge = if *on { Stroke::NONE } else { Stroke::new(1.0, BORDER_HI) };
+    let p = ui.painter();
+    p.rect(rect, Rounding::same(10.0), track, edge);
+    let cx = if *on { rect.right() - 10.0 } else { rect.left() + 10.0 };
+    p.circle_filled(Pos2::new(cx, rect.center().y), 7.0, if *on { Color32::from_rgb(0xff, 0xfa, 0xf5) } else { DIM });
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+impl eframe::App for TabKeysApp {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if !self.dark_caption_applied {
+            apply_dark_titlebar(frame);
+            self.dark_caption_applied = true;
+        }
+        ctx.request_repaint_after(Duration::from_millis(500));
+
+        let mut visuals = egui::Visuals::dark();
+        visuals.panel_fill = BG;
+        visuals.window_fill = BG;
+        ctx.set_visuals(visuals);
+
+        let devices = self.ctx.auth.active_devices(Duration::from_secs(10));
+        let connected = !devices.is_empty();
+        let pin = self.ctx.auth.pin();
+        let pin_fmt = if pin.len() == 6 {
+            format!("{} {}", &pin[..3], &pin[3..])
+        } else {
+            pin.clone()
+        };
+        let ep = self.current_ep();
+        let plain_url = format!("http://{}:{}/", ep.ip, self.ctx.port);
+        let full_url = format!("{plain_url}?pin={pin}");
+        self.ensure_qr(&full_url);
+
+        if let Some((_, _, until)) = &self.flash {
+            if Instant::now() >= *until {
+                self.flash = None;
+            }
+        }
+
+        // Bottom utility footer
+        egui::TopBottomPanel::bottom("footer")
+            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(20.0, 11.0)))
+            .show_separator_line(true)
+            .show(ctx, |ui| {
+                ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
+                ui.horizontal(|ui| {
+                    let mut on = self.autostart;
+                    if ui_toggle(ui, &mut on).changed() {
+                        match set_autostart(on) {
+                            Ok(()) => {
+                                self.autostart = on;
+                                self.flash_msg("Startup updated", if on { "Enabled at Windows sign-in" } else { "Removed from Windows sign-in" });
+                            }
+                            Err(e) => self.flash_msg("Startup unchanged", &e),
+                        }
+                    }
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("Start with Windows").size(12.5).color(INK_SOFT));
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui_btn(ui, "Quit", false, true).clicked() {
+                            self.ctx.controller.release_all();
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                        if ui_btn(ui, "Received", false, false).clicked() {
+                            let _ = std::fs::create_dir_all(&self.ctx.received_dir);
+                            let _ = std::process::Command::new("explorer").arg(&self.ctx.received_dir).spawn();
+                        }
+                        if ui_btn(ui, "Copy URL", false, false).clicked() {
+                            self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
+                        }
+                    });
+                });
+            });
+
+        // Main horizontal two-zone console
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(BG))
+            .show(ctx, |ui| {
+                let ota_snapshot = self.ota.lock().unwrap().clone();
+                if !matches!(ota_snapshot, OtaState::Idle) {
+                    self.render_ota_overlay(ui, ota_snapshot);
+                    return;
+                }
+
+                ui.horizontal_top(|ui| {
+                    // Left QR Stage
+                    egui::Frame::none()
+                        .fill(STAGE_BG)
+                        .inner_margin(egui::Margin::symmetric(24.0, 24.0))
+                        .show(ui, |ui| {
+                            ui.vertical_centered(|ui| {
+                                let bracket = if connected { OK } else { ACCENT };
+                                if self.draw_qr(ui, 212.0, bracket).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                    self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
+                                }
+                                ui.add_space(10.0);
+                                if ui.add(egui::Label::new(RichText::new(&plain_url).font(FontId::monospace(12.5)).strong().color(INK)).sense(Sense::click())).clicked() {
+                                    self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
+                                }
+                                ui.add_space(2.0);
+                                ui.label(RichText::new("Click QR to copy link").size(11.0).color(MUTED));
+                            });
+                        });
+
+                    let (sep, _) = ui.allocate_exact_size(Vec2::new(1.0, 318.0), Sense::hover());
+                    ui.painter().rect_filled(sep, Rounding::ZERO, HAIRLINE);
+
+                    // Right Control Deck
+                    egui::Frame::none()
+                        .fill(BG)
+                        .inner_margin(egui::Margin::symmetric(24.0, 20.0))
+                        .show(ui, |ui| {
+                            ui.set_width(316.0);
+                            ui.horizontal(|ui| {
+                                draw_logo(ui, 28.0, 19.0);
+                                ui.add_space(4.0);
+                                ui.label(RichText::new("TabKeys").size(20.0).strong().color(INK));
+                                ui.label(RichText::new(format!("v{APP_VERSION}-rs")).font(FontId::monospace(11.0)).color(MUTED));
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if ui_btn(ui, "Update", false, true).clicked() {
+                                        self.start_update_check();
+                                    }
+                                    if ui_btn(ui, "Refresh", false, true).clicked() {
+                                        self.refresh_network();
+                                    }
+                                });
+                            });
+
+                            ui.add_space(12.0);
+                            let (hr, _) = ui.allocate_exact_size(Vec2::new(316.0, 1.0), Sense::hover());
+                            ui.painter().rect_filled(hr, Rounding::ZERO, HAIRLINE);
+                            ui.add_space(14.0);
+
+                            let (dot, title, sub, sub_col) = if let Some((ft, fs, _)) = &self.flash {
+                                (OK, ft.clone(), fs.clone(), OK)
+                            } else if let Some(d) = devices.first() {
+                                if devices.len() == 1 {
+                                    let sub = if d.ip.is_empty() { "Connected".into() } else { format!("Connected at {}", d.ip) };
+                                    (OK, d.name.clone(), sub, OK)
+                                } else {
+                                    (OK, format!("{} devices connected", devices.len()), d.name.clone(), OK)
+                                }
+                            } else {
+                                (MUTED, "Waiting to pair".into(), "Scan the QR code in TabKeys".into(), DIM)
+                            };
+                            ui.horizontal(|ui| {
+                                let (dr, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+                                ui.painter().circle_filled(dr.center(), 4.0, dot);
+                                ui.label(RichText::new(title).size(15.0).strong().color(INK));
+                            });
+                            ui.horizontal(|ui| {
+                                ui.add_space(18.0);
+                                ui.label(RichText::new(sub).size(12.5).color(sub_col));
+                            });
+
+                            ui.add_space(16.0);
+
+                            // Recessed PIN strip
+                            egui::Frame::none()
+                                .fill(SURFACE)
+                                .stroke(Stroke::new(1.0, BORDER))
+                                .rounding(Rounding::same(10.0))
+                                .inner_margin(egui::Margin::symmetric(14.0, 12.0))
+                                .show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.label(RichText::new("PIN").size(12.0).strong().color(MUTED));
+                                        ui.add_space(6.0);
+                                        ui.label(RichText::new(&pin_fmt).font(FontId::monospace(24.0)).strong().color(ACCENT_TEXT));
+                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                            if ui_btn(ui, "New", false, false).clicked() {
+                                                self.rotate_pin();
+                                            }
+                                            if ui_btn(ui, "Copy", false, false).clicked() {
+                                                self.copy_text(&pin, "PIN copied", &format!("{pin_fmt} on clipboard"));
+                                            }
+                                        });
+                                    });
+                                });
+
+                            ui.add_space(14.0);
+
+                            // Network segmented control
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Network").size(12.5).color(DIM));
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    egui::Frame::none()
+                                        .fill(STAGE_BG)
+                                        .stroke(Stroke::new(1.0, HAIRLINE))
+                                        .rounding(Rounding::same(8.0))
+                                        .inner_margin(egui::Margin::same(3.0))
+                                        .show(ui, |ui| {
+                                            ui.horizontal(|ui| {
+                                                for i in (0..self.endpoints.len()).rev() {
+                                                    let active = i == self.selected_idx;
+                                                    let label = self.endpoints[i].label.clone();
+                                                    let btn = egui::Button::new(
+                                                        RichText::new(&label)
+                                                            .size(12.0)
+                                                            .strong()
+                                                            .color(if active { INK } else { DIM }),
+                                                    )
+                                                    .fill(if active { SURFACE_HI } else { Color32::TRANSPARENT })
+                                                    .stroke(if active { Stroke::new(1.0, BORDER_HI) } else { Stroke::NONE })
+                                                    .rounding(Rounding::same(6.0));
+                                                    if ui.add(btn).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                                        self.selected_idx = i;
+                                                    }
+                                                }
+                                            });
+                                        });
+                                });
+                            });
+
+                            ui.add_space(14.0);
+                            let (nt, nc) = if self.bt_connected {
+                                ("Bluetooth PAN connected", OK)
+                            } else if self.bt_present {
+                                ("Bluetooth ready (enable tethering on tablet)", DIM)
+                            } else {
+                                ("Same Wi-Fi, hotspot, or USB tethering", DIM)
+                            };
+                            ui.label(RichText::new(nt).size(11.5).color(nc));
+                        });
+                });
+            });
+    }
+}
+
+impl TabKeysApp {
+    fn render_ota_overlay(&mut self, ui: &mut egui::Ui, state: OtaState) {
+        let (accent, tint, border, title, detail, progress, primary, secondary) = match state {
+            OtaState::Checking => (ACCENT_TEXT, ACCENT_TINT, BORDER, "Checking for Updates".to_string(), "Contacting GitHub Releases...".to_string(), None, None, None),
+            OtaState::UpToDate => (OK, OK_TINT, OK_BORDER, "Up to Date".into(), format!("TabKeys v{APP_VERSION}-rs is the latest version."), None, Some(("Done", 0u8)), None),
+            OtaState::Available { latest, url, .. } => {
+                let p_act = if url.is_some() { ("Install Update", 1u8) } else { ("Open Releases", 2u8) };
+                (ACCENT_TEXT, ACCENT_TINT, BORDER, "Update Available".into(), format!("v{APP_VERSION} to v{latest}"), None, Some(p_act), Some(("Later", 0u8)))
+            }
+            OtaState::Downloading { latest, pct, label } => (ACCENT_TEXT, ACCENT_TINT, BORDER, format!("Downloading v{latest}"), label, Some(pct), None, None),
+            OtaState::Installing => (OK, OK_TINT, OK_BORDER, "Installing Update".into(), "Restarting TabKeys...".into(), None, None, None),
+            OtaState::Error { title, detail, retry_url, .. } => (DANGER, DANGER_TINT, DANGER_BORDER, title, detail, None, Some(("Retry", if retry_url.is_some() { 3u8 } else { 4u8 })), Some(("Close", 0u8))),
+            OtaState::Idle => return,
+        };
+
+        ui.centered_and_justified(|ui| {
+            egui::Frame::none()
+                .fill(SURFACE)
+                .stroke(Stroke::new(1.0, border))
+                .rounding(Rounding::same(12.0))
+                .inner_margin(egui::Margin::symmetric(28.0, 24.0))
+                .show(ui, |ui| {
+                    ui.set_width(312.0);
+                    ui.vertical_centered(|ui| {
+                        let (gr, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
+                        let p = ui.painter();
+                        p.circle(gr.center(), 24.0, tint, Stroke::new(2.0, accent));
+                        let c = gr.center();
+                        let sw = Stroke::new(2.8, accent);
+                        if accent == OK {
+                            p.line_segment([c + Vec2::new(-10.0, 1.0), c + Vec2::new(-3.0, 8.0)], sw);
+                            p.line_segment([c + Vec2::new(-3.0, 8.0), c + Vec2::new(11.0, -7.0)], sw);
+                        } else if accent == DANGER {
+                            p.line_segment([c + Vec2::new(-8.0, -8.0), c + Vec2::new(8.0, 8.0)], sw);
+                            p.line_segment([c + Vec2::new(8.0, -8.0), c + Vec2::new(-8.0, 8.0)], sw);
+                        } else {
+                            p.line_segment([c + Vec2::new(0.0, -10.0), c + Vec2::new(0.0, 9.0)], sw);
+                            p.line_segment([c + Vec2::new(-8.0, 2.0), c + Vec2::new(0.0, 10.0)], sw);
+                            p.line_segment([c + Vec2::new(8.0, 2.0), c + Vec2::new(0.0, 10.0)], sw);
+                        }
+                        ui.add_space(12.0);
+                        ui.label(RichText::new(title).size(19.0).strong().color(INK));
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(detail).size(12.5).color(DIM));
+
+                        if let Some(pct) = progress {
+                            ui.add_space(16.0);
+                            let (tr, _) = ui.allocate_exact_size(Vec2::new(296.0, 8.0), Sense::hover());
+                            ui.painter().rect_filled(tr, Rounding::same(4.0), STAGE_BG);
+                            let fw = (296.0 * pct).max(if pct > 0.0 { 8.0 } else { 0.0 });
+                            if fw > 0.0 {
+                                ui.painter().rect_filled(Rect::from_min_size(tr.min, Vec2::new(fw, 8.0)), Rounding::same(4.0), ACCENT);
+                            }
+                        }
+
+                        if primary.is_some() || secondary.is_some() {
+                            ui.add_space(18.0);
+                            ui.horizontal(|ui| {
+                                if let Some((slabel, _)) = secondary {
+                                    if ui_btn(ui, slabel, false, false).clicked() {
+                                        *self.ota.lock().unwrap() = OtaState::Idle;
+                                    }
+                                }
+                                if let Some((plabel, action)) = primary {
+                                    if ui_btn(ui, plabel, true, false).clicked() {
+                                        let snap = self.ota.lock().unwrap().clone();
+                                        match action {
+                                            0 => *self.ota.lock().unwrap() = OtaState::Idle,
+                                            1 => {
+                                                if let OtaState::Available { latest, url: Some(u), digest, .. } = snap {
+                                                    self.start_download(latest, u, digest);
+                                                }
+                                            }
+                                            2 => {
+                                                if let OtaState::Available { page_url, .. } = snap {
+                                                    let _ = std::process::Command::new("cmd").args(["/C", "start", "", &page_url]).spawn();
+                                                }
+                                                *self.ota.lock().unwrap() = OtaState::Idle;
+                                            }
+                                            3 => {
+                                                if let OtaState::Error { retry_url: Some(u), retry_digest, latest, .. } = snap {
+                                                    self.start_download(latest, u, retry_digest);
+                                                }
+                                            }
+                                            _ => self.start_update_check(),
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    });
+                });
+        });
+    }
+}
+
+#[cfg(windows)]
+fn is_autostart_enabled() -> bool {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .open_subkey(RUN_REG_PATH)
+        .and_then(|k| k.get_value::<String, _>(RUN_REG_NAME))
+        .is_ok()
+}
+
+#[cfg(not(windows))]
+fn is_autostart_enabled() -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn set_autostart(enabled: bool) -> Result<(), String> {
+    let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+    let (key, _) = hkcu.create_subkey(RUN_REG_PATH).map_err(|e| e.to_string())?;
+    if enabled {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        key.set_value(RUN_REG_NAME, &format!("\"{}\"", exe.display()))
+            .map_err(|e| e.to_string())?;
+    } else {
+        let _ = key.delete_value(RUN_REG_NAME);
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn set_autostart(_enabled: bool) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(windows)]
+fn apply_dark_titlebar(frame: &eframe::Frame) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(handle) = frame.window_handle() {
+        if let RawWindowHandle::Win32(win) = handle.as_raw() {
+            let hwnd = win.hwnd.get() as *mut core::ffi::c_void;
+            let dark: i32 = 1;
+            // COLORREF 0x00BBGGRR for #181715 -> 0x00151718
+            let caption: i32 = 0x0015_1718;
+            unsafe {
+                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+                    hwnd,
+                    20,
+                    &dark as *const i32 as *const core::ffi::c_void,
+                    std::mem::size_of::<i32>() as u32,
+                );
+                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+                    hwnd,
+                    35,
+                    &caption as *const i32 as *const core::ffi::c_void,
+                    std::mem::size_of::<i32>() as u32,
+                );
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn apply_dark_titlebar(_frame: &eframe::Frame) {}

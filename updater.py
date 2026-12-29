@@ -90,7 +90,13 @@ def check_for_update(current_version: str = APP_VERSION, timeout: float = 8.0) -
     }
 
 
-def download_verified_asset(url: str, dest: Path, expected_digest: str = "", timeout: float = 30.0) -> Path:
+def download_verified_asset(
+    url: str,
+    dest: Path,
+    expected_digest: str = "",
+    timeout: float = 30.0,
+    progress_cb=None,
+) -> Path:
     """Download a GitHub release asset over HTTPS with size limit and optional SHA-256 check."""
     if not is_allowed_download_url(url):
         raise ValueError("Blocked non-GitHub or insecure download URL.")
@@ -104,6 +110,10 @@ def download_verified_asset(url: str, dest: Path, expected_digest: str = "", tim
             final_url = resp.geturl()
             if not is_allowed_download_url(final_url):
                 raise ValueError("Blocked redirect to untrusted host.")
+            try:
+                expected_len = int(resp.headers.get("Content-Length") or "0")
+            except ValueError:
+                expected_len = 0
             while True:
                 chunk = resp.read(64 * 1024)
                 if not chunk:
@@ -113,6 +123,8 @@ def download_verified_asset(url: str, dest: Path, expected_digest: str = "", tim
                     raise OSError("Update file exceeded 100 MB safety limit.")
                 sha.update(chunk)
                 fh.write(chunk)
+                if progress_cb:
+                    progress_cb(total, expected_len)
         if expected_digest.startswith("sha256:"):
             want = expected_digest.split(":", 1)[1].strip().lower()
             got = sha.hexdigest().lower()

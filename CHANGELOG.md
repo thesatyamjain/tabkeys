@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.7] - 2026-12-29
+
+### Changed
+- Added matching dark in-window OTA screens to the Windows app (`tray_win.py`, `updater.py`), replacing native `MessageBoxW` dialogs:
+  - Matches Android's `#181715` / `#22201d` palette and `Canvas` check / `✕` / download arrow glyphs.
+  - States: **Checking for Updates**, **Update Available** (`vX → vY`, **Install Update** / **Later**), **Downloading** (live vermilion progress bar + MB + SHA-256 verification), **Up to Date** (green, auto-closes), and **Update Failed** (**Retry** / **Close**).
+
 ## [0.4.6] - 2026-12-29
 
 ### Added

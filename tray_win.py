@@ -65,6 +65,7 @@ DIM = "#9c9589"
 ACCENT = "#e05a2b"
 ACCENT_HOVER = "#eb6737"
 OK = "#4cd964"
+DANGER = "#f06d5e"
 QR_PAPER = "#fcfbf8"
 QR_INK = "#161513"
 
@@ -318,6 +319,9 @@ class TabKeysApp:
         self.on_quit_callback = None
         self._flashing = False
         self._last_connected = False
+        self._ota_overlay: tk.Frame | None = None
+        self._ota_mono = "Consolas"
+        self._ota_after_id: str | None = None
 
         self.root = tk.Tk()
         self.root.title(f"TabKeys v{APP_VERSION}")
@@ -348,6 +352,7 @@ class TabKeysApp:
 
     def _build_ui(self) -> None:
         mono = "Cascadia Mono" if "Cascadia Mono" in tkfont.families(self.root) else "Consolas"
+        self._ota_mono = mono
         wrap = tk.Frame(self.root, bg=BG, padx=22, pady=20)
         wrap.pack(fill="both", expand=True)
 
@@ -536,8 +541,87 @@ class TabKeysApp:
         self.httpd.received_dir.mkdir(parents=True, exist_ok=True)
         os.startfile(str(self.httpd.received_dir))
 
+    def _close_ota_overlay(self) -> None:
+        if self._ota_after_id:
+            try:
+                self.root.after_cancel(self._ota_after_id)
+            except tk.TclError:
+                pass
+            self._ota_after_id = None
+        if self._ota_overlay is not None:
+            self._ota_overlay.destroy()
+            self._ota_overlay = None
+
+    def _draw_ota_glyph(self, canvas: tk.Canvas, kind: str) -> None:
+        canvas.delete("all")
+        color = OK if kind == "ok" else (DANGER if kind == "error" else ACCENT)
+        ring_bg = "#253526" if kind == "ok" else ("#372320" if kind == "error" else "#37261f")
+        canvas.create_oval(5, 5, 59, 59, fill=ring_bg, outline=color, width=3)
+        if kind == "ok":
+            canvas.create_line(20, 33, 29, 42, 45, 23, fill=color, width=3.5, capstyle="round", joinstyle="round")
+        elif kind == "error":
+            canvas.create_line(22, 22, 42, 42, fill=color, width=3.5, capstyle="round")
+            canvas.create_line(42, 22, 22, 42, fill=color, width=3.5, capstyle="round")
+        else:
+            canvas.create_line(32, 19, 32, 40, fill=color, width=3.5, capstyle="round")
+            canvas.create_line(23, 32, 32, 41, 41, 32, fill=color, width=3.5, capstyle="round", joinstyle="round")
+
+    def _show_ota_card(
+        self,
+        kind: str,
+        title: str,
+        detail: str,
+        primary: tuple[str, object] | None = None,
+        secondary: tuple[str, object] | None = None,
+        show_progress: bool = False,
+        auto_close_ms: int = 0,
+    ) -> dict[str, tk.Widget]:
+        self._close_ota_overlay()
+        border = OK if kind == "ok" else (DANGER if kind == "error" else BORDER)
+        overlay = tk.Frame(self.root, bg=BG)
+        overlay.place(relx=0, rely=0, relwidth=1, relheight=1)
+        card = tk.Frame(overlay, bg=SURFACE, highlightbackground=border, highlightthickness=1, padx=26, pady=24)
+        card.place(relx=0.5, rely=0.5, anchor="center", width=330)
+
+        glyph = tk.Canvas(card, width=64, height=64, bg=SURFACE, highlightthickness=0)
+        glyph.pack()
+        self._draw_ota_glyph(glyph, kind)
+
+        tk.Label(card, text=title, bg=SURFACE, fg=INK, font=("Segoe UI", 14, "bold")).pack(pady=(12, 4))
+        detail_lbl = tk.Label(
+            card,
+            text=detail,
+            bg=SURFACE,
+            fg=DIM,
+            font=(self._ota_mono if kind in ("ok", "update") else "Segoe UI", 9),
+            wraplength=272,
+            justify="center",
+        )
+        detail_lbl.pack()
+
+        widgets: dict[str, tk.Widget] = {"detail": detail_lbl}
+        if show_progress:
+            track = tk.Canvas(card, width=264, height=8, bg=BG, highlightthickness=0)
+            track.pack(pady=(16, 0))
+            bar_id = track.create_rectangle(0, 0, 0, 8, fill=ACCENT, outline="")
+            widgets["track"] = track
+            widgets["bar_id"] = bar_id  # type: ignore[assignment]
+
+        if primary or secondary:
+            row = tk.Frame(card, bg=SURFACE)
+            row.pack(fill="x", pady=(18, 0))
+            if secondary:
+                _make_btn(row, secondary[0], secondary[1]).pack(side="left", expand=True, fill="x", padx=(0, 6 if primary else 0))
+            if primary:
+                _make_btn(row, primary[0], primary[1], primary=True).pack(side="left", expand=True, fill="x")
+
+        self._ota_overlay = overlay
+        if auto_close_ms > 0:
+            self._ota_after_id = self.root.after(auto_close_ms, self._close_ota_overlay)
+        return widgets
+
     def check_update(self) -> None:
-        self._flash("Checking for updates...")
+        self._show_ota_card("update", "Checking for Updates", "Contacting GitHub Releases…")
 
         def worker() -> None:
             info = updater.check_for_update(APP_VERSION)
@@ -547,59 +631,118 @@ class TabKeysApp:
 
     def _handle_update_result(self, info: dict) -> None:
         if not info.get("ok"):
-            self._flash(info.get("error", "Update check failed"))
+            err = info.get("error", "Could not check GitHub Releases.")
+            page_url = info.get("page_url", RELEASES_PAGE_URL)
             if info.get("private_or_unavailable"):
-                ans = ctypes.windll.user32.MessageBoxW(
-                    None,
-                    "Could not read GitHub Releases directly (the repository may be private).\n\nOpen the Releases page in your browser?",
-                    "TabKeys Update",
-                    0x04 | MB_ICONINFORMATION,
+                self._show_ota_card(
+                    "error",
+                    "Releases Unavailable",
+                    err,
+                    primary=("Open Releases", lambda: (self._close_ota_overlay(), webbrowser.open(page_url))),
+                    secondary=("Close", self._close_ota_overlay),
                 )
-                if ans == 6:
-                    webbrowser.open(info.get("page_url", RELEASES_PAGE_URL))
+            else:
+                self._show_ota_card(
+                    "error",
+                    "Update Check Failed",
+                    err,
+                    primary=("Retry", self.check_update),
+                    secondary=("Close", self._close_ota_overlay),
+                )
             return
 
         if not info.get("available"):
-            self._flash(f"Up to date (v{APP_VERSION})")
+            self._show_ota_card(
+                "ok",
+                "Up to Date",
+                f"TabKeys v{APP_VERSION} is the latest version.",
+                primary=("Done", self._close_ota_overlay),
+                auto_close_ms=2200,
+            )
             return
 
         latest = info.get("latest", "")
+        page_url = info.get("page_url", RELEASES_PAGE_URL)
         is_onedir = (server.APP_DIR / "_internal").is_dir()
         asset_info = info.get("setup") if is_onedir else info.get("exe")
         if getattr(sys, "frozen", False) and asset_info and asset_info.get("url"):
-            ans = ctypes.windll.user32.MessageBoxW(
-                None,
-                f"TabKeys v{latest} is available (you have v{APP_VERSION}).\n\nDownload and install now?",
-                "TabKeys Update",
-                0x04 | MB_ICONINFORMATION,
+            self._show_ota_card(
+                "update",
+                "Update Available",
+                f"v{APP_VERSION}  →  v{latest}",
+                primary=("Install Update", lambda: self._start_ota_download(latest, asset_info, is_onedir)),
+                secondary=("Later", self._close_ota_overlay),
             )
-            if ans != 6:
-                return
-            self._flash(f"Downloading v{latest}...")
-
-            def dl_worker() -> None:
-                try:
-                    fname = f".TabKeys-Setup-{latest}.exe" if is_onedir else f".TabKeys-{latest}.exe"
-                    dest = server.APP_DIR / fname
-                    updater.download_verified_asset(
-                        asset_info["url"], dest, expected_digest=asset_info.get("digest", "")
-                    )
-                    self.root.after(0, lambda: self._finish_exe_update(dest, is_onedir=is_onedir))
-                except Exception as exc:
-                    self.root.after(0, lambda: self._flash(f"Update failed: {exc}"))
-
-            threading.Thread(target=dl_worker, daemon=True).start()
             return
 
-        webbrowser.open(info.get("page_url", RELEASES_PAGE_URL))
-        self._flash(f"v{latest} available — opened Releases")
+        self._show_ota_card(
+            "update",
+            "Update Available",
+            f"v{APP_VERSION}  →  v{latest}",
+            primary=("Open Releases", lambda: (self._close_ota_overlay(), webbrowser.open(page_url))),
+            secondary=("Later", self._close_ota_overlay),
+        )
+
+    def _start_ota_download(self, latest: str, asset_info: dict, is_onedir: bool) -> None:
+        widgets = self._show_ota_card(
+            "update",
+            f"Downloading v{latest}",
+            "0% · Verifies SHA-256",
+            show_progress=True,
+        )
+        track: tk.Canvas = widgets["track"]  # type: ignore[assignment]
+        bar_id: int = widgets["bar_id"]  # type: ignore[assignment]
+        detail_lbl: tk.Label = widgets["detail"]  # type: ignore[assignment]
+        last_pct = [-1]
+
+        def on_progress(done: int, total: int) -> None:
+            if total <= 0:
+                return
+            pct = min(100, int(done * 100 / total))
+            if pct != last_pct[0] and (pct % 2 == 0 or pct == 100):
+                last_pct[0] = pct
+                w = int(264 * pct / 100)
+                text = "Verifying SHA-256…" if pct >= 100 else f"{pct}% · {done / (1024 * 1024):.1f} / {total / (1024 * 1024):.1f} MB"
+
+                def ui() -> None:
+                    if self._ota_overlay is not None:
+                        track.coords(bar_id, 0, 0, w, 8)
+                        detail_lbl.configure(text=text)
+
+                self.root.after(0, ui)
+
+        def dl_worker() -> None:
+            try:
+                fname = f".TabKeys-Setup-{latest}.exe" if is_onedir else f".TabKeys-{latest}.exe"
+                dest = server.APP_DIR / fname
+                updater.download_verified_asset(
+                    asset_info["url"],
+                    dest,
+                    expected_digest=asset_info.get("digest", ""),
+                    progress_cb=on_progress,
+                )
+                self.root.after(0, lambda: self._finish_exe_update(dest, is_onedir=is_onedir))
+            except Exception as exc:
+                self.root.after(
+                    0,
+                    lambda: self._show_ota_card(
+                        "error",
+                        "Update Failed",
+                        str(exc),
+                        primary=("Retry", lambda: self._start_ota_download(latest, asset_info, is_onedir)),
+                        secondary=("Close", self._close_ota_overlay),
+                    ),
+                )
+
+        threading.Thread(target=dl_worker, daemon=True).start()
 
     def _finish_exe_update(self, new_exe, is_onedir: bool = False) -> None:
+        self._show_ota_card("ok", "Installing Update", "Restarting TabKeys…")
         if is_onedir:
             updater.launch_windows_installer_update(new_exe)
         else:
             updater.apply_windows_exe_update(new_exe)
-        self.quit()
+        self.root.after(450, self.quit)
 
     def show(self) -> None:
         self.root.deiconify()

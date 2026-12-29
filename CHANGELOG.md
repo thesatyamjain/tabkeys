@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.2] - 2026-12-29
+
+### Fixed
+- Centered the PIN pairing card vertically in **landscape tablet mode** as well (`static/style.css`): removed the leftover `align-items: start; padding-top` inside `@media (max-height: 620px)` while keeping the compact card padding and gap.
+
 ## [0.7.1] - 2026-12-29
 
 ### Fixed

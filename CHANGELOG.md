@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.11] - 2026-12-29
+
+### Changed
+- Removed the redundant **Pair with PC** button from the PIN screen (`static/index.html`, `static/style.css`, `static/app.js`) since entering the 6th digit already auto-pairs. Replaced with a compact `"Pairing…"` status line shown only during submission, tracked by a `pairing` guard that locks the keypad and physical keyboard until pairing completes.
+
 ## [0.4.10] - 2026-12-29
 
 ### Fixed

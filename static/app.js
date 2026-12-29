@@ -50,7 +50,8 @@
   const pairForm = document.getElementById("pair-form");
   const pinInput = document.getElementById("pin-input");
   const pairError = document.getElementById("pair-error");
-  const pairSubmit = document.getElementById("pair-submit");
+  const pairStatus = document.getElementById("pair-status");
+  let pairing = false;
   const deck = document.getElementById("deck");
   const statusText = document.getElementById("status-text");
   const textBar = document.getElementById("text-bar");
@@ -1270,8 +1271,8 @@
 
   // Pairing
   async function tryPair(pin) {
-    pairSubmit.disabled = true;
-    pairSubmit.textContent = "Pairing…";
+    pairing = true;
+    pairStatus.hidden = false;
     pairError.hidden = true;
     try {
       const res = await apiPost("/api/pair", { pin, device: detectDeviceName() });
@@ -1297,8 +1298,8 @@
       pairError.hidden = false;
       shakePinSlots();
     } finally {
-      pairSubmit.disabled = false;
-      pairSubmit.textContent = "Pair with PC";
+      pairing = false;
+      pairStatus.hidden = true;
     }
   }
 
@@ -1321,7 +1322,7 @@
       pairError.hidden = true;
     }
     renderPinSlots(digits, false);
-    if (digits.length === 6 && !pairSubmit.disabled) {
+    if (digits.length === 6 && !pairing) {
       tryPair(digits);
     }
   }
@@ -1333,7 +1334,7 @@
   if (pinPad) {
     pinPad.addEventListener("click", (e) => {
       const btn = e.target.closest(".pin-key");
-      if (!btn || pairSubmit.disabled) return;
+      if (!btn || pairing) return;
       buzz();
       const digit = btn.dataset.digit;
       const action = btn.dataset.pinAction;
@@ -1351,7 +1352,7 @@
 
   // Still allow typing the PIN with a physical keyboard on desktop.
   document.addEventListener("keydown", (e) => {
-    if (pairScreen.hidden || pairSubmit.disabled || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (pairScreen.hidden || pairing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       updatePinDigits(pinInput.value + e.key);

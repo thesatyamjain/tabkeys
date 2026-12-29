@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.6] - 2026-12-29
+
+### Fixed
+- Set a custom 64×64 TabKeys RGBA window icon via `.with_icon(load_window_icon())` in `rust/src/main.rs` so the Windows taskbar and Alt+Tab show the TabKeys keyboard mark instead of `eframe`'s default `e` icon.
+
 ## [0.7.5] - 2026-12-29
 
 ### Fixed

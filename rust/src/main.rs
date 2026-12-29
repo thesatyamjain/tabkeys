@@ -35,6 +35,46 @@ fn received_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("received"))
 }
 
+fn load_window_icon() -> egui::IconData {
+    // Render the TabKeys mark at 64x64 RGBA so the taskbar shows TabKeys instead of eframe's default "e".
+    const N: usize = 64;
+    let mut rgba = vec![0u8; N * N * 4];
+    let fill = |buf: &mut [u8], x0: usize, y0: usize, x1: usize, y1: usize, c: [u8; 4]| {
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let i = (y * N + x) * 4;
+                buf[i..i + 4].copy_from_slice(&c);
+            }
+        }
+    };
+    let ink = [0xf2, 0xee, 0xe8, 0xff];
+    let bg = [0x21, 0x1f, 0x1c, 0xff];
+    let accent = [0xe0, 0x5a, 0x2b, 0xff];
+    let border = [0xf2, 0xee, 0xe8, 0xff];
+    let pad_y = 10;
+    let body_h = 44;
+    let r = 8i32;
+    for y in pad_y..pad_y + body_h {
+        for x in 0..N {
+            let dx = if x < r as usize { r - x as i32 } else if x >= N - r as usize { x as i32 - (N as i32 - r - 1) } else { 0 };
+            let dy = if y < pad_y + r as usize { (pad_y + r as usize - y) as i32 } else if y >= pad_y + body_h - r as usize { (y - (pad_y + body_h - r as usize - 1)) as i32 } else { 0 };
+            let d2 = dx * dx + dy * dy;
+            if d2 <= r * r {
+                let is_edge = d2 >= (r - 3) * (r - 3)
+                    || x < 3 || x >= N - 3 || y < pad_y + 3 || y >= pad_y + body_h - 3;
+                let c = if is_edge { border } else { bg };
+                let i = (y * N + x) * 4;
+                rgba[i..i + 4].copy_from_slice(&c);
+            }
+        }
+    }
+    fill(&mut rgba, 9, 21, 18, 29, ink);
+    fill(&mut rgba, 21, 21, 30, 29, ink);
+    fill(&mut rgba, 33, 21, 55, 29, accent);
+    fill(&mut rgba, 9, 34, 55, 43, ink);
+    egui::IconData { rgba, width: N as u32, height: N as u32 }
+}
+
 fn main() -> eframe::Result<()> {
     let port: u16 = std::env::var("TABKEYS_PORT")
         .ok()
@@ -79,6 +119,7 @@ fn main() -> eframe::Result<()> {
             .with_decorations(false)
             .with_resizable(false)
             .with_visible(!start_minimized)
+            .with_icon(load_window_icon())
             .with_title(format!("TabKeys v{APP_VERSION}")),
         ..Default::default()
     };

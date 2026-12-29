@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.5] - 2026-12-29
+
+### Added
+- After-scan feedback screen in Android app (`MainActivity.kt`):
+  - **Success card:** green check glyph, **QR Verified**, monospace `host:port`, haptic tick, auto-connects after `0.8s` (or tap to continue immediately).
+  - **Failure card:** red `✕` glyph for **Invalid QR Code** or **PC Unreachable** (verified via fast `1.5s` `/api/health` check) with **Scan Again** and **Back** buttons.
+
 ## [0.4.4] - 2026-12-29
 
 ### Added

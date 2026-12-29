@@ -20,6 +20,7 @@ import android.provider.Settings
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -75,6 +76,7 @@ class MainActivity : Activity() {
     private lateinit var updateBtn: Button
     private lateinit var updateStatus: TextView
     private lateinit var webView: WebView
+    private var scanOverlay: FrameLayout? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var updating = false
     private var discovering = false
@@ -959,6 +961,198 @@ class MainActivity : Activity() {
         if (hasFocus) enableImmersive()
     }
 
+    private fun statusGlyphView(success: Boolean): View = object : View(this) {
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(if (success) "#4CD964" else "#F06D5E")
+            style = Paint.Style.STROKE
+            strokeWidth = dp(4).toFloat()
+        }
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(if (success) "#244CD964" else "#24F06D5E")
+            style = Paint.Style.FILL
+        }
+        private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(if (success) "#4CD964" else "#F06D5E")
+            style = Paint.Style.STROKE
+            strokeWidth = dp(4).toFloat()
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val cx = width / 2f
+            val cy = height / 2f
+            val r = (width.coerceAtMost(height) / 2f) - dp(4)
+            canvas.drawCircle(cx, cy, r, fillPaint)
+            canvas.drawCircle(cx, cy, r, ringPaint)
+            if (success) {
+                canvas.drawLine(cx - r * 0.38f, cy + r * 0.02f, cx - r * 0.1f, cy + r * 0.32f, markPaint)
+                canvas.drawLine(cx - r * 0.1f, cy + r * 0.32f, cx + r * 0.42f, cy - r * 0.28f, markPaint)
+            } else {
+                val d = r * 0.32f
+                canvas.drawLine(cx - d, cy - d, cx + d, cy + d, markPaint)
+                canvas.drawLine(cx + d, cy - d, cx - d, cy + d, markPaint)
+            }
+        }
+    }
+
+    private fun hideScanOverlay() {
+        scanOverlay?.let {
+            root.removeView(it)
+            scanOverlay = null
+        }
+    }
+
+    private fun showScanFeedback(
+        success: Boolean,
+        titleText: String,
+        detailText: String,
+        onRetry: (() -> Unit)? = null,
+        onDone: (() -> Unit)? = null
+    ) {
+        hideScanOverlay()
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#E6141311"))
+            isClickable = true
+            isFocusable = true
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = rounded("#22201D", if (success) "#4CD964" else "#F06D5E", 16)
+            setPadding(dp(26), dp(28), dp(26), dp(24))
+        }
+        val glyph = statusGlyphView(success)
+        val heading = TextView(this).apply {
+            text = titleText
+            textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F2EEE8"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(6))
+        }
+        val detail = TextView(this).apply {
+            text = detailText
+            textSize = 13.5f
+            typeface = if (success) Typeface.MONOSPACE else Typeface.DEFAULT
+            setTextColor(Color.parseColor("#A8A196"))
+            gravity = Gravity.CENTER
+        }
+        card.addView(glyph, LinearLayout.LayoutParams(dp(68), dp(68)))
+        card.addView(heading)
+        card.addView(detail)
+
+        if (!success) {
+            val actions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            val backBtn = Button(this).apply {
+                text = "Back"
+                isAllCaps = false
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F2EEE8"))
+                background = rippled("#2C2925", "#3E3A34", 9, "#28FFFFFF")
+                setPadding(dp(18), dp(11), dp(18), dp(11))
+                stateListAnimator = null
+                setOnClickListener {
+                    hideScanOverlay()
+                    onDone?.invoke()
+                }
+            }
+            val retryBtn = Button(this).apply {
+                text = "Scan Again"
+                isAllCaps = false
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#FFFAF5"))
+                background = rippled("#E05A2B", null, 9, "#40FFFFFF")
+                setPadding(dp(18), dp(11), dp(18), dp(11))
+                stateListAnimator = null
+                setOnClickListener {
+                    hideScanOverlay()
+                    onRetry?.invoke()
+                }
+            }
+            actions.addView(backBtn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(8) })
+            actions.addView(retryBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
+            card.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(20) })
+        }
+
+        val cardWidth = dp(340).coerceAtMost(resources.displayMetrics.widthPixels - dp(40))
+        overlay.addView(card, FrameLayout.LayoutParams(cardWidth, WRAP, Gravity.CENTER))
+        root.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
+        scanOverlay = overlay
+        overlay.performHapticFeedback(
+            if (success) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.LONG_PRESS
+        )
+
+        if (success) {
+            overlay.postDelayed({
+                if (scanOverlay === overlay) {
+                    hideScanOverlay()
+                    onDone?.invoke()
+                }
+            }, 800L)
+            overlay.setOnClickListener {
+                hideScanOverlay()
+                onDone?.invoke()
+            }
+        }
+    }
+
+    private fun handleScannedQr(contents: String) {
+        val parsed = Uri.parse(contents)
+        val scheme = parsed.scheme?.lowercase()
+        val host = parsed.host
+        if ((scheme != "http" && scheme != "https") || host.isNullOrBlank()) {
+            showScanFeedback(
+                success = false,
+                titleText = "Invalid QR Code",
+                detailText = "This QR is not a TabKeys pairing link.",
+                onRetry = { startQrScan() },
+                onDone = { showConnect(null) }
+            )
+            return
+        }
+        val port = if (parsed.port != -1) parsed.port else 8765
+        val base = "$scheme://$host:$port"
+        urlInput.setText(contents)
+        discoverStatus.text = "Verifying $host:$port..."
+        thread {
+            val reachable = try {
+                val conn = (URL("$base/api/health").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 1500
+                    readTimeout = 1500
+                }
+                val ok = conn.responseCode == 200
+                conn.disconnect()
+                ok
+            } catch (_: Exception) {
+                false
+            }
+            runOnUiThread {
+                if (reachable) {
+                    showScanFeedback(
+                        success = true,
+                        titleText = "QR Verified",
+                        detailText = "$host:$port",
+                        onDone = { openUrl(contents) }
+                    )
+                } else {
+                    showScanFeedback(
+                        success = false,
+                        titleText = "PC Unreachable",
+                        detailText = "Could not reach $host:$port.\nCheck Wi-Fi and that TabKeys is open on your PC.",
+                        onRetry = { startQrScan() },
+                        onDone = { showConnect("Could not reach $host:$port.") }
+                    )
+                }
+            }
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == REQ_FILE) {
@@ -998,14 +1192,7 @@ class MainActivity : Activity() {
         if (scanResult != null) {
             val contents = scanResult.contents?.trim()
             if (!contents.isNullOrEmpty()) {
-                val parsed = Uri.parse(contents)
-                val scheme = parsed.scheme?.lowercase()
-                if ((scheme == "http" || scheme == "https") && !parsed.host.isNullOrBlank()) {
-                    urlInput.setText(contents)
-                    openUrl(contents)
-                } else {
-                    showConnect("Scanned QR is not a valid TabKeys http:// or https:// link.")
-                }
+                handleScannedQr(contents)
             }
             return
         }
@@ -1015,6 +1202,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (scanOverlay != null) {
+            hideScanOverlay()
+            return
+        }
         if (webView.visibility == View.VISIBLE) {
             val now = System.currentTimeMillis()
             if (now - lastBackPressMs < 2000L) {
@@ -1036,7 +1227,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.4.4"
+        private const val APP_VERSION = "0.4.5"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

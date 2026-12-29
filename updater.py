@@ -69,7 +69,7 @@ def check_for_update(current_version: str = APP_VERSION, timeout: float = 8.0) -
     apk_asset = None
     for a in assets:
         name = str(a.get("name") or "").lower()
-        if name.endswith(".exe"):
+        if name.endswith(".exe") and "setup" not in name:
             exe_asset = {"name": a["name"], "url": a.get("browser_download_url", ""), "digest": a.get("digest", "")}
         elif name.endswith(".apk"):
             apk_asset = {"name": a["name"], "url": a.get("browser_download_url", ""), "digest": a.get("digest", "")}

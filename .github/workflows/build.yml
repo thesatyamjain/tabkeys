@@ -26,11 +26,30 @@ jobs:
           python -m pip install --upgrade pip pyinstaller
           pyinstaller --noconfirm --clean --onefile --noconsole --name TabKeys --icon static\tabkeys.ico --add-data "static;static" --hidden-import bt_server --hidden-import updater --hidden-import version tray_win.py
 
-      - name: Upload TabKeys.exe
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $ver = python -c "import version; print(version.APP_VERSION)"
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $default = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $default) { $iscc = $default }
+          } else {
+            $iscc = $iscc.Source
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DMyAppVersion=$ver" installer.iss
+
+      - name: Upload TabKeys Windows binaries
         uses: actions/upload-artifact@v4
         with:
           name: TabKeys-Windows-exe
-          path: dist/TabKeys.exe
+          path: |
+            dist/TabKeys.exe
+            dist/TabKeys-Setup-v*.exe
 
   android-apk:
     runs-on: ubuntu-latest
@@ -90,12 +109,15 @@ jobs:
         run: |
           EXE_NAME="TabKeys-${REF_NAME}.exe"
           APK_NAME="TabKeys-${REF_NAME}.apk"
+          SETUP_PATH=$(ls release-assets/TabKeys-Setup-v*.exe | head -n 1)
+          SETUP_NAME="TabKeys-Setup-${REF_NAME}.exe"
           mv release-assets/TabKeys.exe "release-assets/${EXE_NAME}"
+          mv "$SETUP_PATH" "release-assets/${SETUP_NAME}"
           mv release-assets/app-debug.apk "release-assets/${APK_NAME}"
           if gh release view "$REF_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$REF_NAME" "release-assets/${EXE_NAME}" "release-assets/${APK_NAME}" --repo "${{ github.repository }}" --clobber
+            gh release upload "$REF_NAME" "release-assets/${SETUP_NAME}" "release-assets/${EXE_NAME}" "release-assets/${APK_NAME}" --repo "${{ github.repository }}" --clobber
           else
-            gh release create "$REF_NAME" "release-assets/${EXE_NAME}" "release-assets/${APK_NAME}" \
+            gh release create "$REF_NAME" "release-assets/${SETUP_NAME}" "release-assets/${EXE_NAME}" "release-assets/${APK_NAME}" \
               --repo "${{ github.repository }}" \
               --title "TabKeys $REF_NAME" \
               --generate-notes \

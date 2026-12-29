@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.2] - 2026-12-29
+
+### Added
+- Proper Windows installer (`installer.iss`, built in CI as `TabKeys-Setup-vX.Y.Z.exe`) with permanent install path (`%LOCALAPPDATA%\Programs\TabKeys`), Start Menu shortcut, optional Desktop & Startup shortcuts, and uninstaller.
+
 ## [0.2.1] - 2026-12-29
 
 ### Added

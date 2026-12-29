@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.8] - 2026-12-29
+
+### Changed
+- Renamed portable Windows release assets for clarity (`.github/workflows/build.yml`, `rust/src/updater.rs`, `updater.py`, `README.md`):
+  - Rust portable: `TabKeys-rust-v*.exe` → **`TabKeys-v*.exe`**
+  - Python fallback portable: `TabKeys-v*.exe` → **`TabKeys-legacy-python-v*.exe`**
+
 ## [0.7.7] - 2026-12-29
 
 ### Changed

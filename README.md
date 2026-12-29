@@ -6,10 +6,10 @@ Turn any Android tablet or phone screen into a low-latency wireless keyboard, tr
 
 | Asset | Size | Best for |
 |---|---|---|
-| **`TabKeys-Setup-v0.7.0.exe`** | `~3.8 MB` | **Recommended Windows installer** — native single-binary **Rust** host (`eframe`/`egui` GPU UI, system tray, Bluetooth RFCOMM, instant Win32 adapter detection, auto-start, SHA-256 OTA updates) |
-| **`TabKeys-rust-v0.7.0.exe`** | `~4.3 MB` | Portable native Rust Windows app (zero install, zero Python/WebView2) |
-| **`TabKeys-v0.7.0.exe`** | `~12 MB` | Portable Python fallback host (pure stdlib + Tkinter) |
-| **`TabKeys-v0.7.0.apk`** | `~2.6 MB` | Android app (persistent signing key, in-app OTA updates, QR scanner, cached offline web UI, **Native Keyboard** & **Bluetooth RFCOMM** modes) |
+| **`TabKeys-Setup-v0.7.8.exe`** | `~4.0 MB` | **Recommended Windows installer** — native single-binary **Rust** host (`eframe`/`egui` GPU UI, system tray, Bluetooth RFCOMM, instant Win32 adapter detection, auto-start, SHA-256 OTA updates) |
+| **`TabKeys-v0.7.8.exe`** | `~4.8 MB` | Portable native Rust Windows app (zero install, zero Python/WebView2) |
+| **`TabKeys-legacy-python-v0.7.8.exe`** | `~12.7 MB` | Legacy portable Python fallback host (pure stdlib + Tkinter) |
+| **`TabKeys-v0.7.8.apk`** | `~2.8 MB` | Android app (persistent signing key, in-app OTA updates, QR scanner, cached offline web UI, **Native Keyboard** & **Bluetooth RFCOMM** modes) |
 
 ## Architecture
 

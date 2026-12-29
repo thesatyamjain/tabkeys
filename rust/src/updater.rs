@@ -118,7 +118,12 @@ pub fn check_for_update() -> UpdateInfo {
             exe_digest = a.digest;
             break;
         }
-        if !is_installed && name.contains("rust") && name.ends_with(".exe") {
+        if !is_installed
+            && name.ends_with(".exe")
+            && !name.contains("setup")
+            && !name.contains("legacy")
+            && !name.contains("python")
+        {
             exe_url = a.browser_download_url;
             exe_digest = a.digest;
             break;

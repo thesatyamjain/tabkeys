@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod auth;
+mod bt_server;
 mod input_win;
 mod server;
 mod tray;
@@ -64,6 +65,9 @@ fn main() -> eframe::Result<()> {
     let ctx = Arc::new(AppContext::new(pin, port, received_dir()));
     let stop_discovery = Arc::new(AtomicBool::new(false));
     let _discovery = start_discovery_server(port, Arc::clone(&stop_discovery));
+    if let Some(info) = bt_server::start_rfcomm_server(Arc::clone(&ctx), Arc::clone(&stop_discovery)) {
+        *ctx.bt_info.lock().unwrap() = Some(info);
+    }
 
     let ctx_srv = Arc::clone(&ctx);
     thread::spawn(move || run_http_server(listener, ctx_srv));

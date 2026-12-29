@@ -18,6 +18,24 @@ pub struct TrayHandle {
 
 #[cfg(windows)]
 impl TrayHandle {
+    pub fn set_tooltip(&self, tip: &str) {
+        let raw = self.hwnd.load(std::sync::atomic::Ordering::SeqCst);
+        if raw == 0 {
+            return;
+        }
+        unsafe {
+            use windows_sys::Win32::UI::Shell::{Shell_NotifyIconW, NIF_TIP, NIM_MODIFY, NOTIFYICONDATAW};
+            let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
+            nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+            nid.hWnd = raw as *mut core::ffi::c_void;
+            nid.uID = 1;
+            nid.uFlags = NIF_TIP;
+            let tip_w: Vec<u16> = tip.encode_utf16().take(127).collect();
+            nid.szTip[..tip_w.len()].copy_from_slice(&tip_w);
+            Shell_NotifyIconW(NIM_MODIFY, &nid);
+        }
+    }
+
     pub fn stop(&self) {
         let raw = self.hwnd.load(std::sync::atomic::Ordering::SeqCst);
         if raw != 0 {
@@ -192,6 +210,7 @@ pub struct TrayHandle {
 
 #[cfg(not(windows))]
 impl TrayHandle {
+    pub fn set_tooltip(&self, _tip: &str) {}
     pub fn stop(&self) {}
 }
 

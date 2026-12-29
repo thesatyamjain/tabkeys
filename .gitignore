@@ -18,3 +18,4 @@ android/local.properties
 *.p12
 *.pfx
 rust/target/
+android/app/src/main/assets/web/

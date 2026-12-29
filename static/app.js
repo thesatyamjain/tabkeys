@@ -204,7 +204,14 @@
   ];
 
   function buzz() {
-    if (state.haptic && typeof navigator.vibrate === "function") {
+    if (!state.haptic) return;
+    if (window.TabKeysNative && typeof window.TabKeysNative.haptic === "function") {
+      try {
+        window.TabKeysNative.haptic();
+        return;
+      } catch {}
+    }
+    if (typeof navigator.vibrate === "function") {
       navigator.vibrate(7);
     }
   }
@@ -268,7 +275,7 @@
     ws = sock;
     sock.addEventListener("open", () => {
       if (ws !== sock) return;
-      wsRetryMs = 500;
+      wsRetryMs = 250;
       state.online = true;
       updateModStatus();
     });
@@ -288,7 +295,10 @@
     sock.addEventListener("close", () => {
       if (ws !== sock) return;
       ws = null;
+      resetModVisuals();
       if (!deck.hidden) {
+        setStatus("Reconnecting…", "");
+        if (wsRetryTimer) clearTimeout(wsRetryTimer);
         wsRetryTimer = setTimeout(() => {
           wsRetryTimer = null;
           connectSocket();
@@ -1684,6 +1694,15 @@
     if (document.hidden && !deck.hidden && lockedMods().length) {
       releaseAll();
     } else if (!document.hidden && !deck.hidden) {
+      wsRetryMs = 250;
+      connectSocket();
+      pingSession();
+    }
+  });
+  window.addEventListener("online", () => {
+    if (!deck.hidden) {
+      wsRetryMs = 250;
+      connectSocket();
       pingSession();
     }
   });

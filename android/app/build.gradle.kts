@@ -11,8 +11,8 @@ android {
         applicationId = "com.tabkeys.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 33
-        versionName = "0.6.0"
+        versionCode = 34
+        versionName = "0.7.0"
     }
 
     val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
@@ -55,6 +55,17 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+tasks.register<Copy>("syncWebAssets") {
+    from("../../static") {
+        include("index.html", "style.css", "app.js", "glide.js", "words.js", "icon.svg", "fonts/cascadia-mono-700.woff2")
+    }
+    into("src/main/assets/web")
+}
+
+tasks.named("preBuild") {
+    dependsOn("syncWebAssets")
 }
 
 dependencies {

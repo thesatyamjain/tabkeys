@@ -37,7 +37,7 @@ pub struct AppContext {
     pub controller: InputController,
     pub port: u16,
     pub received_dir: PathBuf,
-    pub bt_info: Option<(String, u16)>,
+    pub bt_info: std::sync::Mutex<Option<(String, u32)>>,
 }
 
 impl AppContext {
@@ -47,7 +47,7 @@ impl AppContext {
             controller: InputController::new(),
             port,
             received_dir,
-            bt_info: None,
+            bt_info: std::sync::Mutex::new(None),
         }
     }
 }
@@ -307,11 +307,11 @@ pub fn detect_network_info() -> (Vec<Endpoint>, bool, bool) {
     #[cfg(not(windows))]
     let (mut endpoints, bt_present, bt_connected) = (Vec::<Endpoint>::new(), false, false);
 
-    // Prioritize Bluetooth > Wi-Fi > USB > Hotspot > LAN
+    // Prioritize USB > Bluetooth > Wi-Fi > Hotspot > LAN
     endpoints.sort_by_key(|e| match e.label.as_str() {
-        "Bluetooth" => 0,
-        "Wi-Fi" => 1,
-        "USB" => 2,
+        "USB" => 0,
+        "Bluetooth" => 1,
+        "Wi-Fi" => 2,
         "Hotspot" => 3,
         _ => 4,
     });

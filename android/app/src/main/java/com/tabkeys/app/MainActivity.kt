@@ -3,6 +3,8 @@ package com.tabkeys.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -27,10 +29,12 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -84,6 +88,19 @@ class MainActivity : Activity() {
     private var lastBackPressMs = 0L
     private var pendingInstallApk: File? = null
     private var pendingStatusView: TextView? = null
+    private var retriedMainFrame = false
+
+    private class TabKeysBridge(private val view: View) {
+        @JavascriptInterface
+        fun haptic() {
+            view.post {
+                view.performHapticFeedback(
+                    HapticFeedbackConstants.KEYBOARD_TAP,
+                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING or HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                )
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,8 +133,32 @@ class MainActivity : Activity() {
             }
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            addJavascriptInterface(TabKeysBridge(this), "TabKeysNative")
 
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse? {
+                    val path = request.url.path ?: return null
+                    if (request.method != "GET" || request.url.getQueryParameter("pin") != null) return null
+                    val (asset, mime) = when (path) {
+                        "/", "/index.html" -> "web/index.html" to "text/html"
+                        "/style.css" -> "web/style.css" to "text/css"
+                        "/app.js" -> "web/app.js" to "application/javascript"
+                        "/glide.js" -> "web/glide.js" to "application/javascript"
+                        "/words.js" -> "web/words.js" to "application/javascript"
+                        "/icon.svg" -> "web/icon.svg" to "image/svg+xml"
+                        "/fonts/cascadia-mono-700.woff2" -> "web/fonts/cascadia-mono-700.woff2" to "font/woff2"
+                        else -> return null
+                    }
+                    return try {
+                        val stream = assets.open(asset)
+                        WebResourceResponse(mime, "UTF-8", stream)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val scheme = request.url.scheme?.lowercase()
                     if (scheme == "tabkeys" && request.url.host == "disconnect") {
@@ -131,6 +172,11 @@ class MainActivity : Activity() {
                     return scheme != "http" && scheme != "https"
                 }
 
+                override fun onPageFinished(view: WebView, url: String?) {
+                    super.onPageFinished(view, url)
+                    retriedMainFrame = false
+                }
+
                 override fun onReceivedError(
                     view: WebView,
                     request: WebResourceRequest,
@@ -138,6 +184,12 @@ class MainActivity : Activity() {
                 ) {
                     if (request.isForMainFrame && webView.visibility == View.VISIBLE) {
                         val target = prefs.getString(KEY_URL, "") ?: ""
+                        if (!retriedMainFrame && target.isNotEmpty()) {
+                            retriedMainFrame = true
+                            view.postDelayed({ if (webView.visibility == View.VISIBLE) view.reload() }, 1200)
+                            return
+                        }
+                        retriedMainFrame = false
                         showConnect(null)
                         showScanFeedback(
                             success = false,
@@ -440,11 +492,43 @@ class MainActivity : Activity() {
             addView(updateBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
         }
 
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val btDirectBtn = Button(this@MainActivity).apply {
+                text = "Bluetooth RFCOMM"
+                isAllCaps = false
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F2EEE8"))
+                background = rippled("#2C2925", "#3E3A34", 8, "#28FFFFFF")
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                stateListAnimator = null
+                setOnClickListener { openBluetoothPicker() }
+            }
+            val nativeLanBtn = Button(this@MainActivity).apply {
+                text = "Native Keyboard"
+                isAllCaps = false
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F2EEE8"))
+                background = rippled("#2C2925", "#3E3A34", 8, "#28FFFFFF")
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                stateListAnimator = null
+                setOnClickListener { openNativeLanDialog() }
+            }
+            addView(btDirectBtn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6) })
+            addView(nativeLanBtn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) })
+        }
+
         card.addView(brandRow)
         card.addView(subtitle)
         card.addView(
             scanBtn,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(20) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) }
+        )
+        card.addView(
+            modeRow,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(18) }
         )
         card.addView(discoverHeader)
         card.addView(
@@ -706,6 +790,22 @@ class MainActivity : Activity() {
                     retryLabel = "Try Again",
                     doneLabel = "Back",
                     onRetry = { startQrScan() }
+                )
+            }
+            return
+        }
+        if (requestCode == REQ_BT_PERM) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                openBluetoothPicker()
+            } else {
+                showScanFeedback(
+                    success = false,
+                    titleText = "Bluetooth Permission Needed",
+                    detailText = "Allow Nearby Devices access to connect directly over Bluetooth.",
+                    retryLabel = "Try Again",
+                    doneLabel = "Back",
+                    onRetry = { openBluetoothPicker() },
+                    onDone = {}
                 )
             }
             return
@@ -1292,13 +1392,129 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (webView.visibility == View.VISIBLE) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('online'))", null)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun openBluetoothPicker() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQ_BT_PERM)
+            return
+        }
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        if (adapter == null || !adapter.isEnabled) {
+            showScanFeedback(false, "Bluetooth Off", "Turn on Bluetooth and pair with your PC first.")
+            return
+        }
+        val paired = adapter.bondedDevices?.toList().orEmpty()
+        if (paired.isEmpty()) {
+            showScanFeedback(false, "No Paired PCs", "Pair your tablet with your PC in Android Bluetooth settings first.")
+            return
+        }
+        val labels = paired.map { "${it.name ?: "Device"} (${it.address})" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Pick PC (Bluetooth RFCOMM)")
+            .setItems(labels) { _, which ->
+                val dev = paired[which]
+                promptChannelAndPin(dev.address, dev.name ?: "PC")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun promptChannelAndPin(mac: String, name: String) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(4))
+        }
+        val chInput = EditText(this).apply {
+            hint = "RFCOMM channel (shown on PC, e.g. 4)"
+            setText("4")
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        val pinInput = EditText(this).apply {
+            hint = "6-digit PIN from PC"
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        box.addView(chInput)
+        box.addView(pinInput)
+        AlertDialog.Builder(this)
+            .setTitle("Connect to $name")
+            .setView(box)
+            .setPositiveButton("Connect") { _, _ ->
+                val ch = chInput.text.toString().toIntOrNull() ?: 4
+                val pin = pinInput.text.toString().trim()
+                if (pin.length != 6) {
+                    showScanFeedback(false, "Invalid PIN", "Enter the 6-digit PIN shown on your PC.")
+                    return@setPositiveButton
+                }
+                startActivity(
+                    Intent(this, NativeKeyboardActivity::class.java).apply {
+                        putExtra(NativeKeyboardActivity.EXTRA_MODE, "bt")
+                        putExtra(NativeKeyboardActivity.EXTRA_BT_MAC, mac)
+                        putExtra(NativeKeyboardActivity.EXTRA_BT_CH, ch)
+                        putExtra(NativeKeyboardActivity.EXTRA_PIN, pin)
+                    }
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun openNativeLanDialog() {
+        val saved = prefs.getString(KEY_URL, "")?.substringBefore("/?").orEmpty()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(4))
+        }
+        val hostInput = EditText(this).apply {
+            hint = "http://192.168.1.33:8765"
+            setText(if (saved.isNotEmpty()) saved else urlInput.text.toString().trim())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val pinInput = EditText(this).apply {
+            hint = "6-digit PIN from PC"
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        box.addView(hostInput)
+        box.addView(pinInput)
+        AlertDialog.Builder(this)
+            .setTitle("Native Keyboard (Zero WebView)")
+            .setView(box)
+            .setPositiveButton("Connect") { _, _ ->
+                val raw = hostInput.text.toString().trim()
+                val url = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
+                val pin = pinInput.text.toString().trim()
+                if (pin.length != 6) {
+                    showScanFeedback(false, "Invalid PIN", "Enter the 6-digit PIN shown on your PC.")
+                    return@setPositiveButton
+                }
+                prefs.edit().putString(KEY_URL, url).apply()
+                startActivity(
+                    Intent(this, NativeKeyboardActivity::class.java).apply {
+                        putExtra(NativeKeyboardActivity.EXTRA_MODE, "http")
+                        putExtra(NativeKeyboardActivity.EXTRA_URL, url)
+                        putExtra(NativeKeyboardActivity.EXTRA_PIN, pin)
+                    }
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     override fun onDestroy() {
         webView.destroy()
         super.onDestroy()
     }
 
     companion object {
-        private const val APP_VERSION = "0.6.0"
+        private const val APP_VERSION = "0.7.0"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"
@@ -1308,6 +1524,7 @@ class MainActivity : Activity() {
         private const val REQ_FILE = 1001
         private const val REQ_CAMERA = 1002
         private const val REQ_INSTALL_PERM = 1003
+        private const val REQ_BT_PERM = 1004
         private const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         private const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
     }

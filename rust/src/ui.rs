@@ -61,6 +61,7 @@ pub struct TabKeysApp {
     dark_caption_applied: bool,
     minimized_pending: bool,
     quitting: bool,
+    last_tooltip: String,
     tray: TrayHandle,
     qr_cache_url: String,
     qr_cache_n: usize,
@@ -69,6 +70,18 @@ pub struct TabKeysApp {
 
 impl TabKeysApp {
     pub fn new(ctx: Arc<AppContext>, egui_ctx: egui::Context, start_minimized: bool) -> Self {
+        let mut fonts = egui::FontDefinitions::default();
+        fonts.font_data.insert(
+            "cascadia_mono".to_owned(),
+            egui::FontData::from_static(include_bytes!("../assets/cascadia-mono-700.ttf")),
+        );
+        fonts
+            .families
+            .entry(egui::FontFamily::Monospace)
+            .or_default()
+            .insert(0, "cascadia_mono".to_owned());
+        egui_ctx.set_fonts(fonts);
+
         let (endpoints, bt_present, bt_connected) = detect_network_info();
         let tray = tray::start_tray(format!("TabKeys v{APP_VERSION}"), egui_ctx);
         Self {
@@ -83,6 +96,7 @@ impl TabKeysApp {
             dark_caption_applied: false,
             minimized_pending: start_minimized,
             quitting: false,
+            last_tooltip: String::new(),
             tray,
             qr_cache_url: String::new(),
             qr_cache_n: 0,
@@ -394,6 +408,19 @@ impl eframe::App for TabKeysApp {
 
         let devices = self.ctx.auth.active_devices(Duration::from_secs(10));
         let connected = !devices.is_empty();
+        let tip = if let Some(d) = devices.first() {
+            if devices.len() == 1 {
+                if d.ip.is_empty() { format!("TabKeys — {}", d.name) } else { format!("TabKeys — {} ({})", d.name, d.ip) }
+            } else {
+                format!("TabKeys — {} devices connected", devices.len())
+            }
+        } else {
+            format!("TabKeys v{APP_VERSION} — Waiting to pair")
+        };
+        if tip != self.last_tooltip {
+            self.tray.set_tooltip(&tip);
+            self.last_tooltip = tip;
+        }
         let pin = self.ctx.auth.pin();
         let pin_fmt = if pin.len() == 6 {
             format!("{} {}", &pin[..3], &pin[3..])
@@ -492,7 +519,7 @@ impl eframe::App for TabKeysApp {
                                 draw_logo(ui, 28.0, 19.0);
                                 ui.add_space(4.0);
                                 ui.label(RichText::new("TabKeys").size(20.0).strong().color(INK));
-                                ui.label(RichText::new(format!("v{APP_VERSION}-rs")).font(FontId::monospace(11.0)).color(MUTED));
+                                ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(11.0)).color(MUTED));
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     if ui_btn(ui, "Update", false, true).clicked() {
                                         self.start_update_check();
@@ -597,6 +624,10 @@ impl eframe::App for TabKeysApp {
                                 ("Same Wi-Fi, hotspot, or USB tethering", DIM)
                             };
                             ui.label(RichText::new(nt).size(11.5).color(nc));
+                            if let Some((mac, ch)) = self.ctx.bt_info.lock().unwrap().clone() {
+                                ui.add_space(2.0);
+                                ui.label(RichText::new(format!("RFCOMM {mac} (ch {ch})")).font(FontId::monospace(10.5)).color(MUTED));
+                            }
                         });
                 });
             });
@@ -607,7 +638,7 @@ impl TabKeysApp {
     fn render_ota_overlay(&mut self, ui: &mut egui::Ui, state: OtaState) {
         let (accent, tint, border, title, detail, progress, primary, secondary) = match state {
             OtaState::Checking => (ACCENT_TEXT, ACCENT_TINT, BORDER, "Checking for Updates".to_string(), "Contacting GitHub Releases...".to_string(), None, None, None),
-            OtaState::UpToDate => (OK, OK_TINT, OK_BORDER, "Up to Date".into(), format!("TabKeys v{APP_VERSION}-rs is the latest version."), None, Some(("Done", 0u8)), None),
+            OtaState::UpToDate => (OK, OK_TINT, OK_BORDER, "Up to Date".into(), format!("TabKeys v{APP_VERSION} is the latest version."), None, Some(("Done", 0u8)), None),
             OtaState::Available { latest, url, .. } => {
                 let p_act = if url.is_some() { ("Install Update", 1u8) } else { ("Open Releases", 2u8) };
                 (ACCENT_TEXT, ACCENT_TINT, BORDER, "Update Available".into(), format!("v{APP_VERSION} to v{latest}"), None, Some(p_act), Some(("Later", 0u8)))

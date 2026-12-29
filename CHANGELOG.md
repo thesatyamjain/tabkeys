@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0] - 2026-12-29
+
+### Added
+- **Rust Bluetooth RFCOMM listener (`rust/src/bt_server.rs`):** Pure WinSock `AF_BTH` line-delimited JSON server sharing the same `AuthState`, PIN rotation, validation, and `SendInput` dispatcher as HTTP/WS (gracefully disabled when no BT radio is present). Displays `RFCOMM <MAC> (ch <N>)` in the Rust UI.
+- **Embedded `Cascadia Mono Bold` font in Rust (`rust/assets/cascadia-mono-700.ttf`):** Exact same dotted-`0`, flat-top `2`, `3`, and `7` glyphs on the PC PIN as the mobile app.
+- **Live tray tooltip & clean version label (`rust/src/tray.rs`, `rust/src/ui.rs`):** Tooltip updates dynamically (`TabKeys — LAVA LT4901 (192.168.1.36)` / `Waiting to pair`) and removed `-rs` suffix from header.
+- **USB-first endpoint priority (`rust/src/server.rs`):** Prioritizes `USB > Bluetooth > Wi-Fi > Hotspot > LAN` when USB-C tethering is connected.
+- **Cached offline web UI in Android APK (`android/app/build.gradle.kts`, `MainActivity.kt`):** Gradle `syncWebAssets` copies `static/` into `assets/web/` and `shouldInterceptRequest` serves core UI/JS/CSS/font instantaneously while keeping `/api/*` and `/ws` live.
+- **Native Android haptics bridge (`TabKeysNative.haptic()`):** `static/app.js` `buzz()` triggers crisp `HapticFeedbackConstants.KEYBOARD_TAP` inside the APK (with `navigator.vibrate(7)` browser fallback).
+- **Smooth auto-reconnect & wake resume (`static/app.js`, `MainActivity.kt`):** Resets stuck modifiers and reconnects rapidly (`250ms` backoff) with quiet `"Reconnecting…"` state, silent `1.2s` retry on `onReceivedError`, and instant reconnect on `onResume()`.
+- **Native Kotlin Keyboard & Direct Bluetooth RFCOMM client (`BluetoothClient.kt`, `NativeKeyboardActivity.kt`, `AndroidManifest.xml`):** Zero-WebView native **Keys | Pad | Num** activity with sticky/locked modifiers, multi-touch trackpad, numpad/media keys, and native haptics over **Bluetooth Classic RFCOMM** (tethering-free) or **LAN HTTP**.
+- **Updated `README.md`** for `v0.7.0` architecture, Rust main installer, Bluetooth RFCOMM, and native Android mode.
+
 ## [0.6.0] - 2026-12-29
 
 ### Changed

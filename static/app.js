@@ -1114,6 +1114,14 @@
     tryPair(pin);
   });
 
+  pinInput.addEventListener("input", () => {
+    const digits = pinInput.value.replace(/\D/g, "").slice(0, 6);
+    if (pinInput.value !== digits) pinInput.value = digits;
+    if (digits.length === 6 && !pairSubmit.disabled) {
+      tryPair(digits);
+    }
+  });
+
   // Top bar controls
   document.querySelectorAll(".mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => {

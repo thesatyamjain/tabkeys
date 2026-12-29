@@ -86,6 +86,23 @@ button:focus-visible, input:focus-visible {
   display: grid;
   place-items: center;
   padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+.pair-screen:focus-within {
+  align-items: start;
+  padding-top: max(24px, 7vh);
+}
+
+@media (max-height: 620px) {
+  .pair-screen {
+    align-items: start;
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+  .pair-card {
+    padding: 18px 20px 18px;
+    gap: 10px;
+  }
 }
 
 .pair-card {

@@ -39,6 +39,9 @@
 - Auto-hid the dedicated console window in `tray_win.py` when double-clicked directly via `python.exe` (uses `GetConsoleProcessList == 1` so existing terminals stay visible).
 - Added `v*` tag trigger to `.github/workflows/build.yml` to publish versioned GitHub Releases (`TabKeys vX.Y.Z`) with auto-generated notes, and switched to the `v0` series (`v0.1.0`).
 
+### Fixed
+- Pairing screen on Android: added `interactive-widget=resizes-content`, top-anchored card when focused or on short heights so `Pair with PC` stays visible above the soft keyboard, updated helper copy, and auto-submitted on the 6th digit.
+
 ### Changed
 - Replaced Chrome `/host` launch in `tray_win.py` with TabKeys' own native dark Windows window (`tkinter` + crisp vector QR canvas, interface switcher, `Copy PIN`, `Copy URL`, `Received Folder`, `Hide to Tray`, and `Quit`).
 - Added `publish-release` job in `.github/workflows/build.yml` to automatically attach direct `TabKeys.exe` and `TabKeys.apk` downloads to the GitHub **Releases** (`latest`) page.

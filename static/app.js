@@ -1142,12 +1142,32 @@
     trackpadSurface.addEventListener("pointercancel", onEnd);
   }
 
+  function detectDeviceName() {
+    const ua = navigator.userAgent || "";
+    const m = ua.match(/TabKeysDevice\/([^\s;)]+)/);
+    if (m) {
+      try {
+        return decodeURIComponent(m[1]).trim().slice(0, 48);
+      } catch {
+        // fall through to generic UA detection
+      }
+    }
+    if (/iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iPad";
+    if (/iPhone/i.test(ua)) return "iPhone";
+    if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? "Android Phone" : "Android Tablet";
+    if (/CrOS/i.test(ua)) return "Chromebook";
+    if (/Windows/i.test(ua)) return "Windows PC";
+    if (/Mac/i.test(ua)) return "Mac";
+    if (/Linux/i.test(ua)) return "Linux";
+    return "Tablet";
+  }
+
   // Pairing
   async function tryPair(pin) {
     pairSubmit.disabled = true;
     pairError.hidden = true;
     try {
-      const res = await apiPost("/api/pair", { pin });
+      const res = await apiPost("/api/pair", { pin, device: detectDeviceName() });
       if (!res || !res.data.ok) {
         pairError.textContent = (res && res.data.error) || "Could not pair.";
         pairError.hidden = false;

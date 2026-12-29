@@ -362,9 +362,15 @@ class TabKeysApp:
     def _update_status_line(self) -> None:
         if self._flashing:
             return
-        clients = self.httpd.auth.active_clients(10.0)
-        if clients > 0:
-            label = "Tablet connected" if clients == 1 else f"{clients} tablets connected"
+        devices = self.httpd.auth.active_devices(10.0)
+        if devices:
+            if len(devices) == 1:
+                d = devices[0]
+                label = f"Connected: {d['name']} ({d['ip']})" if d["ip"] else f"Connected: {d['name']}"
+            else:
+                names = ", ".join(d["name"] for d in devices[:2])
+                extra = f" (+{len(devices) - 2})" if len(devices) > 2 else ""
+                label = f"{len(devices)} connected: {names}{extra}"
             self.status_label.configure(text=label, fg=OK)
             self.status_dot.itemconfigure(self.dot_id, fill=OK)
         else:
@@ -665,6 +671,7 @@ def main() -> int:
         )
         return 0
 
+    discovery = server.start_discovery_server(port)
     bt_server = None
     try:
         from bt_server import BluetoothRfcommServer
@@ -692,6 +699,8 @@ def main() -> int:
         app.root.mainloop()
     finally:
         stop_tray()
+        if discovery:
+            discovery[1].set()
         if bt_server:
             bt_server.stop()
         controller.release_all()

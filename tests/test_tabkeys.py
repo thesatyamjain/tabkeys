@@ -362,6 +362,43 @@ class ServerIntegrationTests(unittest.TestCase):
             )
             dup.server_close()
 
+    def test_device_name_tracking_and_udp_discovery(self) -> None:
+        import socket as _sock
+
+        self.assertEqual(server.sanitize_device_name("  LAVA\nLT4901  "), "LAVA LT4901")
+        self.assertEqual(len(server.sanitize_device_name("X" * 100)), server.MAX_DEVICE_NAME_LEN)
+        self.assertEqual(server.sanitize_device_name(123), "")
+
+        st, data, _ = self._request("POST", "/api/pair", {"pin": self.pin, "device": "LAVA LT4901"})
+        self.assertEqual(st, 200)
+        devs = self.httpd.auth.active_devices(10.0)
+        self.assertEqual(len(devs), 1)
+        self.assertEqual(devs[0]["name"], "LAVA LT4901")
+        self.assertEqual(devs[0]["ip"], "127.0.0.1")
+
+        # Rotating PIN clears stored device metadata too.
+        self.httpd.auth.rotate_pin("654321")
+        self.assertEqual(self.httpd.auth.active_devices(10.0), [])
+
+        # UDP discovery replies with hostname and HTTP port on exact magic only.
+        disc = server.start_discovery_server(self.port, bind_host="127.0.0.1", discovery_port=0)
+        self.assertIsNotNone(disc)
+        assert disc is not None
+        srv_sock, stop_event = disc
+        disc_port = srv_sock.getsockname()[1]
+        cli = _sock.socket(_sock.AF_INET, _sock.SOCK_DGRAM)
+        cli.settimeout(1.5)
+        try:
+            cli.sendto(server.DISCOVERY_MAGIC, ("127.0.0.1", disc_port))
+            raw, _ = cli.recvfrom(512)
+            reply = json.loads(raw.decode("utf-8"))
+            self.assertEqual(reply["app"], "TabKeys")
+            self.assertEqual(reply["port"], self.port)
+            self.assertTrue(reply["name"])
+        finally:
+            cli.close()
+            stop_event.set()
+
     def test_clipboard_and_upload(self) -> None:
         # Filename sanitization
         self.assertEqual(server.sanitize_filename("../../evil.png"), "evil.png")

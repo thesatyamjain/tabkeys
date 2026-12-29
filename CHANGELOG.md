@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.3] - 2026-12-29
+
+### Added
+- Automatic LAN device detection with real device names:
+  - PC server (`server.py`, `tray_win.py`) replies to UDP discovery probes (`TABKEYS_DISCOVER_V1` on port `8766`) with the PC's real hostname, HTTP port, and version.
+  - Android app (`MainActivity.kt`) auto-discovers TabKeys PCs on Wi-Fi (with a `Find PC` button and one-tap `<PC Hostname> · <IP>` buttons) and passes the real Android hardware model (`Build.MANUFACTURER` + `Build.MODEL`) via `TabKeysDevice/` in the WebView user agent.
+  - Web client (`static/app.js`) detects the real device name (or browser OS/form-factor) and sends it during `/api/pair`; Windows app (`tray_win.py`) displays connected device names and IPs live (`Connected: LAVA LT4901 (192.168.1.x)`).
+
 ## [0.3.2] - 2026-12-29
 
 ### Fixed

@@ -31,7 +31,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.SocketTimeoutException
 import java.net.URL
 import kotlin.concurrent.thread
 
@@ -42,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var connectPanel: LinearLayout
     private lateinit var urlInput: EditText
     private lateinit var errorText: TextView
+    private lateinit var detectedList: LinearLayout
+    private lateinit var discoverStatus: TextView
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
@@ -72,6 +79,7 @@ class MainActivity : Activity() {
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 cacheMode = WebSettings.LOAD_DEFAULT
+                userAgentString = "$userAgentString TabKeysDevice/${Uri.encode(deviceDisplayName())}"
             }
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
@@ -124,8 +132,20 @@ class MainActivity : Activity() {
             urlInput.setText(savedUrl)
             openUrl(savedUrl)
         } else {
-            urlInput.setText("http://192.168.1.42:8765/")
+            discoverPcs()
         }
+    }
+
+    private fun deviceDisplayName(): String {
+        val mfr = (Build.MANUFACTURER ?: "").trim()
+        val model = (Build.MODEL ?: "").trim()
+        val niceMfr = mfr.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        val combined = when {
+            model.isEmpty() -> niceMfr.ifEmpty { "Android Tablet" }
+            niceMfr.isEmpty() || model.lowercase().startsWith(niceMfr.lowercase()) -> model
+            else -> "$niceMfr $model"
+        }
+        return combined.replace(Regex("[\\r\\n\\t]+"), " ").take(48)
     }
 
     private fun dp(value: Int): Int =
@@ -153,10 +173,41 @@ class MainActivity : Activity() {
         }
 
         val subtitle = TextView(this).apply {
-            text = "Enter your PC URL (or paste the ?pin= link from /host)."
+            text = "Pick a detected PC, scan its QR code, or enter its URL."
             textSize = 14f
             setTextColor(Color.parseColor("#A8A196"))
-            setPadding(0, dp(6), 0, dp(16))
+            setPadding(0, dp(6), 0, dp(14))
+        }
+
+        val discoverHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        discoverStatus = TextView(this).apply {
+            text = "Searching Wi-Fi for TabKeys PCs..."
+            textSize = 12f
+            setTextColor(Color.parseColor("#A8A196"))
+            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+        }
+
+        val findBtn = Button(this).apply {
+            text = "Find PC"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.parseColor("#F2EEE8"))
+            background = rounded("#2E2B27", "#444039", 6)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minHeight = 0
+            minimumHeight = 0
+            setOnClickListener { discoverPcs() }
+        }
+
+        discoverHeader.addView(discoverStatus)
+        discoverHeader.addView(findBtn)
+
+        detectedList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
 
         urlInput = EditText(this).apply {
@@ -223,6 +274,11 @@ class MainActivity : Activity() {
 
         card.addView(title)
         card.addView(subtitle)
+        card.addView(discoverHeader)
+        card.addView(
+            detectedList,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8); bottomMargin = dp(10) }
+        )
         card.addView(
             scanBtn,
             LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) }
@@ -243,6 +299,94 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(20), dp(20), dp(20))
             addView(card, LinearLayout.LayoutParams(dp(420).coerceAtMost(resources.displayMetrics.widthPixels - dp(40)), WRAP))
+        }
+    }
+
+    private fun discoverPcs() {
+        discoverStatus.text = "Searching Wi-Fi for TabKeys PCs..."
+        detectedList.removeAllViews()
+        thread {
+            val found = LinkedHashMap<String, Pair<String, Int>>()
+            var sock: DatagramSocket? = null
+            try {
+                sock = DatagramSocket().apply {
+                    broadcast = true
+                    soTimeout = 450
+                }
+                val probe = DISCOVERY_MAGIC.toByteArray(Charsets.UTF_8)
+                val targets = LinkedHashSet<InetAddress>()
+                targets.add(InetAddress.getByName("255.255.255.255"))
+                try {
+                    val ifaces = NetworkInterface.getNetworkInterfaces()
+                    while (ifaces != null && ifaces.hasMoreElements()) {
+                        val ni = ifaces.nextElement()
+                        if (!ni.isUp || ni.isLoopback) continue
+                        for (ia in ni.interfaceAddresses) {
+                            ia.broadcast?.let { targets.add(it) }
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+                for (t in targets) {
+                    try {
+                        sock.send(DatagramPacket(probe, probe.size, t, DISCOVERY_PORT))
+                    } catch (_: Exception) {
+                    }
+                }
+                val deadline = System.currentTimeMillis() + 1400L
+                val buf = ByteArray(512)
+                while (System.currentTimeMillis() < deadline && found.size < 8) {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    try {
+                        sock.receive(pkt)
+                        val ip = pkt.address?.hostAddress ?: continue
+                        val json = JSONObject(String(pkt.data, pkt.offset, pkt.length, Charsets.UTF_8))
+                        if (json.optString("app") != "TabKeys") continue
+                        val port = json.optInt("port", 8765)
+                        if (port !in 1..65535) continue
+                        val name = json.optString("name").trim().ifEmpty { "Windows PC" }.take(48)
+                        found[ip] = name to port
+                    } catch (_: SocketTimeoutException) {
+                        continue
+                    } catch (_: Exception) {
+                        continue
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                sock?.close()
+            }
+
+            runOnUiThread {
+                detectedList.removeAllViews()
+                if (found.isEmpty()) {
+                    discoverStatus.text = "No PC auto-detected on Wi-Fi yet"
+                    return@runOnUiThread
+                }
+                discoverStatus.text = if (found.size == 1) "Found 1 TabKeys PC:" else "Found ${found.size} TabKeys PCs:"
+                for ((ip, info) in found) {
+                    val (pcName, port) = info
+                    val url = "http://$ip:$port/"
+                    val btn = Button(this).apply {
+                        text = "$pcName  ·  $ip"
+                        isAllCaps = false
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        textSize = 13f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.parseColor("#F2EEE8"))
+                        background = rounded("#1C1B19", "#E05A2B", 8)
+                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        setOnClickListener {
+                            urlInput.setText(url)
+                            openUrl(url)
+                        }
+                    }
+                    detectedList.addView(
+                        btn,
+                        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) }
+                    )
+                }
+            }
         }
     }
 
@@ -433,7 +577,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.2"
+        private const val APP_VERSION = "0.3.3"
+        private const val DISCOVERY_PORT = 8766
+        private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"
         private const val RELEASES_API = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest"
         private const val RELEASES_PAGE = "https://github.com/thesatyamjain/tabkeys/releases/latest"
         private const val KEY_URL = "pc_url"

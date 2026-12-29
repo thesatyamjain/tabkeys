@@ -12,6 +12,7 @@ import secrets
 import socket
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from collections import deque
@@ -24,6 +25,7 @@ from urllib.parse import unquote, urlparse
 
 from input_win import KEY_MAP, MODIFIER_MAP, MOUSE_BUTTONS, InputController
 import qr
+from version import APP_VERSION
 
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 APP_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
@@ -55,6 +57,9 @@ MAX_SESSIONS = 16
 MAX_FAILED_PER_WINDOW = 5
 FAIL_WINDOW_SEC = 60.0
 MAX_TRACKED_IPS = 256
+MAX_DEVICE_NAME_LEN = 48
+DISCOVERY_PORT = 8766
+DISCOVERY_MAGIC = b"TABKEYS_DISCOVER_V1"
 COOKIE_NAME = "tabkeys_session"
 RECEIVED_DIR = APP_DIR / "received"
 _WIN_RESERVED = {
@@ -91,6 +96,15 @@ def unique_dest_path(directory: Path, filename: str) -> Path:
     return directory / f"{p.stem}_{secrets.token_hex(4)}{p.suffix}"
 
 
+def sanitize_device_name(raw: object) -> str:
+    """Clean a client-supplied or hostname device label for display."""
+    if not isinstance(raw, str):
+        return ""
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", raw)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:MAX_DEVICE_NAME_LEN]
+
+
 class AuthState:
     """Thread-safe PIN pairing, session tokens, and per-IP rate limiting."""
 
@@ -98,6 +112,7 @@ class AuthState:
         self.pin = pin
         self._lock = Lock()
         self._sessions: dict[str, float] = {}
+        self._session_meta: dict[str, tuple[str, str]] = {}
         self._failures: dict[str, deque[float]] = {}
 
     def _prune_failures(self, ip: str, now: float) -> deque[float]:
@@ -121,7 +136,7 @@ class AuthState:
                 return True, retry_after
             return False, 0
 
-    def try_pair(self, ip: str, candidate_pin: str) -> tuple[str | None, int]:
+    def try_pair(self, ip: str, candidate_pin: str, device: str = "") -> tuple[str | None, int]:
         now = time.monotonic()
         with self._lock:
             dq = self._prune_failures(ip, now)
@@ -139,7 +154,9 @@ class AuthState:
             if len(self._sessions) >= MAX_SESSIONS:
                 oldest_tok = min(self._sessions, key=self._sessions.__getitem__)
                 del self._sessions[oldest_tok]
+                self._session_meta.pop(oldest_tok, None)
             self._sessions[token] = now
+            self._session_meta[token] = (sanitize_device_name(device), ip)
             return token, 0
 
     def is_valid_token(self, token: str | None, touch: bool = True) -> bool:
@@ -159,10 +176,21 @@ class AuthState:
         with self._lock:
             return sum(1 for ts in self._sessions.values() if ts >= cutoff)
 
+    def active_devices(self, window_sec: float = 10.0) -> list[dict[str, str]]:
+        cutoff = time.monotonic() - window_sec
+        with self._lock:
+            devices: list[dict[str, str]] = []
+            for tok, ts in self._sessions.items():
+                if ts >= cutoff:
+                    name, ip = self._session_meta.get(tok, ("", ""))
+                    devices.append({"name": name or "Tablet", "ip": ip})
+            return devices
+
     def rotate_pin(self, new_pin: str) -> None:
         with self._lock:
             self.pin = new_pin
             self._sessions.clear()
+            self._session_meta.clear()
             self._failures.clear()
 
     def revoke(self, token: str | None) -> None:
@@ -172,6 +200,7 @@ class AuthState:
             to_delete = [stored for stored in self._sessions if hmac.compare_digest(token, stored)]
             for stored in to_delete:
                 del self._sessions[stored]
+                self._session_meta.pop(stored, None)
 
 
 def _is_int_in_range(value: object, low: int, high: int) -> bool:
@@ -691,10 +720,11 @@ class TabKeysHandler(BaseHTTPRequestHandler):
             if body is None:
                 return
             pin = body.get("pin") if isinstance(body, dict) else None
+            device = body.get("device") if isinstance(body, dict) else ""
             if not isinstance(pin, str) or not (len(pin) == 6 and pin.isascii() and pin.isdigit()):
                 self._send_json(400, {"ok": False, "error": "PIN must be 6 digits"})
                 return
-            token, retry_after = self.server.auth.try_pair(ip, pin)
+            token, retry_after = self.server.auth.try_pair(ip, pin, sanitize_device_name(device))
             if retry_after:
                 self._send_json(
                     429,
@@ -843,6 +873,44 @@ def resolve_pin() -> str:
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
+def start_discovery_server(
+    http_port: int,
+    bind_host: str = "0.0.0.0",
+    discovery_port: int = DISCOVERY_PORT,
+) -> tuple[socket.socket, threading.Event] | None:
+    """Reply to LAN UDP discovery probes with this PC's hostname and HTTP port."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(0.5)
+    try:
+        sock.bind((bind_host, discovery_port))
+    except OSError:
+        sock.close()
+        return None
+    stop_event = threading.Event()
+    host_name = sanitize_device_name(socket.gethostname()) or "Windows PC"
+    reply = json.dumps(
+        {"app": "TabKeys", "name": host_name, "port": http_port, "version": APP_VERSION}
+    ).encode("utf-8")
+
+    def serve() -> None:
+        while not stop_event.is_set():
+            try:
+                data, addr = sock.recvfrom(256)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if data == DISCOVERY_MAGIC:
+                try:
+                    sock.sendto(reply, addr)
+                except OSError:
+                    pass
+        sock.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    return sock, stop_event
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Turn your tablet screen into a Windows PC keyboard.")
     parser.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0)")
@@ -869,6 +937,7 @@ def main() -> None:
         ips_arg = [args.host]
 
     server = TabKeysServer((args.host, args.port), pin, controller, lan_ips=ips_arg)
+    discovery = start_discovery_server(args.port, bind_host=args.host)
 
     if args.bluetooth:
         try:
@@ -920,6 +989,8 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nStopping TabKeys...")
     finally:
+        if discovery:
+            discovery[1].set()
         if bt_server:
             bt_server.stop()
         controller.release_all()

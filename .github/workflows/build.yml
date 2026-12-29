@@ -138,7 +138,7 @@ jobs:
         with:
           name: TabKeys-Windows-rust
           path: |
-            rust/target/release/TabKeys-rust.exe
+            dist/TabKeys-rust.exe
             dist/TabKeys-Setup-v*.exe
 
   publish-release:

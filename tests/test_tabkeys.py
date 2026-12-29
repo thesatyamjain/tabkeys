@@ -18,6 +18,7 @@ import input_win  # noqa: E402
 import qr  # noqa: E402
 import server  # noqa: E402
 import updater  # noqa: E402
+import ws_util  # noqa: E402
 
 
 class InputUnitTests(unittest.TestCase):
@@ -490,6 +491,82 @@ class ServerIntegrationTests(unittest.TestCase):
             (str((self.received_dir / "photo.png").resolve()), str((self.received_dir / "photo_1.png").resolve())),
         )
         self.assertEqual(self.controller.recorded[-1], ("key", "V", ("ctrl",)))
+
+    def test_websocket_transport_and_pin_rotation_kick(self) -> None:
+        import os
+        import socket as _sock
+        import struct as _struct
+
+        # RFC 6455 Appendix A / Section 1.3 vector
+        self.assertEqual(ws_util.accept_key("dGhlIHNhbXBsZSBub25jZQ=="), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+
+        def send_masked_text(s: _sock.socket, text: str) -> None:
+            payload = text.encode("utf-8")
+            mask = os.urandom(4)
+            head = bytearray([0x81])
+            n = len(payload)
+            if n < 126:
+                head.append(0x80 | n)
+            else:
+                head.append(0x80 | 126)
+                head.extend(_struct.pack("!H", n))
+            s.sendall(bytes(head) + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(payload)))
+
+        def recv_text(s: _sock.socket) -> dict:
+            hdr = s.recv(2)
+            self.assertEqual(hdr[0] & 0x0F, ws_util.OP_TEXT)
+            length = hdr[1] & 0x7F
+            if length == 126:
+                length = _struct.unpack("!H", s.recv(2))[0]
+            data = b""
+            while len(data) < length:
+                data += s.recv(length - len(data))
+            return json.loads(data.decode("utf-8"))
+
+        # Unauthenticated WS upgrade rejected with 401.
+        s_bad = _sock.create_connection(("127.0.0.1", self.port), timeout=3)
+        try:
+            s_bad.sendall(
+                f"GET /ws HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n"
+                "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n".encode("ascii")
+            )
+            self.assertIn(b"401", s_bad.recv(1024))
+        finally:
+            s_bad.close()
+
+        # Authenticated WS upgrade succeeds, dispatches key + ping, and kicks on rotate_pin().
+        _, pair, _ = self._request("POST", "/api/pair", {"pin": self.pin, "device": "WS Tablet"})
+        tok = pair["token"]
+        s = _sock.create_connection(("127.0.0.1", self.port), timeout=3)
+        try:
+            s.sendall(
+                f"GET /ws HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n"
+                f"Cookie: tabkeys_session={tok}\r\n"
+                "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n".encode("ascii")
+            )
+            resp = b""
+            while b"\r\n\r\n" not in resp:
+                resp += s.recv(1024)
+            self.assertIn(b"101 Switching Protocols", resp)
+            self.assertIn(b"s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", resp)
+            ready = recv_text(s)
+            self.assertEqual(ready["type"], "ready")
+
+            send_masked_text(s, json.dumps({"type": "ping"}))
+            self.assertEqual(recv_text(s)["type"], "pong")
+
+            send_masked_text(s, json.dumps({"type": "key", "code": "K", "mods": []}))
+            send_masked_text(s, json.dumps({"type": "ping"}))
+            self.assertEqual(recv_text(s)["type"], "pong")
+            self.assertIn(("key", "K", ()), self.controller.recorded)
+
+            self.httpd.auth.rotate_pin("112233")
+            send_masked_text(s, json.dumps({"type": "ping"}))
+            self.assertEqual(recv_text(s)["type"], "unpaired")
+        finally:
+            s.close()
 
 
 if __name__ == "__main__":

@@ -66,10 +66,13 @@ def check_for_update(current_version: str = APP_VERSION, timeout: float = 8.0) -
     page_url = str(data.get("html_url") or RELEASES_PAGE_URL)
     assets = data.get("assets") or []
     exe_asset = None
+    setup_asset = None
     apk_asset = None
     for a in assets:
         name = str(a.get("name") or "").lower()
-        if name.endswith(".exe") and "setup" not in name:
+        if name.endswith(".exe") and "setup" in name:
+            setup_asset = {"name": a["name"], "url": a.get("browser_download_url", ""), "digest": a.get("digest", "")}
+        elif name.endswith(".exe") and "setup" not in name:
             exe_asset = {"name": a["name"], "url": a.get("browser_download_url", ""), "digest": a.get("digest", "")}
         elif name.endswith(".apk"):
             apk_asset = {"name": a["name"], "url": a.get("browser_download_url", ""), "digest": a.get("digest", "")}
@@ -82,6 +85,7 @@ def check_for_update(current_version: str = APP_VERSION, timeout: float = 8.0) -
         "tag": tag,
         "page_url": page_url,
         "exe": exe_asset,
+        "setup": setup_asset,
         "apk": apk_asset,
     }
 
@@ -132,6 +136,18 @@ def build_clean_relaunch_env(base_env: dict[str, str] | None = None) -> dict[str
             del env[key]
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     return env
+
+
+def launch_windows_installer_update(setup_exe: Path) -> None:
+    """Launch the verified Inno Setup installer silently to upgrade a --onedir install."""
+    import subprocess
+
+    subprocess.Popen(
+        [str(setup_exe), "/VERYSILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS", "/NORESTART"],
+        env=build_clean_relaunch_env(),
+        creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+        close_fds=True,
+    )
 
 
 def apply_windows_exe_update(new_exe: Path) -> None:

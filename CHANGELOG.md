@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-29
+
+### Added
+- Zero-dependency stdlib RFC 6455 WebSocket transport (`ws_util.py`, `server.py` `/ws`, `static/app.js`): sends keystrokes/batches over a persistent socket with instant `ping`/`pong`, instant kick (`{"type":"unpaired"}`) when PIN rotates, and automatic HTTP fallback if WebSocket is unavailable.
+
+### Changed
+- Built the Windows installer (`TabKeys-Setup-v0.4.0.exe`) with PyInstaller `--onedir` for instant startup (zero temp `_MEI...` unpacking) and fewer AV false positives, while keeping the standalone portable `TabKeys-v0.4.0.exe` as `--onefile`. Updated `updater.py` and `tray_win.py` so `--onedir` installs self-update cleanly via the silent Inno Setup installer.
+
 ## [0.3.12] - 2026-12-29
 
 ### Fixed

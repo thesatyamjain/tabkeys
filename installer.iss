@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.12"
+  #define MyAppVersion "0.4.0"
 #endif
 
 [Setup]
@@ -30,7 +30,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Name: "startup"; Description: "Start TabKeys automatically when I sign in to Windows"; GroupDescription: "Startup:"; Flags: unchecked
 
 [Files]
-Source: "dist\TabKeys.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\TabKeys\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\TabKeys"; Filename: "{app}\TabKeys.exe"

@@ -25,6 +25,7 @@ from urllib.parse import unquote, urlparse
 
 from input_win import KEY_MAP, MODIFIER_MAP, MOUSE_BUTTONS, InputController
 import qr
+import ws_util
 from version import APP_VERSION
 
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
@@ -637,8 +638,92 @@ class TabKeysHandler(BaseHTTPRequestHandler):
             return None
         return data
 
+    def _ws_send_json(self, body: dict) -> None:
+        self.wfile.write(ws_util.encode_frame(ws_util.OP_TEXT, json.dumps(body).encode("utf-8")))
+        self.wfile.flush()
+
+    def _handle_websocket(self) -> None:
+        if not self._check_origin():
+            self._send_json(403, {"ok": False, "error": "Origin mismatch"})
+            return
+        ws_key = self.headers.get("Sec-WebSocket-Key", "").strip()
+        if not ws_key:
+            self._send_json(400, {"ok": False, "error": "Missing Sec-WebSocket-Key"})
+            return
+        tok = self._extract_token()
+        if not self.server.auth.is_valid_token(tok):
+            self._send_json(401, {"ok": False, "error": "Pairing required"})
+            return
+
+        accept = ws_util.accept_key(ws_key)
+        resp = (
+            "HTTP/1.1 101 Switching Protocols\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Accept: {accept}\r\n"
+            "\r\n"
+        ).encode("ascii")
+        self.wfile.write(resp)
+        self.wfile.flush()
+        self.close_connection = True
+        self.connection.settimeout(30.0)
+
+        try:
+            self._ws_send_json({"ok": True, "type": "ready", "version": APP_VERSION})
+            while True:
+                if not self.server.auth.is_valid_token(tok):
+                    self._ws_send_json({"ok": False, "type": "unpaired"})
+                    break
+                try:
+                    frame = ws_util.read_frame(self.rfile, max_payload=MAX_BODY_BYTES * 4)
+                except socket.timeout:
+                    # Keep checking session validity and send lightweight ping.
+                    self.wfile.write(ws_util.encode_frame(ws_util.OP_PING, b"tk"))
+                    self.wfile.flush()
+                    continue
+                if frame is None:
+                    break
+                opcode, payload = frame
+                if opcode == ws_util.OP_CLOSE:
+                    try:
+                        self.wfile.write(ws_util.encode_frame(ws_util.OP_CLOSE))
+                        self.wfile.flush()
+                    except OSError:
+                        pass
+                    break
+                if opcode == ws_util.OP_PING:
+                    self.wfile.write(ws_util.encode_frame(ws_util.OP_PONG, payload))
+                    self.wfile.flush()
+                    continue
+                if opcode == ws_util.OP_PONG:
+                    self.server.auth.is_valid_token(tok, touch=True)
+                    continue
+                if opcode != ws_util.OP_TEXT:
+                    continue
+                if not self.server.auth.is_valid_token(tok, touch=True):
+                    self._ws_send_json({"ok": False, "type": "unpaired"})
+                    break
+                try:
+                    body = json.loads(payload.decode("utf-8"))
+                    if isinstance(body, dict) and body.get("type") == "ping":
+                        self._ws_send_json({"ok": True, "type": "pong"})
+                        continue
+                    action = validate_input_payload(body)
+                    dispatch_action(self.server.controller, action)
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                    self._ws_send_json({"ok": False, "type": "error", "error": str(exc)})
+                except OSError as exc:
+                    self._ws_send_json({"ok": False, "type": "error", "error": str(exc)})
+        except (OSError, ValueError):
+            pass
+        finally:
+            self.server.controller.release_all()
+
     def do_GET(self) -> None:
         path = urlparse(self.path).path
+        if path == "/ws" and self.headers.get("Upgrade", "").lower() == "websocket":
+            self._handle_websocket()
+            return
         if path == "/api/session":
             authed = self.server.auth.is_valid_token(self._extract_token())
             self._send_json(200, {"ok": True, "paired": authed})

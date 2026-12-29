@@ -216,6 +216,7 @@
   function showPairScreen(message = "") {
     state.online = false;
     stopHeartbeat();
+    closeSocket();
     deck.hidden = true;
     pairScreen.hidden = false;
     if (message) {
@@ -232,13 +233,77 @@
     deck.hidden = false;
     state.online = true;
     updateModStatus();
+    connectSocket();
     startHeartbeat();
   }
 
   let heartbeatTimer = null;
+  let ws = null;
+  let wsRetryTimer = null;
+  let wsRetryMs = 500;
+
+  function closeSocket() {
+    if (wsRetryTimer) {
+      clearTimeout(wsRetryTimer);
+      wsRetryTimer = null;
+    }
+    if (ws) {
+      const old = ws;
+      ws = null;
+      try { old.close(); } catch {}
+    }
+  }
+
+  function connectSocket() {
+    if (deck.hidden || typeof WebSocket === "undefined") return;
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    let sock;
+    try {
+      sock = new WebSocket(`${proto}//${location.host}/ws`);
+    } catch {
+      return;
+    }
+    ws = sock;
+    sock.addEventListener("open", () => {
+      if (ws !== sock) return;
+      wsRetryMs = 500;
+      state.online = true;
+      updateModStatus();
+    });
+    sock.addEventListener("message", (ev) => {
+      if (ws !== sock) return;
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg && msg.type === "unpaired") {
+        state.token = "";
+        sessionStorage.removeItem(TOKEN_KEY);
+        resetModVisuals();
+        showPairScreen("Session ended. Enter the pairing PIN again.");
+      } else if (msg && msg.type === "error" && msg.error) {
+        setStatus(msg.error, "error");
+      }
+    });
+    sock.addEventListener("close", () => {
+      if (ws !== sock) return;
+      ws = null;
+      if (!deck.hidden) {
+        wsRetryTimer = setTimeout(() => {
+          wsRetryTimer = null;
+          connectSocket();
+        }, wsRetryMs);
+        wsRetryMs = Math.min(4000, wsRetryMs * 2);
+      }
+    });
+  }
 
   async function pingSession() {
     if (deck.hidden || document.hidden) return;
+    // Skip HTTP polling while WebSocket is live (instant ping keeps session warm).
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try { ws.send('{"type":"ping"}'); } catch {}
+      return;
+    }
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 3000);
     try {
@@ -327,18 +392,30 @@
             ? chunk[0].payload
             : { type: "batch", actions: chunk.map((item) => item.payload) };
         let ok = false;
-        try {
-          const result = await apiPost("/api/input", body);
-          if (result && result.data.ok) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify(body));
             ok = true;
             state.online = true;
             updateModStatus();
-          } else if (result) {
-            setStatus(result.data.error || "Send error", "error");
+          } catch {
+            ok = false;
           }
-        } catch {
-          state.online = false;
-          setStatus("Offline", "error");
+        }
+        if (!ok) {
+          try {
+            const result = await apiPost("/api/input", body);
+            if (result && result.data.ok) {
+              ok = true;
+              state.online = true;
+              updateModStatus();
+            } else if (result) {
+              setStatus(result.data.error || "Send error", "error");
+            }
+          } catch {
+            state.online = false;
+            setStatus("Offline", "error");
+          }
         }
         for (const item of chunk) {
           item.resolve(ok);

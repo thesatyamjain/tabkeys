@@ -498,8 +498,9 @@ class TabKeysApp:
             return
 
         latest = info.get("latest", "")
-        exe_info = info.get("exe")
-        if getattr(sys, "frozen", False) and exe_info and exe_info.get("url"):
+        is_onedir = (server.APP_DIR / "_internal").is_dir()
+        asset_info = info.get("setup") if is_onedir else info.get("exe")
+        if getattr(sys, "frozen", False) and asset_info and asset_info.get("url"):
             ans = ctypes.windll.user32.MessageBoxW(
                 None,
                 f"TabKeys v{latest} is available (you have v{APP_VERSION}).\n\nDownload and install now?",
@@ -512,11 +513,12 @@ class TabKeysApp:
 
             def dl_worker() -> None:
                 try:
-                    dest = server.APP_DIR / f".TabKeys-{latest}.exe"
+                    fname = f".TabKeys-Setup-{latest}.exe" if is_onedir else f".TabKeys-{latest}.exe"
+                    dest = server.APP_DIR / fname
                     updater.download_verified_asset(
-                        exe_info["url"], dest, expected_digest=exe_info.get("digest", "")
+                        asset_info["url"], dest, expected_digest=asset_info.get("digest", "")
                     )
-                    self.root.after(0, lambda: self._finish_exe_update(dest))
+                    self.root.after(0, lambda: self._finish_exe_update(dest, is_onedir=is_onedir))
                 except Exception as exc:
                     self.root.after(0, lambda: self._flash(f"Update failed: {exc}"))
 
@@ -526,8 +528,11 @@ class TabKeysApp:
         webbrowser.open(info.get("page_url", RELEASES_PAGE_URL))
         self._flash(f"v{latest} available — opened Releases")
 
-    def _finish_exe_update(self, new_exe) -> None:
-        updater.apply_windows_exe_update(new_exe)
+    def _finish_exe_update(self, new_exe, is_onedir: bool = False) -> None:
+        if is_onedir:
+            updater.launch_windows_installer_update(new_exe)
+        else:
+            updater.apply_windows_exe_update(new_exe)
         self.quit()
 
     def show(self) -> None:

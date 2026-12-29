@@ -1392,11 +1392,38 @@
   }
 
   btnUnpair.addEventListener("click", async () => {
-    await apiPost("/api/unpair", {});
-    state.token = "";
-    sessionStorage.removeItem(TOKEN_KEY);
-    resetModVisuals();
-    showPairScreen();
+    btnUnpair.disabled = true;
+    buzz();
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (state.token) headers["X-TabKeys-Token"] = state.token;
+        await fetch("/api/unpair", {
+          method: "POST",
+          headers,
+          body: "{}",
+          credentials: "same-origin",
+          signal: ctrl.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      // Disconnect locally even if the PC is offline or restarted.
+    } finally {
+      btnUnpair.disabled = false;
+      state.token = "";
+      sessionStorage.removeItem(TOKEN_KEY);
+      pinInput.value = "";
+      resetModVisuals();
+      if (/TabKeysDisconnect\/1/.test(navigator.userAgent || "")) {
+        window.location.href = "tabkeys://disconnect";
+      } else {
+        showPairScreen();
+      }
+    }
   });
 
   function setSendStatus(el, text, kind = "") {

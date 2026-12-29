@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.12] - 2026-12-29
+
+### Fixed
+- Fixed Exit / disconnect button (`#btn-unpair`) in `static/app.js` and `MainActivity.kt`: added a 1.5s `AbortController` timeout and `try/catch/finally` so it always disconnects locally even when the PC is offline or unreachable (previously hung/failed on unhandled `fetch` rejection), clears stale PIN digits, and returns cleanly to the native Android connect screen (`tabkeys://disconnect` when `TabKeysDisconnect/1` is advertised).
+
 ## [0.3.11] - 2026-12-29
 
 ### Added

@@ -104,7 +104,7 @@ class MainActivity : Activity() {
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 cacheMode = WebSettings.LOAD_DEFAULT
-                userAgentString = "$userAgentString TabKeysDevice/${Uri.encode(deviceDisplayName())}"
+                userAgentString = "$userAgentString TabKeysDevice/${Uri.encode(deviceDisplayName())} TabKeysDisconnect/1"
             }
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
@@ -112,6 +112,14 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val scheme = request.url.scheme?.lowercase()
+                    if (scheme == "tabkeys" && request.url.host == "disconnect") {
+                        runOnUiThread {
+                            view.loadUrl("about:blank")
+                            showConnect(null)
+                            discoverPcs()
+                        }
+                        return true
+                    }
                     return scheme != "http" && scheme != "https"
                 }
 
@@ -948,7 +956,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.11"
+        private const val APP_VERSION = "0.3.12"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

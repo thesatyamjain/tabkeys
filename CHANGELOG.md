@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.9] - 2026-12-29
+
+### Fixed
+- Matched the mobile/tablet PIN screen font exactly to the PC app (`static/fonts/cascadia-mono-700.woff2`, `server.py`, `static/style.css`, `static/index.html`): bundled Microsoft's OFL-1.1 **Cascadia Mono Bold** (17 KB Latin WOFF2, preloaded offline over LAN) so Android renders the exact same tabular numerals on the 6 PIN slots and keypad as Windows `tray_win.py` instead of falling back to `Roboto Mono`.
+
 ## [0.4.8] - 2026-12-29
 
 ### Changed

@@ -43,6 +43,7 @@ STATIC_FILES: dict[str, tuple[str, str]] = {
     "/icon-192.png": ("icon-192.png", "image/png"),
     "/icon-512.png": ("icon-512.png", "image/png"),
     "/sw.js": ("sw.js", "application/javascript; charset=utf-8"),
+    "/fonts/cascadia-mono-700.woff2": ("fonts/cascadia-mono-700.woff2", "font/woff2"),
 }
 
 MAX_BODY_BYTES = 4096

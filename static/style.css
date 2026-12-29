@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Cascadia Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/cascadia-mono-700.woff2") format("woff2");
+}
+
 :root {
   --bg: #1c1b19;
   --surface: #23211e;
@@ -176,6 +184,7 @@ button:focus-visible, input:focus-visible {
   font-size: 26px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
   color: var(--ink);
   transition: border-color 120ms ease, background-color 120ms ease;
 }
@@ -225,6 +234,7 @@ button:focus-visible, input:focus-visible {
   font-size: 21px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
   height: 50px;
   display: inline-flex;
   align-items: center;

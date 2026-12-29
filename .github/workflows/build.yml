@@ -66,6 +66,7 @@ jobs:
 
   publish-release:
     needs: [windows-exe, android-apk]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -85,30 +86,17 @@ jobs:
       - name: Rename APK cleanly
         run: mv release-assets/app-debug.apk release-assets/TabKeys.apk
 
-      - name: Publish GitHub Release
+      - name: Publish versioned GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$REF_TYPE" = "tag" ]; then
-            if gh release view "$REF_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-              gh release upload "$REF_NAME" release-assets/TabKeys.exe release-assets/TabKeys.apk --repo "${{ github.repository }}" --clobber
-            else
-              gh release create "$REF_NAME" release-assets/TabKeys.exe release-assets/TabKeys.apk \
-                --repo "${{ github.repository }}" \
-                --title "TabKeys $REF_NAME" \
-                --generate-notes \
-                --latest
-            fi
+          if gh release view "$REF_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$REF_NAME" release-assets/TabKeys.exe release-assets/TabKeys.apk --repo "${{ github.repository }}" --clobber
           else
-            if gh release view latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
-              gh release upload latest release-assets/TabKeys.exe release-assets/TabKeys.apk --repo "${{ github.repository }}" --clobber
-            else
-              gh release create latest release-assets/TabKeys.exe release-assets/TabKeys.apk \
-                --repo "${{ github.repository }}" \
-                --title "TabKeys Latest" \
-                --notes "Latest standalone Windows (TabKeys.exe) and Android (TabKeys.apk) builds." \
-                --latest
-            fi
+            gh release create "$REF_NAME" release-assets/TabKeys.exe release-assets/TabKeys.apk \
+              --repo "${{ github.repository }}" \
+              --title "TabKeys $REF_NAME" \
+              --generate-notes \
+              --latest
           fi

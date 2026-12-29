@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.11] - 2026-12-29
+
+### Added
+- Built-in in-app numeric PIN keypad (`1–9`, `Clear`, `0`, backspace) on the pairing screen (`static/index.html`, `static/style.css`, `static/app.js`) with `inputmode="none"` / `readonly` so Android's system keyboard never pops over the card, while still supporting physical keyboard digits, `Backspace`, `Escape`, and `Enter`.
+
+### Changed
+- Matched PIN number typography across PC and tablet (`tray_win.py` selects `Cascadia Mono` with `Consolas` fallback at bold `20pt`, and `.pin-input`/`.pin-key` use bold `tabular-nums` `--font-mono`).
+
 ## [0.3.10] - 2026-12-29
 
 ### Changed

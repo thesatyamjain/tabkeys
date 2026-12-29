@@ -1199,11 +1199,54 @@
     tryPair(pin);
   });
 
-  pinInput.addEventListener("input", () => {
-    const digits = pinInput.value.replace(/\D/g, "").slice(0, 6);
-    if (pinInput.value !== digits) pinInput.value = digits;
+  function updatePinDigits(next) {
+    const digits = next.replace(/\D/g, "").slice(0, 6);
+    pinInput.value = digits;
+    if (digits.length > 0 && !pairError.hidden) {
+      pairError.hidden = true;
+    }
     if (digits.length === 6 && !pairSubmit.disabled) {
       tryPair(digits);
+    }
+  }
+
+  pinInput.addEventListener("input", () => updatePinDigits(pinInput.value));
+
+  const pinPad = document.getElementById("pin-pad");
+  if (pinPad) {
+    pinPad.addEventListener("click", (e) => {
+      const btn = e.target.closest(".pin-key");
+      if (!btn || pairSubmit.disabled) return;
+      buzz();
+      const digit = btn.dataset.digit;
+      const action = btn.dataset.pinAction;
+      if (digit !== undefined) {
+        updatePinDigits(pinInput.value + digit);
+      } else if (action === "back") {
+        updatePinDigits(pinInput.value.slice(0, -1));
+      } else if (action === "clear") {
+        pinInput.value = "";
+        pairError.hidden = true;
+      }
+    });
+  }
+
+  // Still allow typing the PIN with a physical keyboard on desktop.
+  document.addEventListener("keydown", (e) => {
+    if (pairScreen.hidden || pairSubmit.disabled || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      updatePinDigits(pinInput.value + e.key);
+    } else if (e.key === "Backspace") {
+      e.preventDefault();
+      updatePinDigits(pinInput.value.slice(0, -1));
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      pinInput.value = "";
+      pairError.hidden = true;
+    } else if (e.key === "Enter" && pinInput.value.length === 6) {
+      e.preventDefault();
+      tryPair(pinInput.value);
     }
   });
 

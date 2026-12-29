@@ -146,14 +146,71 @@ button:focus-visible, input:focus-visible {
   color: var(--ink);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px 12px;
+  padding: 13px 12px;
   font-family: var(--font-mono);
-  font-size: 28px;
+  font-size: 30px;
+  font-weight: 700;
   letter-spacing: 0.34em;
   text-indent: 0.34em;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  caret-color: var(--accent);
+  caret-color: transparent;
+  cursor: default;
+}
+
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pin-key {
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--cap);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 21px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 2px 0 var(--cap-lip), inset 0 1px 0 var(--cap-shine);
+  transition: transform 60ms var(--ease);
+}
+
+.pin-key:active {
+  transform: translateY(2px);
+  background: var(--cap-down);
+  box-shadow: 0 0 0 var(--cap-lip);
+}
+
+.pin-key-fn {
+  background: var(--cap-mod);
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-height: 620px) {
+  .pair-card {
+    padding: 18px 20px 16px;
+    gap: 10px;
+  }
+  .pin-input {
+    padding: 9px 10px;
+    font-size: 26px;
+  }
+  .pin-key {
+    height: 40px;
+    font-size: 18px;
+  }
 }
 
 .pair-error {

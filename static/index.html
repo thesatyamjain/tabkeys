@@ -32,14 +32,34 @@
         id="pin-input"
         class="pin-input"
         type="text"
-        inputmode="numeric"
+        inputmode="none"
         pattern="[0-9]{6}"
         maxlength="6"
         placeholder="000000"
-        autocomplete="one-time-code"
+        autocomplete="off"
+        readonly
         required
       >
       <p id="pair-error" class="pair-error" role="alert" hidden></p>
+      <div id="pin-pad" class="pin-pad" role="group" aria-label="PIN keypad">
+        <button type="button" class="pin-key" data-digit="1">1</button>
+        <button type="button" class="pin-key" data-digit="2">2</button>
+        <button type="button" class="pin-key" data-digit="3">3</button>
+        <button type="button" class="pin-key" data-digit="4">4</button>
+        <button type="button" class="pin-key" data-digit="5">5</button>
+        <button type="button" class="pin-key" data-digit="6">6</button>
+        <button type="button" class="pin-key" data-digit="7">7</button>
+        <button type="button" class="pin-key" data-digit="8">8</button>
+        <button type="button" class="pin-key" data-digit="9">9</button>
+        <button type="button" class="pin-key pin-key-fn" data-pin-action="clear">Clear</button>
+        <button type="button" class="pin-key" data-digit="0">0</button>
+        <button type="button" class="pin-key pin-key-fn" data-pin-action="back" aria-label="Backspace">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 5H9l-7 7 7 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/>
+            <path d="M17 9l-6 6M11 9l6 6"/>
+          </svg>
+        </button>
+      </div>
       <button id="pair-submit" class="btn-primary" type="submit">Pair with PC</button>
     </form>
   </main>

@@ -8,6 +8,7 @@ import secrets
 import sys
 import threading
 import tkinter as tk
+import tkinter.font as tkfont
 import webbrowser
 import winreg
 from ctypes import wintypes
@@ -308,10 +309,11 @@ class TabKeysApp:
         self.status_label = tk.Label(live_row, text="Waiting for tablet", bg=BG, fg=DIM, font=("Segoe UI", 9))
         self.status_label.pack(side="left", padx=(6, 0))
 
+        mono = "Cascadia Mono" if "Cascadia Mono" in tkfont.families(self.root) else "Consolas"
         pin_bar = tk.Frame(wrap, bg=SURFACE, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=9)
         pin_bar.pack(fill="x")
         tk.Label(pin_bar, text="PIN", bg=SURFACE, fg=DIM, font=("Segoe UI", 9, "bold")).pack(side="left")
-        self.pin_label = tk.Label(pin_bar, text=self.pin, bg=SURFACE, fg=ACCENT, font=("Consolas", 18, "bold"))
+        self.pin_label = tk.Label(pin_bar, text=self.pin, bg=SURFACE, fg=ACCENT, font=(mono, 20, "bold"))
         self.pin_label.pack(side="left", padx=(10, 0))
         _make_btn(pin_bar, "New", self.regenerate_pin).pack(side="right", padx=(6, 0))
         _make_btn(pin_bar, "Copy", self.copy_pin).pack(side="right")

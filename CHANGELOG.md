@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.2] - 2026-12-29
+
+### Fixed
+- Made Android PC auto-detection reliable (`MainActivity.kt`):
+  - Added a fast `1.2s` `/api/health` check on the saved URL at startup so a changed PC IP (e.g. `.42` → `.33`) immediately jumps to discovery instead of stalling WebView.
+  - Sent 3 staggered UDP broadcast bursts (`0ms`, `400ms`, `900ms` over `2.2s`) so Wi-Fi power-save doesn't drop discovery probes.
+  - Added a fast parallel `/24` TCP `:8765` `/api/health` fallback when UDP `8766` broadcasts are blocked by a router or Windows Firewall.
+
 ## [0.4.1] - 2026-12-29
 
 ### Changed

@@ -48,11 +48,17 @@ import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
+import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
@@ -166,7 +172,29 @@ class MainActivity : Activity() {
         val savedUrl = prefs.getString(KEY_URL, "") ?: ""
         if (savedUrl.isNotEmpty()) {
             urlInput.setText(savedUrl)
-            openUrl(savedUrl)
+            // Fast reachability check so a stale IP never hangs WebView for 15-30s.
+            discoverStatus.text = "Checking last PC..."
+            thread {
+                val reachable = try {
+                    val base = savedUrl.trimEnd('/')
+                    val conn = (URL("$base/api/health").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 1200
+                        readTimeout = 1200
+                    }
+                    val ok = conn.responseCode == 200
+                    conn.disconnect()
+                    ok
+                } catch (_: Exception) {
+                    false
+                }
+                runOnUiThread {
+                    if (reachable) {
+                        openUrl(savedUrl)
+                    } else {
+                        showConnect("Saved PC address is offline — searching Wi-Fi...")
+                    }
+                }
+            }
         } else {
             discoverPcs()
             autoCheckedUpdate = true
@@ -450,7 +478,7 @@ class MainActivity : Activity() {
     private fun discoverPcs() {
         if (discovering) return
         discovering = true
-        discoverStatus.text = "Searching Wi-Fi for TabKeys PCs..."
+        discoverStatus.text = "Searching Wi-Fi for PCs..."
         detectedList.removeAllViews()
         thread {
             val found = LinkedHashMap<String, Pair<String, Int>>()
@@ -458,11 +486,12 @@ class MainActivity : Activity() {
             try {
                 sock = DatagramSocket().apply {
                     broadcast = true
-                    soTimeout = 450
+                    soTimeout = 350
                 }
                 val probe = DISCOVERY_MAGIC.toByteArray(Charsets.UTF_8)
                 val targets = LinkedHashSet<InetAddress>()
                 targets.add(InetAddress.getByName("255.255.255.255"))
+                val localPrefixes = LinkedHashSet<String>()
                 try {
                     val ifaces = NetworkInterface.getNetworkInterfaces()
                     while (ifaces != null && ifaces.hasMoreElements()) {
@@ -470,19 +499,35 @@ class MainActivity : Activity() {
                         if (!ni.isUp || ni.isLoopback) continue
                         for (ia in ni.interfaceAddresses) {
                             ia.broadcast?.let { targets.add(it) }
+                            val addr = ia.address
+                            if (addr is Inet4Address) {
+                                val parts = addr.hostAddress?.split(".")
+                                if (parts != null && parts.size == 4 && parts[0] != "169") {
+                                    localPrefixes.add("${parts[0]}.${parts[1]}.${parts[2]}.")
+                                }
+                            }
                         }
                     }
                 } catch (_: Exception) {
                 }
-                for (t in targets) {
-                    try {
-                        sock.send(DatagramPacket(probe, probe.size, t, DISCOVERY_PORT))
-                    } catch (_: Exception) {
-                    }
-                }
-                val deadline = System.currentTimeMillis() + 1400L
+
+                // Send 3 UDP probe bursts so Wi-Fi power-save doesn't swallow a single packet.
+                val start = System.currentTimeMillis()
+                val sendTimes = longArrayOf(0L, 400L, 900L)
+                var sentIdx = 0
+                val deadline = start + 2200L
                 val buf = ByteArray(512)
                 while (System.currentTimeMillis() < deadline && found.size < 8) {
+                    val elapsed = System.currentTimeMillis() - start
+                    if (sentIdx < sendTimes.size && elapsed >= sendTimes[sentIdx]) {
+                        for (t in targets) {
+                            try {
+                                sock.send(DatagramPacket(probe, probe.size, t, DISCOVERY_PORT))
+                            } catch (_: Exception) {
+                            }
+                        }
+                        sentIdx++
+                    }
                     val pkt = DatagramPacket(buf, buf.size)
                     try {
                         sock.receive(pkt)
@@ -498,6 +543,40 @@ class MainActivity : Activity() {
                     } catch (_: Exception) {
                         continue
                     }
+                }
+
+                // Fallback when router/Firewall drops UDP 8766: fast parallel TCP 8765 /api/health scan.
+                if (found.isEmpty() && localPrefixes.isNotEmpty()) {
+                    runOnUiThread { discoverStatus.text = "Scanning subnet for TabKeys PCs..." }
+                    val hits = ConcurrentHashMap<String, Pair<String, Int>>()
+                    val pool = Executors.newFixedThreadPool(24)
+                    for (prefix in localPrefixes.take(2)) {
+                        for (host in 1..254) {
+                            val ip = "$prefix$host"
+                            pool.submit {
+                                try {
+                                    Socket().use { s ->
+                                        s.connect(InetSocketAddress(ip, 8765), 180)
+                                    }
+                                    val conn = (URL("http://$ip:8765/api/health").openConnection() as HttpURLConnection).apply {
+                                        connectTimeout = 450
+                                        readTimeout = 450
+                                    }
+                                    if (conn.responseCode == 200) {
+                                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                                        if (JSONObject(body).optBoolean("ok", false)) {
+                                            hits[ip] = "TabKeys PC" to 8765
+                                        }
+                                    }
+                                    conn.disconnect()
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                    }
+                    pool.shutdown()
+                    pool.awaitTermination(3500, TimeUnit.MILLISECONDS)
+                    found.putAll(hits)
                 }
             } catch (_: Exception) {
             } finally {
@@ -956,7 +1035,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.4.1"
+        private const val APP_VERSION = "0.4.2"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

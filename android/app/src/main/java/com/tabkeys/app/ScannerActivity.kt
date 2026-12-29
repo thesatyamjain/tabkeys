@@ -41,26 +41,26 @@ class ScannerActivity : Activity(), DecoratedBarcodeView.TorchListener {
         val root = findViewById<FrameLayout>(android.R.id.content).getChildAt(0) as FrameLayout
         root.addView(
             reticleView(),
+            1,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
-            ),
-            1
+            )
         )
 
         val closeBtn = findViewById<TextView>(R.id.scanner_close)
-        closeBtn.background = pill("#B322201D", "#444039", 21)
+        closeBtn.background = pill("#B322201D", "#444039", 21f)
         closeBtn.setOnClickListener { finish() }
 
         torchBtn = findViewById(R.id.scanner_torch)
-        torchBtn.background = pill("#B322201D", "#444039", 21)
+        torchBtn.background = pill("#B322201D", "#444039", 21f)
         val hasFlash = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
         torchBtn.visibility = if (hasFlash) View.VISIBLE else View.INVISIBLE
         torchBtn.setOnClickListener {
             if (torchOn) barcodeView.setTorchOff() else barcodeView.setTorchOn()
         }
 
-        findViewById<LinearLayout>(R.id.scanner_bottom).background = pill("#CC22201D", "#3A3731", 12)
+        findViewById<LinearLayout>(R.id.scanner_bottom).background = pill("#CC22201D", "#3A3731", 12f)
 
         capture = CaptureManager(this, barcodeView)
         capture.initializeFromIntent(intent, savedInstanceState)
@@ -108,14 +108,14 @@ class ScannerActivity : Activity(), DecoratedBarcodeView.TorchListener {
     override fun onTorchOn() {
         torchOn = true
         torchBtn.text = "On"
-        torchBtn.background = pill("#E05A2B", "#E05A2B", 21)
+        torchBtn.background = pill("#E05A2B", "#E05A2B", 21f)
         torchBtn.setTextColor(Color.parseColor("#FFFAF5"))
     }
 
     override fun onTorchOff() {
         torchOn = false
         torchBtn.text = "Light"
-        torchBtn.background = pill("#B322201D", "#444039", 21)
+        torchBtn.background = pill("#B322201D", "#444039", 21f)
         torchBtn.setTextColor(Color.parseColor("#F2EEE8"))
     }
 

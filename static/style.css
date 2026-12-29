@@ -198,7 +198,7 @@ button:focus-visible, input:focus-visible {
   -webkit-user-select: none;
 }
 
-.deck[hidden], .pair-screen[hidden], .panel[hidden], .text-bar[hidden], .glide-bar[hidden] {
+.deck[hidden], .pair-screen[hidden], .panel[hidden], .text-bar[hidden], .glide-bar[hidden], .icon-btn[hidden] {
   display: none;
 }
 

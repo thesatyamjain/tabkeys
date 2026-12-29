@@ -1308,17 +1308,25 @@
     closeOptionsMenu();
   });
 
-  btnFullscreen.addEventListener("click", async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
+  const isNativeOrStandalone =
+    /\bwv\b/i.test(navigator.userAgent) ||
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  if (isNativeOrStandalone || !document.fullscreenEnabled) {
+    btnFullscreen.hidden = true;
+  } else {
+    btnFullscreen.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch {
+        // Fullscreen may be unsupported on some iOS Safari versions.
       }
-    } catch {
-      // Fullscreen may be unsupported on some iOS Safari versions.
-    }
-  });
+    });
+  }
 
   btnUnpair.addEventListener("click", async () => {
     await apiPost("/api/unpair", {});

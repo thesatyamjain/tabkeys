@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.4] - 2026-12-29
+
+### Added
+- Custom branded Android QR scanner UI (`ScannerActivity.kt`, `res/layout/activity_scanner.xml`): replaces ZXing's default screen with TabKeys' warm-graphite mask, crisp vermilion corner-bracket reticle, top Close/title/flashlight (`Light`/`On`) bar, and bottom hint pill.
+
 ## [0.4.3] - 2026-12-29
 
 ### Changed

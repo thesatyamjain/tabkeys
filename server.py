@@ -269,8 +269,14 @@ def dispatch_action(controller: InputController, data: dict) -> None:
 
 
 class TabKeysServer(ThreadingHTTPServer):
-    allow_reuse_address = True
+    # On Windows, SO_REUSEADDR lets multiple TabKeys processes bind port 8765 at once.
+    allow_reuse_address = sys.platform != "win32"
     daemon_threads = True
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def __init__(
         self,

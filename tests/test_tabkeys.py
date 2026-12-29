@@ -349,6 +349,19 @@ class ServerIntegrationTests(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertTrue(data["token"])
 
+    def test_exclusive_port_bind_blocks_duplicate_server(self) -> None:
+        if sys.platform != "win32":
+            self.skipTest("SO_EXCLUSIVEADDRUSE check is Windows-specific")
+        with self.assertRaises(OSError):
+            dup = server.TabKeysServer(
+                ("127.0.0.1", self.port),
+                "999999",
+                self.controller,
+                lan_ips=["127.0.0.1"],
+                received_dir=self.received_dir,
+            )
+            dup.server_close()
+
     def test_clipboard_and_upload(self) -> None:
         # Filename sanitization
         self.assertEqual(server.sanitize_filename("../../evil.png"), "evil.png")

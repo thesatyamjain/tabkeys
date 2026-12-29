@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.2] - 2026-12-29
+
+### Fixed
+- Prevented multiple TabKeys instances from binding port `8765` simultaneously on Windows (`allow_reuse_address = sys.platform != "win32"` + `SO_EXCLUSIVEADDRUSE`), fixing pairing failures caused by older/duplicate instances silently hijacking requests with a different PIN. Added regression test `test_exclusive_port_bind_blocks_duplicate_server`.
+
 ## [0.3.1] - 2026-12-29
 
 ### Fixed

@@ -316,6 +316,7 @@ def detect_network_info() -> tuple[list[dict[str, str]], bool, bool]:
                 text=True,
                 timeout=5,
                 check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 raw = json.loads(proc.stdout)

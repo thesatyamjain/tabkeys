@@ -17,6 +17,7 @@ WM_DESTROY = 0x0002
 WM_COMMAND = 0x0111
 WM_USER = 0x0400
 WM_TRAYICON = WM_USER + 20
+WM_SHOW_TABKEYS = WM_USER + 21
 WM_LBUTTONDBLCLK = 0x0203
 WM_RBUTTONUP = 0x0205
 
@@ -120,6 +121,8 @@ def _setup_win32():
     u32.PostQuitMessage.argtypes = (ctypes.c_int,)
     u32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
     u32.PostMessageW.restype = wintypes.BOOL
+    u32.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
+    u32.FindWindowW.restype = wintypes.HWND
     u32.DestroyWindow.argtypes = (wintypes.HWND,)
     u32.GetMessageW.argtypes = (ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
     u32.TranslateMessage.argtypes = (ctypes.POINTER(wintypes.MSG),)
@@ -374,6 +377,9 @@ def _start_tray_thread(app: TabKeysApp, pin: str):
                 elif cmd == ID_QUIT:
                     app.root.after(0, app.quit)
                 return 0
+            if msg == WM_SHOW_TABKEYS:
+                app.root.after(0, app.show)
+                return 0
             if msg == WM_DESTROY:
                 u32.PostQuitMessage(0)
                 return 0
@@ -424,9 +430,13 @@ def main() -> int:
     try:
         httpd = server.TabKeysServer(("0.0.0.0", port), pin, controller)
     except OSError:
+        existing = u32.FindWindowW("TabKeysTrayWindow", None)
+        if existing:
+            u32.PostMessageW(existing, WM_SHOW_TABKEYS, 0, 0)
+            return 0
         u32.MessageBoxW(
             None,
-            f"TabKeys is already running on port {port}.\nDouble-click the TabKeys tray icon to show it.",
+            f"Port {port} is already in use by another program or an older TabKeys window.",
             "TabKeys",
             MB_OK | MB_ICONINFORMATION,
         )

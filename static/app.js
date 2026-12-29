@@ -1408,6 +1408,7 @@
     const files = Array.from(fileList || []);
     if (!files.length) return;
     fileInput.disabled = true;
+    const uploaded = [];
     try {
       for (let i = 0; i < files.length; i += 1) {
         const file = files[i];
@@ -1440,6 +1441,7 @@
           setSendStatus(uploadStatus, `${file.name}: ${data.error || "Upload failed"}`, "error");
           continue;
         }
+        uploaded.push(data.filename);
         const li = document.createElement("li");
         const nameSpan = document.createElement("span");
         nameSpan.textContent = data.filename;
@@ -1449,6 +1451,16 @@
         uploadList.prepend(li);
         setSendStatus(uploadStatus, `Saved to received\\${data.filename}`, "ok");
         buzz();
+      }
+      if (uploaded.length) {
+        const clipRes = await apiPost("/api/clipboard/files", { files: uploaded });
+        if (clipRes && clipRes.data.ok) {
+          const msg =
+            uploaded.length === 1
+              ? `Saved & copied ${uploaded[0]} to PC clipboard (Ctrl+V).`
+              : `Saved & copied ${uploaded.length} files to PC clipboard (Ctrl+V).`;
+          setSendStatus(uploadStatus, msg, "ok");
+        }
       }
     } catch {
       setSendStatus(uploadStatus, "Upload failed — check connection.", "error");

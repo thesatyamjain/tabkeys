@@ -121,6 +121,9 @@ class MainActivity : Activity() {
                     fileCallback = callback
                     return try {
                         val intent = params.createIntent()
+                        if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        }
                         startActivityForResult(intent, REQ_FILE)
                         true
                     } catch (_: Exception) {
@@ -698,7 +701,13 @@ class MainActivity : Activity() {
             fileCallback = null
             if (cb != null) {
                 val results = if (resultCode == RESULT_OK) {
-                    WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                    val clip = data?.clipData
+                    if (clip != null && clip.itemCount > 0) {
+                        Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+                    } else {
+                        data?.data?.let { arrayOf(it) }
+                            ?: WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                    }
                 } else {
                     null
                 }
@@ -755,7 +764,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.7"
+        private const val APP_VERSION = "0.3.8"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

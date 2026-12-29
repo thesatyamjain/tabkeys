@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import ctypes
 import os
+import struct
 import sys
 import time
 from ctypes import wintypes
+from pathlib import Path
 from threading import Lock
 
 CF_UNICODETEXT = 13
+CF_HDROP = 15
 GMEM_MOVEABLE = 0x0002
 
 INPUT_MOUSE = 0
@@ -172,6 +175,15 @@ def _make_mouse_input(dx: int = 0, dy: int = 0, data: int = 0, flags: int = 0) -
     )
 
 
+def build_hdrop_bytes(paths: list[str]) -> bytes:
+    """Encode file paths as a Win32 CF_HDROP payload (DROPFILES + UTF-16LE double-null list)."""
+    if not paths:
+        raise ValueError("At least one file path is required")
+    header = struct.pack("<IIIII", 20, 0, 0, 0, 1)  # pFiles=20, pt=(0,0), fNC=0, fWide=1
+    body = b"".join(p.encode("utf-16-le") + b"\x00\x00" for p in paths) + b"\x00\x00"
+    return header + body
+
+
 def encode_unicode_units(text: str) -> list[int]:
     """Encode a Python string into UTF-16LE code units for KEYEVENTF_UNICODE."""
     raw = text.encode("utf-16-le")
@@ -189,6 +201,7 @@ class InputController:
         self._held_mods: set[str] = set()
         self.recorded: list[tuple] = []
         self.last_clipboard: str = ""
+        self.last_clipboard_files: tuple[str, ...] = ()
 
         if not self.dry_run:
             self._send_input = ctypes.windll.user32.SendInput
@@ -224,6 +237,38 @@ class InputController:
         self._u32 = u32
         self._k32 = k32
 
+    def _set_clipboard_raw(self, fmt: int, data: bytes) -> None:
+        u32, k32 = self._u32, self._k32
+        opened = False
+        for _ in range(5):
+            if u32.OpenClipboard(None):
+                opened = True
+                break
+            time.sleep(0.015)
+        if not opened:
+            raise OSError("Could not open Windows clipboard (locked by another app).")
+        hmem = None
+        try:
+            if not u32.EmptyClipboard():
+                raise OSError("Could not clear Windows clipboard.")
+            hmem = k32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+            if not hmem:
+                raise OSError("Could not allocate clipboard memory.")
+            ptr = k32.GlobalLock(hmem)
+            if not ptr:
+                raise OSError("Could not lock clipboard memory.")
+            try:
+                ctypes.memmove(ptr, data, len(data))
+            finally:
+                k32.GlobalUnlock(hmem)
+            if not u32.SetClipboardData(fmt, hmem):
+                raise OSError("Could not set Windows clipboard data.")
+            hmem = None  # Ownership transferred to the OS.
+        finally:
+            if hmem:
+                k32.GlobalFree(hmem)
+            u32.CloseClipboard()
+
     def set_clipboard_text(self, text: str) -> None:
         """Place UTF-16LE text onto the Windows clipboard safely."""
         with self._lock:
@@ -231,37 +276,19 @@ class InputController:
             self.recorded.append(("clipboard", text))
             if self.dry_run:
                 return
-            data = text.encode("utf-16-le") + b"\x00\x00"
-            u32, k32 = self._u32, self._k32
-            opened = False
-            for _ in range(5):
-                if u32.OpenClipboard(None):
-                    opened = True
-                    break
-                time.sleep(0.015)
-            if not opened:
-                raise OSError("Could not open Windows clipboard (locked by another app).")
-            hmem = None
-            try:
-                if not u32.EmptyClipboard():
-                    raise OSError("Could not clear Windows clipboard.")
-                hmem = k32.GlobalAlloc(GMEM_MOVEABLE, len(data))
-                if not hmem:
-                    raise OSError("Could not allocate clipboard memory.")
-                ptr = k32.GlobalLock(hmem)
-                if not ptr:
-                    raise OSError("Could not lock clipboard memory.")
-                try:
-                    ctypes.memmove(ptr, data, len(data))
-                finally:
-                    k32.GlobalUnlock(hmem)
-                if not u32.SetClipboardData(CF_UNICODETEXT, hmem):
-                    raise OSError("Could not set Windows clipboard data.")
-                hmem = None  # Ownership transferred to the OS.
-            finally:
-                if hmem:
-                    k32.GlobalFree(hmem)
-                u32.CloseClipboard()
+            self._set_clipboard_raw(CF_UNICODETEXT, text.encode("utf-16-le") + b"\x00\x00")
+
+    def set_clipboard_files(self, paths: list[str]) -> None:
+        """Place one or more file paths onto the Windows clipboard as CF_HDROP."""
+        resolved = [str(Path(p).resolve()) for p in paths if p]
+        if not resolved:
+            raise ValueError("At least one file path is required")
+        with self._lock:
+            self.last_clipboard_files = tuple(resolved)
+            self.recorded.append(("clipboard_files", tuple(resolved)))
+            if self.dry_run:
+                return
+            self._set_clipboard_raw(CF_HDROP, build_hdrop_bytes(resolved))
 
     def _emit(self, events: list[INPUT]) -> None:
         if not events:

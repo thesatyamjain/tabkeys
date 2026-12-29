@@ -464,6 +464,33 @@ class ServerIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(st, 413)
 
+        # Multi-file CF_HDROP clipboard payload encoding
+        raw_hdrop = input_win.build_hdrop_bytes([r"C:\tmp\a.png", r"C:\tmp\b.mp4"])
+        self.assertEqual(raw_hdrop[:20], (20).to_bytes(4, "little") + b"\x00" * 12 + (1).to_bytes(4, "little"))
+        self.assertTrue(raw_hdrop.endswith(b"\x00\x00\x00\x00"))
+        decoded_paths = raw_hdrop[20:-4].decode("utf-16-le").split("\x00")
+        self.assertEqual(decoded_paths, [r"C:\tmp\a.png", r"C:\tmp\b.mp4"])
+
+        # Multi-file clipboard endpoint (unauth, missing/traversal, valid batch + paste)
+        st, _, _ = self._request("POST", "/api/clipboard/files", {"files": ["photo.png"]})
+        self.assertEqual(st, 401)
+        st, _, _ = self._request("POST", "/api/clipboard/files", {"files": ["missing.png"]}, headers=auth)
+        self.assertEqual(st, 404)
+        st, resp, _ = self._request(
+            "POST",
+            "/api/clipboard/files",
+            {"files": ["photo.png", "photo_1.png"], "paste": True},
+            headers=auth,
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(resp["count"], 2)
+        self.assertTrue(resp["pasted"])
+        self.assertEqual(
+            self.controller.last_clipboard_files,
+            (str((self.received_dir / "photo.png").resolve()), str((self.received_dir / "photo_1.png").resolve())),
+        )
+        self.assertEqual(self.controller.recorded[-1], ("key", "V", ("ctrl",)))
+
 
 if __name__ == "__main__":
     unittest.main()

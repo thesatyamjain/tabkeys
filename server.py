@@ -777,6 +777,45 @@ class TabKeysHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "length": len(text), "pasted": paste})
             return
 
+        if path == "/api/clipboard/files":
+            if not self.server.auth.is_valid_token(self._extract_token()):
+                self._send_json(401, {"ok": False, "error": "Pairing required"})
+                return
+            body = self._read_json(max_bytes=16 * 1024)
+            if body is None:
+                return
+            raw_files = body.get("files") if isinstance(body, dict) else None
+            paste = body.get("paste", False) if isinstance(body, dict) else False
+            if not isinstance(raw_files, list) or not (1 <= len(raw_files) <= 50):
+                self._send_json(400, {"ok": False, "error": "Field 'files' must be 1..50 filenames"})
+                return
+            if type(paste) is not bool:
+                self._send_json(400, {"ok": False, "error": "Field 'paste' must be boolean"})
+                return
+            base = self.server.received_dir.resolve()
+            resolved: list[str] = []
+            for item in raw_files:
+                if not isinstance(item, str) or not item.strip():
+                    self._send_json(400, {"ok": False, "error": "Invalid filename"})
+                    return
+                safe = sanitize_filename(item)
+                candidate = (base / safe).resolve()
+                if candidate.parent != base or not candidate.is_file():
+                    self._send_json(404, {"ok": False, "error": f"File not found: {safe}"})
+                    return
+                resolved.append(str(candidate))
+            try:
+                self.server.controller.set_clipboard_files(resolved)
+                if paste:
+                    if not self.server.controller.dry_run:
+                        time.sleep(0.03)
+                    self.server.controller.tap_key("V", ["ctrl"])
+            except OSError as exc:
+                self._send_json(500, {"ok": False, "error": str(exc)})
+                return
+            self._send_json(200, {"ok": True, "count": len(resolved), "pasted": paste})
+            return
+
         if path == "/api/upload":
             if not self.server.auth.is_valid_token(self._extract_token()):
                 self._send_json(401, {"ok": False, "error": "Pairing required"})

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.8] - 2026-12-29
+
+### Added
+- Multi-media send and automatic Windows clipboard copy (`input_win.py`, `server.py`, `static/app.js`, `MainActivity.kt`):
+  - Uploaded files/photos/videos are copied together to the Windows clipboard as `CF_HDROP` via `POST /api/clipboard/files` so one `Ctrl+V` pastes them all into Explorer, WhatsApp, Telegram, Discord, etc.
+  - Enabled explicit `EXTRA_ALLOW_MULTIPLE` and `clipData` multi-URI extraction in Android WebView's file picker so multi-select works reliably on Android.
+
 ## [0.3.7] - 2026-12-29
 
 ### Added

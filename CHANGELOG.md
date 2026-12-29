@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.10] - 2026-12-29
+
+### Fixed
+- Fixed `HTTP 501 Unsupported method ('{}GET')` after clicking Exit / disconnecting (`server.py`):
+  - `POST /api/unpair` previously replied without reading its `"{}"` request body, leaving those bytes on the HTTP/1.1 keep-alive socket so the next `GET` parsed as `{}GET`.
+  - Drained small bodies on `/api/unpair` and sent `Connection: close` (`self.close_connection = True`) whenever any `POST` returns early (e.g. `401`/`403`/`413`/`415`/`429`) without consuming its `Content-Length`. Added regression test `test_keepalive_after_unpair_and_rejected_post`.
+
 ## [0.4.9] - 2026-12-29
 
 ### Fixed

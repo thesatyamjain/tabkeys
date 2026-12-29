@@ -588,16 +588,35 @@ class TabKeysHandler(BaseHTTPRequestHandler):
 
     def _send_json(self, status: int, body: dict, extra_headers: dict[str, str] | None = None) -> None:
         raw = json.dumps(body).encode("utf-8")
+        headers = dict(extra_headers) if extra_headers else {}
+        if self.command == "POST" and not getattr(self, "_body_consumed", False):
+            try:
+                pending = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                pending = 1
+            if pending > 0:
+                self.close_connection = True
+                headers["Connection"] = "close"
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
         self._security_headers()
-        if extra_headers:
-            for k, v in extra_headers.items():
-                self.send_header(k, v)
+        for k, v in headers.items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(raw)
+
+    def _drain_small_body(self, max_bytes: int = MAX_BODY_BYTES) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return
+        if 0 < length <= max_bytes:
+            self.rfile.read(length)
+            self._body_consumed = True
+        elif length == 0:
+            self._body_consumed = True
 
     def _extract_token(self) -> str | None:
         header_tok = self.headers.get("X-TabKeys-Token")
@@ -637,6 +656,7 @@ class TabKeysHandler(BaseHTTPRequestHandler):
             self._send_json(413, {"ok": False, "error": "Payload too large"})
             return None
         raw = self.rfile.read(length)
+        self._body_consumed = True
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -791,6 +811,7 @@ class TabKeysHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self) -> None:
+        self._body_consumed = False
         if not self._check_origin():
             self._send_json(403, {"ok": False, "error": "Origin mismatch"})
             return
@@ -831,6 +852,7 @@ class TabKeysHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/unpair":
+            self._drain_small_body()
             tok = self._extract_token()
             if not self.server.auth.is_valid_token(tok):
                 self._send_json(401, {"ok": False, "error": "Not paired"})
@@ -937,6 +959,7 @@ class TabKeysHandler(BaseHTTPRequestHandler):
                             raise OSError("Upload interrupted")
                         fh.write(chunk)
                         remaining -= len(chunk)
+                self._body_consumed = True
                 # Ensure destination name is still unique before final rename.
                 if dest.exists():
                     dest = unique_dest_path(dest_dir, safe_name)

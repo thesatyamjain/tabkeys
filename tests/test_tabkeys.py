@@ -338,6 +338,41 @@ class ServerIntegrationTests(unittest.TestCase):
         st, _, _ = self._request("POST", "/api/input", {"type": "key", "code": "Enter"}, headers=auth)
         self.assertEqual(st, 401)
 
+    def test_keepalive_after_unpair_and_rejected_post(self) -> None:
+        # Regression: unread "{}" on POST /api/unpair corrupted next GET into "{}GET" (HTTP 501).
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+        try:
+            body = json.dumps({"pin": self.pin}).encode("utf-8")
+            conn.request("POST", "/api/pair", body, {"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            token = json.loads(resp.read().decode("utf-8"))["token"]
+            self.assertEqual(resp.status, 200)
+
+            conn.request(
+                "POST",
+                "/api/unpair",
+                b"{}",
+                {"Content-Type": "application/json", "X-TabKeys-Token": token},
+            )
+            resp = conn.getresponse()
+            resp.read()
+            self.assertEqual(resp.status, 200)
+
+            conn.request("GET", "/api/session")
+            resp = conn.getresponse()
+            payload = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(resp.status, 200)
+            self.assertFalse(payload["paired"])
+
+            # Rejected POST with unread body must send Connection: close instead of poisoning keep-alive.
+            conn.request("POST", "/api/input", b'{"type":"release_all"}', {"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            resp.read()
+            self.assertEqual(resp.status, 401)
+            self.assertEqual(resp.getheader("Connection"), "close")
+        finally:
+            conn.close()
+
     def test_rotate_pin_revokes_sessions_and_resets_failures(self) -> None:
         _, data, _ = self._request("POST", "/api/pair", {"pin": self.pin})
         old_token = data["token"]

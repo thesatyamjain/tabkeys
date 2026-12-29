@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.1] - 2026-12-29
+
+### Fixed
+- Centered the PIN pairing card vertically on mobile/tablet (`static/style.css`): removed the leftover `.pair-screen:focus-within { align-items: start; }` rule that pinned the card to the top of the screen after `pinInput.focus()` even though the in-app keypad never opens Android's soft keyboard.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added

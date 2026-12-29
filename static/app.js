@@ -69,6 +69,9 @@
   const btnUnlock = document.getElementById("btn-unlock");
   const btnFullscreen = document.getElementById("btn-fullscreen");
   const btnUnpair = document.getElementById("btn-unpair");
+  const keysStrip = document.getElementById("keys-strip");
+  const stripBtnText = document.getElementById("strip-btn-text");
+  const stripBtnFn = document.getElementById("strip-btn-fn");
   const glideBar = document.getElementById("glide-bar");
   const viewKeys = document.getElementById("view-keys");
   const viewPad = document.getElementById("view-pad");
@@ -494,6 +497,7 @@
     state.showFrow = !state.showFrow;
     localStorage.setItem(FROW_KEY, state.showFrow ? "1" : "0");
     setToggleState(btnFrow, state.showFrow);
+    if (stripBtnFn) stripBtnFn.setAttribute("aria-pressed", String(state.showFrow));
     viewKeys.querySelectorAll(".kb-row.is-fn").forEach((r) => {
       r.hidden = !state.showFrow;
     });
@@ -1386,6 +1390,7 @@
       const view = btn.dataset.view;
       document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
       viewKeys.hidden = view !== "keys";
+      if (keysStrip) keysStrip.hidden = view !== "keys";
       viewPad.hidden = view !== "pad";
       viewNum.hidden = view !== "num";
       viewVibe.hidden = view !== "vibe";
@@ -1428,9 +1433,24 @@
     const show = textBar.hidden;
     textBar.hidden = !show;
     setToggleState(btnTextBar, show);
+    if (stripBtnText) stripBtnText.setAttribute("aria-pressed", String(show));
     closeOptionsMenu();
     if (show) textInput.focus();
   });
+
+  if (stripBtnText) {
+    stripBtnText.addEventListener("click", () => {
+      buzz();
+      btnTextBar.click();
+    });
+  }
+  if (stripBtnFn) {
+    stripBtnFn.setAttribute("aria-pressed", String(state.showFrow));
+    stripBtnFn.addEventListener("click", () => {
+      buzz();
+      toggleFnRow();
+    });
+  }
 
   textBar.addEventListener("submit", async (e) => {
     e.preventDefault();

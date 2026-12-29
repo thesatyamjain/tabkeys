@@ -320,12 +320,20 @@ button:focus-visible, input:focus-visible {
 }
 
 .topbar {
+  width: 100%;
+  max-width: 1120px;
+  align-self: center;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
   flex-shrink: 0;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), inset 0 1px 0 var(--cap-shine);
 }
 
 .topbar-left, .topbar-right {
@@ -546,11 +554,23 @@ button:focus-visible, input:focus-visible {
 }
 
 .status-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--ink-dim);
   font-family: var(--font-mono);
   margin-right: 4px;
   white-space: nowrap;
+}
+
+.status-text::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
 }
 
 .status-text.is-ok {
@@ -570,6 +590,9 @@ button:focus-visible, input:focus-visible {
 
 /* Text / dictation bar */
 .text-bar {
+  width: 100%;
+  max-width: 1120px;
+  align-self: center;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -609,6 +632,9 @@ button:focus-visible, input:focus-visible {
 
 /* Glide suggestion bar & canvas trail */
 .glide-bar {
+  width: 100%;
+  max-width: 1120px;
+  align-self: center;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -644,10 +670,91 @@ button:focus-visible, input:focus-visible {
   transform: translateY(1px);
 }
 
+.keys-strip {
+  width: 100%;
+  max-width: 1120px;
+  align-self: center;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 5px 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), inset 0 1px 0 var(--cap-shine);
+}
+
+.keys-strip[hidden] {
+  display: none;
+}
+
+.keys-strip-macros,
+.keys-strip-toggles {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.keys-strip-macros {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.keys-strip-toggles {
+  flex-shrink: 0;
+}
+
+.keys-strip-macros::-webkit-scrollbar {
+  display: none;
+}
+
+.strip-btn {
+  appearance: none;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--cap-mod);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 var(--cap-lip), inset 0 1px 0 var(--cap-shine);
+  transition: transform 60ms var(--ease), background-color 100ms ease, border-color 100ms ease;
+}
+
+.strip-btn:hover {
+  background: var(--cap);
+}
+
+.strip-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.strip-toggle {
+  color: var(--ink-dim);
+}
+
+.strip-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
 #view-keys {
   position: relative;
   flex: 0 0 auto;
-  margin-top: auto;
+  margin-top: 0;
   width: 100%;
   max-width: 1120px;
   align-self: center;
@@ -1411,7 +1518,7 @@ button:focus-visible, input:focus-visible {
 @media (orientation: portrait) and (max-width: 900px) {
   #view-keys {
     flex: 0 0 auto;
-    margin-top: auto;
+    margin-top: 0;
     padding: 6px;
   }
   #view-keys .kb-row {

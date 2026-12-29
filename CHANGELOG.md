@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.7] - 2026-12-29
+
+### Changed
+- Redesigned the upper deck above the keyboard (`static/index.html`, `static/style.css`, `static/app.js`):
+  - Aligned `.topbar`, `.text-bar`, and `.glide-bar` to the same `1120px` rail as `#view-keys`, gave `.topbar` a recessed hardware surface card with a crisp status dot on `#status-text`.
+  - Added a docked `#keys-strip` quick-action bezel right above `#view-keys` (`Undo`, `Copy`, `Cut`, `Paste`, `Select All`, `Alt+Tab`, `Desktop` reusing `.macro-btn` handlers, plus pinned one-tap `Text` and `Fn row` toggles). Automatically hidden outside `Keys` mode, horizontally scrollable shortcuts on narrow portrait phones.
+
 ## [0.7.6] - 2026-12-29
 
 ### Fixed

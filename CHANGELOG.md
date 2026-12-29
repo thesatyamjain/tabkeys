@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.5] - 2026-12-29
+
+### Fixed
+- Fixed Windows OTA self-update relaunch crash (`Failed to load Python DLL ... _MEI...\python313.dll`) in `updater.py` by stripping `_MEIPASS2`/`_PYI_*` env vars, setting `PYINSTALLER_RESET_ENVIRONMENT=1`, and retrying `move /y` cleanly in the detached update batch helper.
+
 ## [0.3.4] - 2026-12-29
 
 ### Fixed

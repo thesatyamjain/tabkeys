@@ -609,7 +609,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.3.4"
+        private const val APP_VERSION = "0.3.5"
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"
         private const val RELEASES_API = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest"

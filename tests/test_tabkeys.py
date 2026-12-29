@@ -152,6 +152,13 @@ class QrUnitTests(unittest.TestCase):
         self.assertTrue(updater.is_allowed_download_url("https://objects.githubusercontent.com/x/y"))
         self.assertFalse(updater.is_allowed_download_url("http://github.com/thesatyamjain/tabkeys/releases/latest"))
         self.assertFalse(updater.is_allowed_download_url("https://evil.example/TabKeys.exe"))
+        clean = updater.build_clean_relaunch_env(
+            {"PATH": "C:\\Windows", "_MEIPASS2": "C:\\Temp\\_MEI1", "_PYI_APPLICATION_HOME_DIR": "C:\\Temp\\_MEI1"}
+        )
+        self.assertNotIn("_MEIPASS2", clean)
+        self.assertNotIn("_PYI_APPLICATION_HOME_DIR", clean)
+        self.assertEqual(clean.get("PYINSTALLER_RESET_ENVIRONMENT"), "1")
+        self.assertEqual(clean.get("PATH"), "C:\\Windows")
 
     def test_interface_classification_and_bt_host_page(self) -> None:
         self.assertEqual(

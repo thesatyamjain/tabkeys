@@ -124,22 +124,44 @@ def download_verified_asset(url: str, dest: Path, expected_digest: str = "", tim
         raise
 
 
+def build_clean_relaunch_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a copy of the environment without PyInstaller parent bootstrap vars."""
+    env = dict(os.environ if base_env is None else base_env)
+    for key in list(env):
+        if key == "_MEIPASS2" or key.startswith("_PYI_"):
+            del env[key]
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
 def apply_windows_exe_update(new_exe: Path) -> None:
-    """Spawn a tiny detached batch helper to replace running TabKeys.exe and relaunch."""
+    """Spawn a detached batch helper to replace running TabKeys.exe and relaunch cleanly."""
     import subprocess
 
     target = Path(sys.executable).resolve()
     bat = target.parent / f".tabkeys_update_{secrets.token_hex(3)}.bat"
     script = (
         "@echo off\r\n"
-        "ping -n 3 127.0.0.1 >nul\r\n"
-        f'move /y "{new_exe}" "{target}" >nul\r\n'
+        "setlocal\r\n"
+        "set \"_MEIPASS2=\"\r\n"
+        "set \"PYINSTALLER_RESET_ENVIRONMENT=1\"\r\n"
+        "set /a tries=0\r\n"
+        ":retry\r\n"
+        "set /a tries+=1\r\n"
+        "ping -n 2 127.0.0.1 >nul\r\n"
+        f'move /y "{new_exe}" "{target}" >nul 2>&1\r\n'
+        "if errorlevel 1 (\r\n"
+        "  if %tries% lss 10 goto retry\r\n"
+        "  goto cleanup\r\n"
+        ")\r\n"
         f'start "" "{target}"\r\n'
+        ":cleanup\r\n"
         'del "%~f0"\r\n'
     )
     bat.write_text(script, encoding="utf-8")
     subprocess.Popen(
         ["cmd.exe", "/c", str(bat)],
+        env=build_clean_relaunch_env(),
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0),
         close_fds=True,
     )

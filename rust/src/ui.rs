@@ -111,7 +111,7 @@ impl TabKeysApp {
     fn show_from_tray(&mut self, ctx: &egui::Context) {
         self.dark_caption_applied = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(625.0, 384.0)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(625.0, 392.0)));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
@@ -370,7 +370,7 @@ fn ui_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 impl eframe::App for TabKeysApp {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         if !self.dark_caption_applied {
-            apply_dark_titlebar(frame);
+            install_frameless_wndproc(frame, ctx.pixels_per_point());
             self.dark_caption_applied = true;
         }
         if self.minimized_pending {
@@ -440,20 +440,53 @@ impl eframe::App for TabKeysApp {
             }
         }
 
-        // Compact in-app header bar (native dark OS title bar handles drag, minimize, close)
-        egui::TopBottomPanel::top("header")
-            .exact_height(44.0)
-            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(16.0, 0.0)))
+        // Integrated frameless window title bar (drag to move, logo, Refresh, Update, Minimize, Close/Hide)
+        egui::TopBottomPanel::top("titlebar")
+            .exact_height(36.0)
+            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(14.0, 0.0)))
             .show_separator_line(true)
             .show(ctx, |ui| {
                 ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
                 ui.horizontal_centered(|ui| {
-                    draw_logo(ui, 24.0, 16.0);
-                    ui.add_space(6.0);
-                    ui.label(RichText::new("TabKeys").size(15.0).strong().color(INK));
-                    ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(11.0)).color(MUTED));
+                    draw_logo(ui, 22.0, 15.0);
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("TabKeys").size(13.5).strong().color(INK));
+                    ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(10.5)).color(MUTED));
+
+                    // Make the empty middle area drag the window
+                    let right_reserved = 216.0;
+                    let drag_w = (ui.available_width() - right_reserved).max(20.0);
+                    let (_drag_rect, drag_resp) = ui.allocate_exact_size(Vec2::new(drag_w, 34.0), Sense::click_and_drag());
+                    if drag_resp.drag_started_by(egui::PointerButton::Primary) {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Custom Close (hides to tray) with red hover
+                        let (cr, c_resp) = ui.allocate_exact_size(Vec2::new(30.0, 26.0), Sense::click());
+                        let c_bg = if c_resp.hovered() { DANGER_TINT } else { Color32::TRANSPARENT };
+                        let c_fg = if c_resp.hovered() { DANGER } else { DIM };
+                        ui.painter().rect_filled(cr, Rounding::same(6.0), c_bg);
+                        let cc = cr.center();
+                        let s = Stroke::new(1.6, c_fg);
+                        ui.painter().line_segment([cc + Vec2::new(-4.5, -4.5), cc + Vec2::new(4.5, 4.5)], s);
+                        ui.painter().line_segment([cc + Vec2::new(4.5, -4.5), cc + Vec2::new(-4.5, 4.5)], s);
+                        if c_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            self.hide_to_tray(ctx);
+                        }
+
+                        // Custom Minimize button
+                        let (mr, m_resp) = ui.allocate_exact_size(Vec2::new(30.0, 26.0), Sense::click());
+                        let m_bg = if m_resp.hovered() { SURFACE_HI } else { Color32::TRANSPARENT };
+                        let m_fg = if m_resp.hovered() { INK } else { DIM };
+                        ui.painter().rect_filled(mr, Rounding::same(6.0), m_bg);
+                        let mc = mr.center();
+                        ui.painter().line_segment([mc + Vec2::new(-4.5, 1.0), mc + Vec2::new(4.5, 1.0)], Stroke::new(1.6, m_fg));
+                        if m_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                        }
+
+                        ui.add_space(4.0);
                         if ui_btn(ui, "Update", false, true).clicked() {
                             self.start_update_check();
                         }
@@ -769,26 +802,61 @@ fn set_autostart(_enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn apply_dark_titlebar(frame: &eframe::Frame) {
+static ORIG_WNDPROC: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(windows)]
+unsafe extern "system" fn frameless_wndproc(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    msg: u32,
+    wparam: windows_sys::Win32::Foundation::WPARAM,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+) -> windows_sys::Win32::Foundation::LRESULT {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, WM_NCCALCSIZE};
+    // Returning 0 when wParam == TRUE makes the entire window rect the client area (0px top caption band).
+    if msg == WM_NCCALCSIZE && wparam != 0 {
+        return 0;
+    }
+    let orig = ORIG_WNDPROC.load(std::sync::atomic::Ordering::Relaxed);
+    if orig != 0 {
+        let proc: windows_sys::Win32::UI::WindowsAndMessaging::WNDPROC = Some(std::mem::transmute(orig));
+        return CallWindowProcW(proc, hwnd, msg, wparam, lparam);
+    }
+    0
+}
+
+#[cfg(windows)]
+fn install_frameless_wndproc(frame: &eframe::Frame, ppp: f32) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use std::sync::atomic::Ordering;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWLP_WNDPROC, SWP_FRAMECHANGED,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
+    };
     if let Ok(handle) = frame.window_handle() {
         if let RawWindowHandle::Win32(win) = handle.as_raw() {
-            let hwnd = win.hwnd.get() as *mut core::ffi::c_void;
-            let dark: i32 = 1;
-            // COLORREF 0x00BBGGRR for #141311 -> 0x00111314
-            let caption: i32 = 0x0011_1314;
+            let hwnd = win.hwnd.get() as windows_sys::Win32::Foundation::HWND;
             unsafe {
-                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+                if ORIG_WNDPROC.load(Ordering::Relaxed) == 0 {
+                    let prev = GetWindowLongPtrW(hwnd, GWLP_WNDPROC) as usize;
+                    if prev != 0 && prev != frameless_wndproc as *const () as usize {
+                        ORIG_WNDPROC.store(prev, Ordering::Relaxed);
+                        SetWindowLongPtrW(
+                            hwnd,
+                            GWLP_WNDPROC,
+                            frameless_wndproc as *const () as isize,
+                        );
+                    }
+                }
+                let w = (625.0 * ppp.max(1.0)).round() as i32;
+                let h = (392.0 * ppp.max(1.0)).round() as i32;
+                SetWindowPos(
                     hwnd,
-                    20,
-                    &dark as *const i32 as *const core::ffi::c_void,
-                    std::mem::size_of::<i32>() as u32,
-                );
-                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
-                    hwnd,
-                    35,
-                    &caption as *const i32 as *const core::ffi::c_void,
-                    std::mem::size_of::<i32>() as u32,
+                    std::ptr::null_mut(),
+                    0,
+                    0,
+                    w,
+                    h,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
                 );
             }
         }
@@ -796,4 +864,4 @@ fn apply_dark_titlebar(frame: &eframe::Frame) {
 }
 
 #[cfg(not(windows))]
-fn apply_dark_titlebar(_frame: &eframe::Frame) {}
+fn install_frameless_wndproc(_frame: &eframe::Frame, _ppp: f32) {}

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.11] - 2026-12-30
+
+### Changed
+- Re-enabled frameless integrated title bar in the Rust Windows host (`rust/src/main.rs`, `rust/src/ui.rs`) using a Win32 `WM_NCCALCSIZE` window subclass (`install_frameless_wndproc`) so Windows gives the entire `625 × 392` window rect to the client area with zero top black band and zero bottom footer clipping.
+
 ## [0.7.10] - 2026-12-30
 
 ### Fixed

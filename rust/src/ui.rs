@@ -379,9 +379,10 @@ impl eframe::App for TabKeysApp {
                     }
                 }
             }
-            install_frameless_wndproc(frame, ctx.pixels_per_point());
             self.dark_caption_applied = true;
         }
+        // Always guard WS_POPUP against winit restoring WS_CAPTION/WS_THICKFRAME after startup or restore.
+        install_frameless_wndproc(frame, ctx.pixels_per_point());
         if self.minimized_pending {
             self.minimized_pending = false;
             self.hide_to_tray(ctx);
@@ -728,12 +729,7 @@ impl TabKeysApp {
 
                         if primary.is_some() || secondary.is_some() {
                             ui.add_space(18.0);
-                            ui.horizontal(|ui| {
-                                if let Some((slabel, _)) = secondary {
-                                    if ui_btn(ui, slabel, false, false).clicked() {
-                                        *self.ota.lock().unwrap() = OtaState::Idle;
-                                    }
-                                }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if let Some((plabel, action)) = primary {
                                     if ui_btn(ui, plabel, true, false).clicked() {
                                         let snap = self.ota.lock().unwrap().clone();
@@ -764,6 +760,11 @@ impl TabKeysApp {
                                             }
                                             _ => self.start_update_check(),
                                         }
+                                    }
+                                }
+                                if let Some((slabel, _)) = secondary {
+                                    if ui_btn(ui, slabel, false, false).clicked() {
+                                        *self.ota.lock().unwrap() = OtaState::Idle;
                                     }
                                 }
                             });
@@ -856,21 +857,22 @@ fn install_frameless_wndproc(frame: &eframe::Frame, ppp: f32) {
                 // Verified live on Win10: strip caption/thickframe/maximize and switch to WS_POPUP
                 // so winit/DWM renders zero black top band and shows the full 625x392 footer.
                 let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-                let next = (style & !(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX)) | WS_POPUP;
-                if next != style {
+                let bad = WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX;
+                if (style & bad) != 0 {
+                    let next = (style & !bad) | WS_POPUP;
                     SetWindowLongW(hwnd, GWL_STYLE, next as i32);
+                    let w = (625.0 * ppp.max(1.0)).round() as i32;
+                    let h = (392.0 * ppp.max(1.0)).round() as i32;
+                    SetWindowPos(
+                        hwnd,
+                        std::ptr::null_mut(),
+                        0,
+                        0,
+                        w,
+                        h,
+                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                    );
                 }
-                let w = (625.0 * ppp.max(1.0)).round() as i32;
-                let h = (392.0 * ppp.max(1.0)).round() as i32;
-                SetWindowPos(
-                    hwnd,
-                    std::ptr::null_mut(),
-                    0,
-                    0,
-                    w,
-                    h,
-                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-                );
             }
         }
     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.15] - 2026-12-30
+
+### Fixed
+- **Persistent `WS_POPUP` frameless guard (`rust/src/ui.rs`):** `winit` overwrote `GWL_STYLE` back to `0x16cb0000` (`WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX`) right after frame 1 on Windows 10. Guarded `install_frameless_wndproc` every frame (single bit-check) so `WS_CAPTION` can never come back after startup or tray restore.
+- **OTA overlay button alignment (`rust/src/ui.rs`):** Right-aligned the action button row (`Later` / `Install Update`) inside the update dialog card.
+
 ## [0.7.14] - 2026-12-30
 
 ### Added

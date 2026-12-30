@@ -40,3 +40,13 @@ Name: "{userstartup}\TabKeys"; Filename: "{app}\TabKeys.exe"; Parameters: "--min
 
 [Run]
 Filename: "{app}\TabKeys.exe"; Description: "Launch TabKeys"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM TabKeys.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(300);
+  Result := '';
+end;

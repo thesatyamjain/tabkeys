@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **Improved suggestion & glide ranking (`static/app.js`, `static/glide.js`):** Added personal `localStorage` word-frequency learning (`tabkeys_word_freq`, capped at 300 words), length-aware prefix ranking, 1-edit/transposition typo fallback (e.g. `teh` → `the`, auto-replaces via Backspaces), and tightened `matchGlide` endpoint/length weights with personal frequency boost.
+
 ## [0.7.25] - 2026-12-30
 
 ### Added

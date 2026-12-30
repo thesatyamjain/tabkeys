@@ -603,15 +603,102 @@
     return word;
   }
 
+  const FREQ_KEY = "tabkeys_word_freq";
+  const FREQ_MAX_WORDS = 300;
+  let wordFreq = {};
+  try {
+    const parsed = JSON.parse(localStorage.getItem(FREQ_KEY) || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) wordFreq = parsed;
+  } catch {}
+
+  function bumpWordFreq(word) {
+    const w = (word || "").toLowerCase().trim();
+    if (w.length < 2 || !/^[a-z]+$/.test(w)) return;
+    wordFreq[w] = (wordFreq[w] || 0) + 1;
+    const keys = Object.keys(wordFreq);
+    if (keys.length > FREQ_MAX_WORDS) {
+      keys.sort((a, b) => (wordFreq[a] || 0) - (wordFreq[b] || 0));
+      for (let i = 0; i < keys.length - FREQ_MAX_WORDS; i += 1) delete wordFreq[keys[i]];
+    }
+    try { localStorage.setItem(FREQ_KEY, JSON.stringify(wordFreq)); } catch {}
+  }
+
+  function isOneEditOrSwap(a, b) {
+    const la = a.length;
+    const lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    if (la === lb) {
+      let diff = -1;
+      for (let i = 0; i < la; i += 1) {
+        if (a[i] !== b[i]) {
+          if (diff === -1) {
+            diff = i;
+          } else if (i === diff + 1 && a[diff] === b[i] && a[i] === b[diff]) {
+            // Single adjacent transposition (e.g. "teh" -> "the")
+            return a.slice(i + 1) === b.slice(i + 1);
+          } else {
+            return false;
+          }
+        }
+      }
+      return diff !== -1;
+    }
+    const s = la < lb ? a : b;
+    const l = la < lb ? b : a;
+    let i = 0;
+    let j = 0;
+    let skipped = false;
+    while (i < s.length && j < l.length) {
+      if (s[i] === l[j]) {
+        i += 1;
+        j += 1;
+      } else if (!skipped) {
+        skipped = true;
+        j += 1;
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function getPrefixSuggestions(prefix, limit = 3) {
     const words = window.TABKEYS_WORDS;
     if (!words || prefix.length < 2) return [];
     const low = prefix.toLowerCase();
-    const out = [];
-    for (let i = 0; i < words.length && out.length < limit; i += 1) {
-      const w = words[i];
-      if (w.length > low.length && w.startsWith(low)) {
-        out.push(w);
+    const seen = new Set();
+    const exact = [];
+    const fuzzy = [];
+
+    for (let rank = 0; rank < words.length; rank += 1) {
+      const w = words[rank];
+      if (w.length > low.length && w.startsWith(low) && !seen.has(w)) {
+        seen.add(w);
+        const uf = wordFreq[w] || 0;
+        const lenGap = w.length - low.length;
+        // Personal frequency dominates, then common rank, then shorter completions.
+        const score = uf * 10000 - Math.min(rank, 1500) - lenGap * 18;
+        exact.push({ w, score, replace: false });
+      }
+    }
+
+    exact.sort((a, b) => b.score - a.score);
+    const out = exact.slice(0, limit);
+
+    if (out.length < limit && low.length >= 3) {
+      for (let rank = 0; rank < Math.min(words.length, 2500); rank += 1) {
+        const w = words[rank];
+        if (seen.has(w) || w === low) continue;
+        if (isOneEditOrSwap(low, w)) {
+          seen.add(w);
+          const uf = wordFreq[w] || 0;
+          fuzzy.push({ w, score: uf * 10000 - rank, replace: true });
+        }
+      }
+      fuzzy.sort((a, b) => b.score - a.score);
+      for (const item of fuzzy) {
+        if (out.length >= limit) break;
+        out.push(item);
       }
     }
     return out;
@@ -636,7 +723,7 @@
     const typedLen = state.currentWord.length;
     glideBar.replaceChildren();
     state.lastGlide = null;
-    matches.forEach((rawWord, idx) => {
+    matches.forEach(({ w: rawWord, replace }, idx) => {
       const display = formatByWordCase(rawWord, state.wordCapMode);
       const chip = document.createElement("button");
       chip.type = "button";
@@ -644,14 +731,21 @@
       chip.setAttribute("role", "option");
       chip.setAttribute("aria-selected", String(idx === 0));
       chip.textContent = display;
-      chip.addEventListener("pointerdown", (e) => {
+      chip.addEventListener("pointerdown", async (e) => {
         e.preventDefault();
         buzz();
-        const suffix = display.slice(typedLen) + " ";
+        bumpWordFreq(rawWord);
         state.currentWord = "";
         state.wordCapMode = "lower";
         clearGlideBar();
-        sendInput({ type: "text", text: suffix });
+        if (replace) {
+          for (let i = 0; i < typedLen; i += 1) {
+            await sendInput({ type: "key", code: "Backspace", mods: [] });
+          }
+          await sendInput({ type: "text", text: display + " " });
+        } else {
+          sendInput({ type: "text", text: display.slice(typedLen) + " " });
+        }
       });
       glideBar.appendChild(chip);
     });
@@ -923,6 +1017,7 @@
           await sendInput({ type: "key", code: "Backspace", mods: [] });
         }
         await sendInput({ type: "text", text: nextSent });
+        bumpWordFreq(word);
         state.lastGlide = { word, sent: nextSent };
         state.justGlided = true;
         glideBar.querySelectorAll(".glide-chip").forEach((c) => {
@@ -942,7 +1037,7 @@
     const centers = getAlphaCenters(g.rect);
     const matches =
       window.TabKeysGlide && window.TABKEYS_WORDS
-        ? window.TabKeysGlide.matchGlide(normPts, centers, window.TABKEYS_WORDS, 3)
+        ? window.TabKeysGlide.matchGlide(normPts, centers, window.TABKEYS_WORDS, 3, wordFreq)
         : [];
     if (!matches.length) {
       setStatus("No word match");
@@ -961,6 +1056,7 @@
     }
     const ok = await sendInput({ type: "text", text: sent });
     if (ok) {
+      bumpWordFreq(cased[0]);
       state.currentWord = "";
       state.wordCapMode = "lower";
       state.lastGlide = { word: cased[0], sent };

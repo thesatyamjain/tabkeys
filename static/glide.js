@@ -3,7 +3,7 @@
   "use strict";
 
   const SAMPLES = 24;
-  const START_END_MAX_DIST = 0.24;
+  const START_END_MAX_DIST = 0.20;
 
   function polylineLength(pts) {
     let total = 0;
@@ -59,7 +59,7 @@
     return pts;
   }
 
-  function matchGlide(rawPath, centers, words, limit = 3) {
+  function matchGlide(rawPath, centers, words, limit = 3, freqMap = null) {
     if (!rawPath || rawPath.length < 2 || !centers || !words) return [];
     const userLen = polylineLength(rawPath);
     if (userLen < 0.04) return [];
@@ -71,6 +71,7 @@
 
     for (let rank = 0; rank < words.length; rank += 1) {
       const word = words[rank];
+      if (!word || word.length < 2) continue;
       const cFirst = centers[word[0]];
       const cLast = centers[word[word.length - 1]];
       if (!cFirst || !cLast) continue;
@@ -89,9 +90,12 @@
         sumDist += Math.hypot(userSample[i].x - wSample[i].x, userSample[i].y - wSample[i].y);
       }
       const meanDist = sumDist / SAMPLES;
-      const lenPenalty = Math.abs(userLen - wLen) * 0.14;
-      const freqBonus = Math.min(rank, 1500) * 0.000018;
-      const score = meanDist + 0.55 * (startDist + endDist) + lenPenalty + freqBonus;
+      const lenPenalty = Math.abs(userLen - wLen) * 0.18;
+      // Preserve head frequency order in words.js without heavily penalizing tail words.
+      const freqPenalty = Math.min(rank, 800) * 0.000018;
+      const userCount = freqMap && freqMap[word] ? freqMap[word] : 0;
+      const userBoost = Math.min(userCount, 10) * 0.004;
+      const score = meanDist + 0.65 * (startDist + endDist) + lenPenalty + freqPenalty - userBoost;
       scored.push({ word, score });
     }
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.25] - 2026-12-30
 
 ### Added
 - **Context-aware Touch Bar (`rust/src/server.rs`, `static/index.html`, `static/style.css`, `static/app.js`):** Upgraded the docked `#keys-strip` into a MacBook-style Touch Bar with 7 app profiles (**General**, **Browser**, **Code**, **Files**, **Terminal**, **Media**, **Office**). The Windows host reports only a safe app category bucket via `GetForegroundWindow()` on authenticated `/api/session` and WebSocket `pong` responses (never raw window titles/URLs), and tapping the context pill cycles profiles manually.

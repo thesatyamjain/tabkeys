@@ -154,6 +154,10 @@ All environment variables are optional. See [`.env.example`](.env.example):
 - **Uploads:** Filename sanitization and strict `200 MB` per-file upload cap; `allowBackup="false"` on Android.
 - **Network Boundary:** Local HTTP/WebSocket traffic is unencrypted plain HTTP designed for trusted private LAN, hotspot, or USB tethering only. **Do not expose port `8765` to the internet or use on public Wi-Fi.**
 
+### Code Signing Policy
+
+Windows release binaries (`TabKeys-v*.exe`, `TabKeys-Setup-v*.exe`) are prepared for free code signing through [SignPath Foundation](https://signpath.org/) (pending approval). Only tagged builds from GitHub-hosted runners in this repository are submitted for signing, and final releases are published directly to [GitHub Releases](https://github.com/thesatyamjain/tabkeys/releases/latest).
+
 ---
 
 ## Troubleshooting

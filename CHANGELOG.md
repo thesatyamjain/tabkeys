@@ -5,6 +5,9 @@
 ### Changed
 - **Publisher metadata (`installer.iss`, `rust/build.rs`):** Set Windows installer `AppPublisher` and PE `CompanyName` to **The Software Labs**.
 
+### Added
+- **SignPath Foundation CI signing (`.github/workflows/build.yml`, `README.md`):** Added opt-in `signpath/github-action-submit-signing-request@v3` step for tagged Windows Rust releases (activated once `SIGNPATH_ORGANIZATION_ID` and `SIGNPATH_API_TOKEN` are configured) and a Code Signing Policy section in `README.md`.
+
 ## [0.7.23] - 2026-12-30
 
 ### Fixed

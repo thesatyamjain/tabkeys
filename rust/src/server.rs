@@ -281,7 +281,11 @@ fn detect_windows_adapters() -> (Vec<Endpoint>, bool, bool) {
                                 || lower.contains("wireless")
                             {
                                 "Wi-Fi"
-                            } else if lower.contains("usb") || lower.contains("rndis") {
+                            } else if lower.contains("usb")
+                                || lower.contains("rndis")
+                                || lower.contains("remote ndis")
+                                || lower.contains("ncm")
+                            {
                                 "USB"
                             } else {
                                 "LAN"
@@ -307,13 +311,14 @@ pub fn detect_network_info() -> (Vec<Endpoint>, bool, bool) {
     #[cfg(not(windows))]
     let (mut endpoints, bt_present, bt_connected) = (Vec::<Endpoint>::new(), false, false);
 
-    // Prioritize USB > Bluetooth > Wi-Fi > Hotspot > LAN
+    // Prioritize lowest lag & highest stability: USB > Hotspot > Wi-Fi > LAN > Bluetooth
     endpoints.sort_by_key(|e| match e.label.as_str() {
         "USB" => 0,
-        "Bluetooth" => 1,
+        "Hotspot" => 1,
         "Wi-Fi" => 2,
-        "Hotspot" => 3,
-        _ => 4,
+        "LAN" => 3,
+        "Bluetooth" => 4,
+        _ => 5,
     });
 
     if endpoints.is_empty() {

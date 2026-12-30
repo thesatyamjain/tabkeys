@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.17] - 2026-12-30
+
+### Changed
+- **Network priority matches real latency/stability (`rust/src/server.rs`):** Sorted endpoints **`USB > Hotspot > Wi-Fi > LAN > Bluetooth`** (previously `Bluetooth` and `Wi-Fi` ranked above `Hotspot`).
+- **Broader USB tethering detection (`rust/src/server.rs`):** Also matches `remote ndis` and `ncm` adapter descriptions as `USB`.
+
 ## [0.7.16] - 2026-12-30
 
 ### Fixed

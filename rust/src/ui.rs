@@ -111,7 +111,7 @@ impl TabKeysApp {
     fn show_from_tray(&mut self, ctx: &egui::Context) {
         self.dark_caption_applied = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(625.0, 392.0)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(625.0, 384.0)));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
@@ -370,7 +370,7 @@ fn ui_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 impl eframe::App for TabKeysApp {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         if !self.dark_caption_applied {
-            enforce_frameless_rect(frame, ctx.pixels_per_point());
+            apply_dark_titlebar(frame);
             self.dark_caption_applied = true;
         }
         if self.minimized_pending {
@@ -440,55 +440,20 @@ impl eframe::App for TabKeysApp {
             }
         }
 
-        // Integrated frameless window title bar (drag to move, logo, Refresh, Update, Minimize, Close/Hide)
-        egui::TopBottomPanel::top("titlebar")
-            .exact_height(36.0)
-            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(14.0, 0.0)))
+        // Compact in-app header bar (native dark OS title bar handles drag, minimize, close)
+        egui::TopBottomPanel::top("header")
+            .exact_height(44.0)
+            .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(16.0, 0.0)))
             .show_separator_line(true)
             .show(ctx, |ui| {
                 ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
                 ui.horizontal_centered(|ui| {
-                    let drag_start = ui.min_rect().left();
-                    draw_logo(ui, 22.0, 15.0);
-                    ui.add_space(4.0);
-                    ui.label(RichText::new("TabKeys").size(13.5).strong().color(INK));
-                    ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(10.5)).color(MUTED));
-
-                    // Make the empty middle area drag the window
-                    let right_reserved = 216.0;
-                    let drag_w = (ui.available_width() - right_reserved).max(20.0);
-                    let (drag_rect, drag_resp) = ui.allocate_exact_size(Vec2::new(drag_w, 34.0), Sense::click_and_drag());
-                    let _ = (drag_start, drag_rect);
-                    if drag_resp.drag_started_by(egui::PointerButton::Primary) {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                    }
+                    draw_logo(ui, 24.0, 16.0);
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("TabKeys").size(15.0).strong().color(INK));
+                    ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(11.0)).color(MUTED));
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // Custom Close (hides to tray) with red hover
-                        let (cr, c_resp) = ui.allocate_exact_size(Vec2::new(30.0, 26.0), Sense::click());
-                        let c_bg = if c_resp.hovered() { DANGER_TINT } else { Color32::TRANSPARENT };
-                        let c_fg = if c_resp.hovered() { DANGER } else { DIM };
-                        ui.painter().rect_filled(cr, Rounding::same(6.0), c_bg);
-                        let cc = cr.center();
-                        let s = Stroke::new(1.6, c_fg);
-                        ui.painter().line_segment([cc + Vec2::new(-4.5, -4.5), cc + Vec2::new(4.5, 4.5)], s);
-                        ui.painter().line_segment([cc + Vec2::new(4.5, -4.5), cc + Vec2::new(-4.5, 4.5)], s);
-                        if c_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                            self.hide_to_tray(ctx);
-                        }
-
-                        // Custom Minimize button
-                        let (mr, m_resp) = ui.allocate_exact_size(Vec2::new(30.0, 26.0), Sense::click());
-                        let m_bg = if m_resp.hovered() { SURFACE_HI } else { Color32::TRANSPARENT };
-                        let m_fg = if m_resp.hovered() { INK } else { DIM };
-                        ui.painter().rect_filled(mr, Rounding::same(6.0), m_bg);
-                        let mc = mr.center();
-                        ui.painter().line_segment([mc + Vec2::new(-4.5, 1.0), mc + Vec2::new(4.5, 1.0)], Stroke::new(1.6, m_fg));
-                        if m_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-                        }
-
-                        ui.add_space(4.0);
                         if ui_btn(ui, "Update", false, true).clicked() {
                             self.start_update_check();
                         }
@@ -804,35 +769,26 @@ fn set_autostart(_enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn enforce_frameless_rect(frame: &eframe::Frame, ppp: f32) {
+fn apply_dark_titlebar(frame: &eframe::Frame) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOZORDER, WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_MINIMIZEBOX, WS_POPUP,
-        WS_SYSMENU, WS_THICKFRAME,
-    };
     if let Ok(handle) = frame.window_handle() {
         if let RawWindowHandle::Win32(win) = handle.as_raw() {
             let hwnd = win.hwnd.get() as *mut core::ffi::c_void;
+            let dark: i32 = 1;
+            // COLORREF 0x00BBGGRR for #141311 -> 0x00111314
+            let caption: i32 = 0x0011_1314;
             unsafe {
-                // Strip native caption/border styles so winit/DWM cannot shift the client area down
-                // or clip the bottom footer on Windows 10/11.
-                let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-                let strip = WS_CAPTION | WS_THICKFRAME | WS_DLGFRAME | WS_BORDER;
-                let next = (style & !strip) | WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU;
-                if next != style {
-                    SetWindowLongW(hwnd, GWL_STYLE, next as i32);
-                }
-                let w = (625.0 * ppp.max(1.0)).round() as i32;
-                let h = (392.0 * ppp.max(1.0)).round() as i32;
-                SetWindowPos(
+                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
                     hwnd,
-                    std::ptr::null_mut(),
-                    0,
-                    0,
-                    w,
-                    h,
-                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                    20,
+                    &dark as *const i32 as *const core::ffi::c_void,
+                    std::mem::size_of::<i32>() as u32,
+                );
+                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+                    hwnd,
+                    35,
+                    &caption as *const i32 as *const core::ffi::c_void,
+                    std::mem::size_of::<i32>() as u32,
                 );
             }
         }
@@ -840,4 +796,4 @@ fn enforce_frameless_rect(frame: &eframe::Frame, ppp: f32) {
 }
 
 #[cfg(not(windows))]
-fn enforce_frameless_rect(_frame: &eframe::Frame, _ppp: f32) {}
+fn apply_dark_titlebar(_frame: &eframe::Frame) {}

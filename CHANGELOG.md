@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.10] - 2026-12-30
+
+### Fixed
+- Reverted the Windows Rust host to a native dark title bar (`with_decorations(true)` + `apply_dark_titlebar` matching `#141311`, `625 × 384`, maximize disabled) in `rust/src/main.rs` and `rust/src/ui.rs`. Eliminates the persistent `eframe`/`winit` frameless ~31px black top band and bottom footer clipping on Windows 10 while keeping the locked `625 × 384` bounds and custom taskbar icon.
+
 ## [0.7.9] - 2026-12-30
 
 ### Fixed

@@ -115,11 +115,12 @@ fn main() -> eframe::Result<()> {
     let start_minimized = std::env::args().any(|a| a == "--minimized");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([625.0, 392.0])
-            .with_min_inner_size([625.0, 392.0])
-            .with_max_inner_size([625.0, 392.0])
-            .with_decorations(false)
+            .with_inner_size([625.0, 384.0])
+            .with_min_inner_size([625.0, 384.0])
+            .with_max_inner_size([625.0, 384.0])
+            .with_decorations(true)
             .with_resizable(false)
+            .with_maximize_button(false)
             .with_visible(!start_minimized)
             .with_icon(load_window_icon())
             .with_title(format!("TabKeys v{APP_VERSION}")),

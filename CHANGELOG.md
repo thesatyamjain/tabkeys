@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.30] - 2026-12-30
 
 ### Fixed
 - **Bluetooth HID keyboard reliability (`BluetoothHidTransport.kt`, `BluetoothClient.kt`):**

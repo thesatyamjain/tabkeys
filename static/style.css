@@ -1736,40 +1736,60 @@ button:focus-visible, input:focus-visible {
 
 /* Send text & media panel */
 .send-panel {
+  width: 100%;
+  max-width: 1120px;
+  align-self: center;
   overflow-y: auto;
+  overscroll-behavior: contain;
   user-select: text;
   -webkit-user-select: text;
 }
 
 .send-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
   gap: 12px;
   flex: 1;
   min-height: 0;
 }
 
 .send-block {
-  background: var(--bg);
+  background: var(--deck);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
+  border-radius: 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
 }
 
+.send-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.send-count {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  padding-top: 3px;
+}
+
 .send-heading {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .send-desc {
-  margin: 0;
-  font-size: 13px;
+  margin: 3px 0 0;
+  font-size: 12.5px;
   color: var(--ink-dim);
   line-height: 1.4;
 }
@@ -1781,45 +1801,65 @@ button:focus-visible, input:focus-visible {
 
 .clip-input {
   flex: 1;
-  min-height: 140px;
+  min-height: 148px;
   resize: vertical;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: var(--radius);
+  padding: 12px 13px;
+  border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14.5px;
+  line-height: 1.48;
   caret-color: var(--accent);
+  transition: border-color 120ms ease-out;
+}
+
+.clip-input:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
 .send-actions {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
 }
 
 .send-btn-sec {
-  min-height: 38px;
-  padding: 8px 14px;
+  min-height: 36px;
+  padding: 7px 14px;
 }
 
 .file-drop {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-height: 120px;
-  padding: 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: 6px;
+  min-height: 148px;
+  padding: 20px 16px;
+  border: 1.5px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg);
   cursor: pointer;
   text-align: center;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 150ms ease-out;
+}
+
+.file-drop-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  margin-bottom: 4px;
 }
 
 .file-drop:focus-within {
@@ -1832,6 +1872,10 @@ button:focus-visible, input:focus-visible {
     border-color: var(--accent);
     background: var(--accent-soft);
   }
+}
+
+.file-drop:active {
+  transform: scale(0.985);
 }
 
 .file-drop-title {
@@ -1858,7 +1902,7 @@ button:focus-visible, input:focus-visible {
 }
 
 .send-status.is-ok {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -1870,6 +1914,7 @@ button:focus-visible, input:focus-visible {
   flex-direction: column;
   gap: 6px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   max-height: 180px;
 }
 
@@ -1877,8 +1922,8 @@ button:focus-visible, input:focus-visible {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 10px;
-  border-radius: 6px;
+  padding: 8px 11px;
+  border-radius: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
   font-size: 12px;

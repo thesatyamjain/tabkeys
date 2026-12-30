@@ -101,9 +101,30 @@
   const trackpadSurface = document.getElementById("trackpad-surface");
   const clipForm = document.getElementById("clip-form");
   const clipInput = document.getElementById("clip-input");
+  const clipCount = document.getElementById("clip-count");
+  const btnClipClear = document.getElementById("btn-clip-clear");
   const btnClipCopy = document.getElementById("btn-clip-copy");
   const btnClipPaste = document.getElementById("btn-clip-paste");
   const clipStatus = document.getElementById("clip-status");
+
+  const syncClipCount = () => {
+    if (clipCount && clipInput) {
+      clipCount.textContent = `${clipInput.value.length.toLocaleString()} / 50,000`;
+    }
+  };
+  if (clipInput) clipInput.addEventListener("input", syncClipCount);
+  if (btnClipClear && clipInput) {
+    btnClipClear.addEventListener("click", () => {
+      buzz();
+      clipInput.value = "";
+      syncClipCount();
+      if (clipStatus) {
+        clipStatus.textContent = "";
+        clipStatus.className = "send-status";
+      }
+      clipInput.focus();
+    });
+  }
   const fileInput = document.getElementById("file-input");
   const uploadStatus = document.getElementById("upload-status");
   const uploadList = document.getElementById("upload-list");

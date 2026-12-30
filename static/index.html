@@ -253,8 +253,13 @@
     <section id="view-send" class="panel send-panel" aria-label="Send text and media to PC" hidden>
       <div class="send-grid">
         <form id="clip-form" class="send-block">
-          <h2 class="send-heading">Paste text to PC</h2>
-          <p class="send-desc">Copies straight to your Windows clipboard (up to 50,000 chars).</p>
+          <div class="send-head">
+            <div>
+              <h2 class="send-heading">Paste text to PC</h2>
+              <p class="send-desc">Copies straight to your Windows clipboard.</p>
+            </div>
+            <span id="clip-count" class="send-count">0 / 50,000</span>
+          </div>
           <label class="sr-only" for="clip-input">Text for PC clipboard</label>
           <textarea
             id="clip-input"
@@ -263,6 +268,7 @@
             placeholder="Paste links, paragraphs, or notes here..."
           ></textarea>
           <div class="send-actions">
+            <button id="btn-clip-clear" type="button" class="tool-btn send-btn-sec">Clear</button>
             <button id="btn-clip-copy" type="button" class="tool-btn send-btn-sec">Copy to PC</button>
             <button id="btn-clip-paste" type="submit" class="btn-send">Copy &amp; Paste (Ctrl+V)</button>
           </div>
@@ -270,10 +276,19 @@
         </form>
 
         <div class="send-block">
-          <h2 class="send-heading">Send photos, videos &amp; files</h2>
-          <p class="send-desc">Saved into <code>received\</code> and copied to your Windows clipboard (press <code>Ctrl+V</code> anywhere; max 200 MB per file).</p>
+          <div class="send-head">
+            <div>
+              <h2 class="send-heading">Send photos, videos &amp; files</h2>
+              <p class="send-desc">Saved into <code>received\</code> and copied to clipboard (<code>Ctrl+V</code>; max 200 MB/file).</p>
+            </div>
+          </div>
           <label class="file-drop" for="file-input">
             <input id="file-input" class="sr-only" type="file" multiple>
+            <span class="file-drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4M7 9l5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/>
+              </svg>
+            </span>
             <span class="file-drop-title">Choose media or files</span>
             <span class="file-drop-sub">Images, videos, PDFs, or any file</span>
           </label>

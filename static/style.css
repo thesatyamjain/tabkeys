@@ -614,10 +614,16 @@ button:focus-visible, input:focus-visible {
   border-color: rgba(240, 109, 94, 0.38);
 }
 
-#btn-unpair:hover,
 #btn-unpair:active {
   background: rgba(240, 109, 94, 0.22);
   border-color: var(--danger);
+}
+
+@media (hover: hover) {
+  #btn-unpair:hover {
+    background: rgba(240, 109, 94, 0.22);
+    border-color: var(--danger);
+  }
 }
 
 @media (prefers-color-scheme: light) {
@@ -625,10 +631,15 @@ button:focus-visible, input:focus-visible {
     background: rgba(180, 45, 32, 0.09);
     border-color: rgba(180, 45, 32, 0.35);
   }
-  #btn-unpair:hover,
   #btn-unpair:active {
     background: rgba(180, 45, 32, 0.18);
     border-color: var(--danger);
+  }
+  @media (hover: hover) {
+    #btn-unpair:hover {
+      background: rgba(180, 45, 32, 0.18);
+      border-color: var(--danger);
+    }
   }
 }
 
@@ -834,7 +845,7 @@ button:focus-visible, input:focus-visible {
   padding: 4px 6px;
   background: var(--deck);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .glide-chip {
@@ -854,12 +865,14 @@ button:focus-visible, input:focus-visible {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background-color 110ms ease-out, border-color 110ms ease-out, color 110ms ease-out;
+  transition: background-color 110ms ease-out, border-color 110ms ease-out, color 110ms ease-out, transform 150ms ease-out;
 }
 
-.glide-chip:hover {
-  background: var(--cap-mod);
-  color: var(--ink);
+@media (hover: hover) {
+  .glide-chip:hover {
+    background: var(--cap-mod);
+    color: var(--ink);
+  }
 }
 
 .glide-chip.is-top {
@@ -868,8 +881,8 @@ button:focus-visible, input:focus-visible {
   color: var(--accent-text);
 }
 
-.glide-chip:active {
-  transform: translateY(1px);
+.glide-chip:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 .keys-strip {
@@ -885,7 +898,7 @@ button:focus-visible, input:focus-visible {
   padding: 5px 7px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16), inset 0 1px 0 var(--cap-shine);
 }
 
@@ -934,15 +947,17 @@ button:focus-visible, input:focus-visible {
   touch-action: manipulation;
   white-space: nowrap;
   box-shadow: 0 1px 0 var(--cap-lip), inset 0 1px 0 var(--cap-shine);
-  transition: transform 60ms var(--ease), background-color 100ms ease, border-color 100ms ease;
+  transition: transform 150ms ease-out, background-color 100ms ease, border-color 100ms ease;
 }
 
-.strip-btn:hover {
-  background: var(--cap);
+@media (hover: hover) {
+  .strip-btn:hover {
+    background: var(--cap);
+  }
 }
 
-.strip-btn:active {
-  transform: translateY(1px);
+.strip-btn:not(:disabled):active {
+  transform: scale(0.96);
   box-shadow: none;
 }
 
@@ -1684,9 +1699,16 @@ button:focus-visible, input:focus-visible {
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.file-drop:hover, .file-drop:focus-within {
+.file-drop:focus-within {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+
+@media (hover: hover) {
+  .file-drop:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 .file-drop-title {
@@ -1829,6 +1851,49 @@ button:focus-visible, input:focus-visible {
   .key, .btn-primary, .btn-send, .macro-btn, .mouse-btn {
     transition: none;
   }
+}
+
+/* better-ui & choreograph: unified modal entrance, scroll containment, reduced-motion guard, theme-switch safety */
+.guide-card,
+.welcome-card,
+.vibe-panel,
+.options-menu {
+  overscroll-behavior: contain;
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide-modal:not([hidden]) .guide-card,
+  .welcome-modal:not([hidden]) .welcome-card {
+    animation: modal-enter 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .macro-btn:not(:disabled):active,
+  .mouse-btn:not(:disabled):active {
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide-chip:not(:disabled):active,
+  .strip-btn:not(:disabled):active,
+  .macro-btn:not(:disabled):active,
+  .mouse-btn:not(:disabled):active {
+    transform: none;
+  }
+}
+
+html.theme-switching * {
+  transition: none !important;
 }
 
 /* Photorealistic machined-aluminum hardware skin (toggled via Options menu) */

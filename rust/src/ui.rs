@@ -346,13 +346,19 @@ fn ui_btn(ui: &mut egui::Ui, text: &str, primary: bool, ghost: bool) -> egui::Re
         .stroke(stroke)
         .rounding(Rounding::same(7.0))
         .min_size(Vec2::new(0.0, 28.0));
-    let old = ui.style().visuals.widgets.hovered;
-    let mut hovered = old;
+    let old_h = ui.style().visuals.widgets.hovered;
+    let old_a = ui.style().visuals.widgets.active;
+    let mut hovered = old_h;
     hovered.bg_fill = hover;
     hovered.bg_stroke = if ghost { Stroke::new(1.0_f32, BORDER) } else { Stroke::new(1.0_f32, BORDER_HI) };
+    let mut active = old_a;
+    active.bg_fill = if primary { Color32::from_rgb(0xb8, 0x43, 0x1e) } else { SURFACE };
+    active.bg_stroke = Stroke::new(1.0_f32, BORDER_HI);
     ui.style_mut().visuals.widgets.hovered = hovered;
+    ui.style_mut().visuals.widgets.active = active;
     let resp = ui.add(btn);
-    ui.style_mut().visuals.widgets.hovered = old;
+    ui.style_mut().visuals.widgets.hovered = old_h;
+    ui.style_mut().visuals.widgets.active = old_a;
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -645,7 +651,7 @@ impl eframe::App for TabKeysApp {
                                     egui::Frame::none()
                                         .fill(STAGE_BG)
                                         .stroke(Stroke::new(1.0_f32, HAIRLINE))
-                                        .rounding(Rounding::same(8.0))
+                                        .rounding(Rounding::same(10.0))
                                         .inner_margin(egui::Margin::same(3.0))
                                         .show(ui, |ui| {
                                             ui.horizontal(|ui| {

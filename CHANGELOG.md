@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.31] - 2026-12-30
 
 ### Fixed
 - **Keyboard tap-and-hold repeat (`static/app.js`, `static/style.css`):** Prevented Android long-press `contextmenu` / `pointercancel` on keys (`contextmenu.preventDefault()` + `touch-action: none` on `.key`), cleared `repeatDelay`/`repeatTimer` inside `flushPendingTaps()`, and checked `activeGlide` on `releaseBtn` so holding keys repeats reliably without stray timers or premature cancellation.

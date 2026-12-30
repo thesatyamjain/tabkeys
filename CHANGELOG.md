@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.23] - 2026-12-30
+
+### Fixed
+- **Full-bleed Android adaptive launcher icon (`mipmap-anydpi-v26/ic_launcher.xml`, `drawable/ic_launcher_foreground.xml`, `values/colors.xml`, `AndroidManifest.xml`):** Eliminates the white circle border around the TabKeys square icon on Android launchers — fills the entire icon shape with warm-graphite `#181715` and supports Android 13+ themed monochrome icons.
+
 ## [0.7.22] - 2026-12-30
 
 ### Changed

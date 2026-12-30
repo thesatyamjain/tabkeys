@@ -4,6 +4,31 @@
 
   const SAMPLES = 24;
   const START_END_MAX_DIST = 0.20;
+  const DTW_BAND = 4;
+  const dtwPrev = new Float64Array(SAMPLES + 1);
+  const dtwCurr = new Float64Array(SAMPLES + 1);
+
+  // Banded Dynamic Time Warping (Sakoe-Chiba window) handles uneven finger speed.
+  function dtwMeanDistance(a, b) {
+    const n = a.length;
+    const INF = 1e9;
+    dtwPrev.fill(INF);
+    dtwPrev[0] = 0;
+    for (let i = 1; i <= n; i += 1) {
+      dtwCurr.fill(INF);
+      const jStart = Math.max(1, i - DTW_BAND);
+      const jEnd = Math.min(n, i + DTW_BAND);
+      const ax = a[i - 1].x;
+      const ay = a[i - 1].y;
+      for (let j = jStart; j <= jEnd; j += 1) {
+        const d = Math.hypot(ax - b[j - 1].x, ay - b[j - 1].y);
+        const best = Math.min(dtwPrev[j], dtwCurr[j - 1], dtwPrev[j - 1]);
+        dtwCurr[j] = d + best;
+      }
+      dtwPrev.set(dtwCurr);
+    }
+    return dtwPrev[n] / n;
+  }
 
   function polylineLength(pts) {
     let total = 0;
@@ -90,12 +115,14 @@
         sumDist += Math.hypot(userSample[i].x - wSample[i].x, userSample[i].y - wSample[i].y);
       }
       const meanDist = sumDist / SAMPLES;
+      const dtwDist = dtwMeanDistance(userSample, wSample);
+      const shapeDist = 0.65 * dtwDist + 0.35 * meanDist;
       const lenPenalty = Math.abs(userLen - wLen) * 0.18;
       // Preserve head frequency order in words.js without heavily penalizing tail words.
       const freqPenalty = Math.min(rank, 800) * 0.000018;
       const userCount = freqMap && freqMap[word] ? freqMap[word] : 0;
       const userBoost = Math.min(userCount, 10) * 0.004;
-      const score = meanDist + 0.65 * (startDist + endDist) + lenPenalty + freqPenalty - userBoost;
+      const score = shapeDist + 0.65 * (startDist + endDist) + lenPenalty + freqPenalty - userBoost;
       scored.push({ word, score });
     }
 
@@ -103,7 +130,7 @@
     return scored.slice(0, limit).map((x) => x.word);
   }
 
-  const api = { matchGlide, polylineLength, resample };
+  const api = { matchGlide, dtwMeanDistance, polylineLength, resample };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {

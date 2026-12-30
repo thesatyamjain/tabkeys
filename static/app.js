@@ -635,6 +635,142 @@
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) wordFreq = parsed;
   } catch {}
 
+  const BIGRAM_KEY = "tabkeys_bigrams";
+  const BIGRAM_MAX_PREV = 120;
+  let userBigrams = {};
+  try {
+    const bp = JSON.parse(localStorage.getItem(BIGRAM_KEY) || "{}");
+    if (bp && typeof bp === "object" && !Array.isArray(bp)) userBigrams = bp;
+  } catch {}
+
+  const NEXT_WORD_MAP = {
+    // English everyday pairs
+    how: ["are", "is", "to"],
+    what: ["is", "are", "about"],
+    thank: ["you", "so", "for"],
+    thanks: ["for", "a", "lot"],
+    good: ["morning", "night", "job"],
+    let: ["me", "us", "know"],
+    i: ["am", "have", "will"],
+    can: ["you", "we", "i"],
+    please: ["send", "check", "wait"],
+    see: ["you", "if", "the"],
+    have: ["a", "to", "you"],
+    you: ["are", "can", "have"],
+    this: ["is", "one", "will"],
+    will: ["be", "check", "send"],
+    want: ["to", "you", "it"],
+    need: ["to", "help", "some"],
+    on: ["the", "my", "it"],
+    in: ["the", "this", "a"],
+    to: ["the", "be", "do"],
+    // Hinglish everyday pairs
+    kya: ["hua", "hai", "kar"],
+    kaise: ["ho", "hai", "kare"],
+    kahan: ["ho", "hai", "ja"],
+    abhi: ["nahi", "tak", "bhej"],
+    bahut: ["accha", "badiya", "zyada"],
+    thoda: ["ruk", "time", "wait"],
+    koi: ["baat", "problem", "nahi"],
+    sab: ["thik", "badhiya", "sahi"],
+    accha: ["hai", "tha", "lagta"],
+    acha: ["hai", "thik", "bhai"],
+    main: ["abhi", "kar", "bhej"],
+    mein: ["abhi", "kar", "bhej"],
+    tum: ["kaise", "kahan", "kya"],
+    aap: ["kaise", "kahan", "batao"],
+    bhai: ["kya", "ek", "please"],
+    yaar: ["kya", "ek", "sun"],
+    chalo: ["thik", "abhi", "chal"],
+    kar: ["raha", "do", "diya"],
+    bata: ["do", "na", "kya"],
+    pata: ["nahi", "hai", "chala"],
+    samajh: ["gaya", "nahi", "aaya"],
+    jaldi: ["karo", "aao", "bhej"],
+    kal: ["milte", "subah", "dekhte"],
+    aaj: ["raat", "subah", "ka"],
+    nahi: ["hai", "hua", "pata"],
+    thik: ["hai", "tha", "ho"],
+    theek: ["hai", "tha", "ho"],
+    mujhe: ["bhi", "pata", "nahi"],
+    baat: ["karo", "hai", "nahi"],
+  };
+
+  function learnBigram(prev, next) {
+    const p = (prev || "").toLowerCase().trim();
+    const n = (next || "").toLowerCase().trim();
+    if (!p || n.length < 2 || !/^[a-z]+$/.test(p) || !/^[a-z]+$/.test(n)) return;
+    if (!userBigrams[p] || typeof userBigrams[p] !== "object") userBigrams[p] = {};
+    userBigrams[p][n] = (userBigrams[p][n] || 0) + 1;
+    const keys = Object.keys(userBigrams);
+    if (keys.length > BIGRAM_MAX_PREV) delete userBigrams[keys[0]];
+    try { localStorage.setItem(BIGRAM_KEY, JSON.stringify(userBigrams)); } catch {}
+  }
+
+  function getNextWordSuggestions(prevWord, limit = 3) {
+    const p = (prevWord || "").toLowerCase().trim();
+    if (!p) return [];
+    const out = [];
+    const seen = new Set();
+    const learned = userBigrams[p];
+    if (learned && typeof learned === "object") {
+      const ranked = Object.entries(learned).sort((a, b) => b[1] - a[1]);
+      for (const [w] of ranked) {
+        if (out.length >= limit) break;
+        if (!seen.has(w)) {
+          seen.add(w);
+          out.push(w);
+        }
+      }
+    }
+    const base = NEXT_WORD_MAP[p];
+    if (base) {
+      for (const w of base) {
+        if (out.length >= limit) break;
+        if (!seen.has(w)) {
+          seen.add(w);
+          out.push(w);
+        }
+      }
+    }
+    return out;
+  }
+
+  function renderNextWordSuggestions(prevWord) {
+    if (!state.suggest) {
+      clearGlideBar();
+      return;
+    }
+    const nexts = getNextWordSuggestions(prevWord, 3);
+    if (!nexts.length) {
+      clearGlideBar();
+      return;
+    }
+    glideBar.replaceChildren();
+    state.lastGlide = null;
+    nexts.forEach((word, idx) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "glide-chip" + (idx === 0 ? " is-top" : "");
+      chip.setAttribute("role", "option");
+      chip.setAttribute("aria-selected", String(idx === 0));
+      chip.textContent = word;
+      chip.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        buzz();
+        bumpWordFreq(word);
+        learnBigram(prevWord, word);
+        state.lastWord = word;
+        state.currentWord = "";
+        state.wordCapMode = "lower";
+        sendInput({ type: "text", text: word + " " });
+        renderNextWordSuggestions(word);
+      });
+      glideBar.appendChild(chip);
+    });
+    glideBar.hidden = false;
+  }
+
   function bumpWordFreq(word) {
     const w = (word || "").toLowerCase().trim();
     if (w.length < 2 || !/^[a-z]+$/.test(w)) return;
@@ -806,6 +942,8 @@
         e.preventDefault();
         buzz();
         bumpWordFreq(rawWord);
+        learnBigram(state.lastWord, rawWord);
+        state.lastWord = rawWord.toLowerCase();
         state.currentWord = "";
         state.wordCapMode = "lower";
         clearGlideBar();
@@ -817,6 +955,7 @@
         } else {
           sendInput({ type: "text", text: display.slice(typedLen) + " " });
         }
+        renderNextWordSuggestions(rawWord);
       });
       glideBar.appendChild(chip);
     });
@@ -865,6 +1004,18 @@
       if (state.currentWord.length > 0) {
         state.currentWord = state.currentWord.slice(0, -1);
         renderTypingSuggestions();
+      } else {
+        clearGlideBar();
+      }
+    } else if (code === "Space") {
+      const finished = state.currentWord;
+      state.currentWord = "";
+      state.wordCapMode = "lower";
+      if (finished) {
+        bumpWordFreq(finished);
+        learnBigram(state.lastWord, finished);
+        state.lastWord = finished.toLowerCase();
+        renderNextWordSuggestions(finished);
       } else {
         clearGlideBar();
       }

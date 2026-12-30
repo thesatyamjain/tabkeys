@@ -274,11 +274,11 @@ impl TabKeysApp {
         let p = ui.painter();
         let plate = rect.shrink(10.0);
         p.rect_filled(plate, Rounding::same(12.0), QR_PAPER);
-        p.rect_stroke(plate, Rounding::same(12.0), Stroke::new(1.0, Color32::from_rgba_unmultiplied(0, 0, 0, 28)));
+        p.rect_stroke(plate, Rounding::same(12.0), Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(0, 0, 0, 28)));
 
         let b_len = 18.0;
         let b_pad = 2.0;
-        let stroke = Stroke::new(2.5, bracket);
+        let stroke = Stroke::new(2.5_f32, bracket);
         let l = rect.left() + b_pad;
         let r = rect.right() - b_pad;
         let t = rect.top() + b_pad;
@@ -320,7 +320,7 @@ fn draw_logo(ui: &mut egui::Ui, w: f32, h: f32) {
     let sx = w / 36.0;
     let sy = h / 24.0;
     let p = ui.painter();
-    p.rect(rect, Rounding::same(3.0), SURFACE_HI, Stroke::new(1.5, INK));
+    p.rect(rect, Rounding::same(3.0), SURFACE_HI, Stroke::new(1.5_f32, INK));
     let r = |x0: f32, y0: f32, x1: f32, y1: f32| {
         Rect::from_min_max(
             Pos2::new(rect.left() + x0 * sx, rect.top() + y0 * sy),
@@ -339,7 +339,7 @@ fn ui_btn(ui: &mut egui::Ui, text: &str, primary: bool, ghost: bool) -> egui::Re
     } else if ghost {
         (Color32::TRANSPARENT, SURFACE_HI, Stroke::NONE, DIM)
     } else {
-        (SURFACE_HI, Color32::from_rgb(0x35, 0x31, 0x2c), Stroke::new(1.0, BORDER), INK)
+        (SURFACE_HI, Color32::from_rgb(0x35, 0x31, 0x2c), Stroke::new(1.0_f32, BORDER), INK)
     };
     let btn = egui::Button::new(RichText::new(text).size(12.5).strong().color(fg))
         .fill(fill)
@@ -349,7 +349,7 @@ fn ui_btn(ui: &mut egui::Ui, text: &str, primary: bool, ghost: bool) -> egui::Re
     let old = ui.style().visuals.widgets.hovered;
     let mut hovered = old;
     hovered.bg_fill = hover;
-    hovered.bg_stroke = if ghost { Stroke::new(1.0, BORDER) } else { Stroke::new(1.0, BORDER_HI) };
+    hovered.bg_stroke = if ghost { Stroke::new(1.0_f32, BORDER) } else { Stroke::new(1.0_f32, BORDER_HI) };
     ui.style_mut().visuals.widgets.hovered = hovered;
     let resp = ui.add(btn);
     ui.style_mut().visuals.widgets.hovered = old;
@@ -364,7 +364,7 @@ fn ui_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
         resp.mark_changed();
     }
     let track = if *on { ACCENT_BTN } else { SURFACE_HI };
-    let edge = if *on { Stroke::NONE } else { Stroke::new(1.0, BORDER_HI) };
+    let edge = if *on { Stroke::NONE } else { Stroke::new(1.0_f32, BORDER_HI) };
     let p = ui.painter();
     p.rect(rect, Rounding::same(10.0), track, edge);
     let cx = if *on { rect.right() - 10.0 } else { rect.left() + 10.0 };
@@ -450,7 +450,7 @@ impl eframe::App for TabKeysApp {
             .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(14.0, 0.0)))
             .show_separator_line(true)
             .show(ctx, |ui| {
-                ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
+                ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
                 ui.horizontal_centered(|ui| {
                     draw_logo(ui, 22.0, 15.0);
                     ui.add_space(4.0);
@@ -472,7 +472,7 @@ impl eframe::App for TabKeysApp {
                         let c_fg = if c_resp.hovered() { DANGER } else { DIM };
                         ui.painter().rect_filled(cr, Rounding::same(6.0), c_bg);
                         let cc = cr.center();
-                        let s = Stroke::new(1.6, c_fg);
+                        let s = Stroke::new(1.6_f32, c_fg);
                         ui.painter().line_segment([cc + Vec2::new(-4.5, -4.5), cc + Vec2::new(4.5, 4.5)], s);
                         ui.painter().line_segment([cc + Vec2::new(4.5, -4.5), cc + Vec2::new(-4.5, 4.5)], s);
                         if c_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -485,7 +485,7 @@ impl eframe::App for TabKeysApp {
                         let m_fg = if m_resp.hovered() { INK } else { DIM };
                         ui.painter().rect_filled(mr, Rounding::same(6.0), m_bg);
                         let mc = mr.center();
-                        ui.painter().line_segment([mc + Vec2::new(-4.5, 1.0), mc + Vec2::new(4.5, 1.0)], Stroke::new(1.6, m_fg));
+                        ui.painter().line_segment([mc + Vec2::new(-4.5, 1.0), mc + Vec2::new(4.5, 1.0)], Stroke::new(1.6_f32, m_fg));
                         if m_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                         }
@@ -511,7 +511,7 @@ impl eframe::App for TabKeysApp {
             .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(18.0, 0.0)))
             .show_separator_line(true)
             .show(ctx, |ui| {
-                ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
+                ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
                 ui.horizontal_centered(|ui| {
                     let mut on = self.autostart;
                     if ui_toggle(ui, &mut on).changed() {
@@ -571,7 +571,7 @@ impl eframe::App for TabKeysApp {
                 .show_separator_line(true)
                 .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(20.0, 22.0)))
                 .show(ctx, |ui| {
-                    ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, HAIRLINE);
+                    ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
                     ui.vertical_centered(|ui| {
                         let bracket = if connected { OK } else { ACCENT };
                         if self.draw_qr(ui, 212.0, bracket).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -617,7 +617,7 @@ impl eframe::App for TabKeysApp {
                             // Recessed PIN strip
                             egui::Frame::none()
                                 .fill(SURFACE)
-                                .stroke(Stroke::new(1.0, BORDER))
+                                .stroke(Stroke::new(1.0_f32, BORDER))
                                 .rounding(Rounding::same(10.0))
                                 .inner_margin(egui::Margin::symmetric(14.0, 12.0))
                                 .show(ui, |ui| {
@@ -644,7 +644,7 @@ impl eframe::App for TabKeysApp {
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     egui::Frame::none()
                                         .fill(STAGE_BG)
-                                        .stroke(Stroke::new(1.0, HAIRLINE))
+                                        .stroke(Stroke::new(1.0_f32, HAIRLINE))
                                         .rounding(Rounding::same(8.0))
                                         .inner_margin(egui::Margin::same(3.0))
                                         .show(ui, |ui| {
@@ -659,7 +659,7 @@ impl eframe::App for TabKeysApp {
                                                             .color(if active { INK } else { DIM }),
                                                     )
                                                     .fill(if active { SURFACE_HI } else { Color32::TRANSPARENT })
-                                                    .stroke(if active { Stroke::new(1.0, BORDER_HI) } else { Stroke::NONE })
+                                                    .stroke(if active { Stroke::new(1.0_f32, BORDER_HI) } else { Stroke::NONE })
                                                     .rounding(Rounding::same(6.0));
                                                     if ui.add(btn).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                                                         self.selected_idx = i;
@@ -698,7 +698,7 @@ impl eframe::App for TabKeysApp {
         // Crisp 1px outer frame border for the frameless window.
         let screen = ctx.screen_rect();
         ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("win_border")))
-            .rect_stroke(screen.shrink(0.5), Rounding::ZERO, Stroke::new(1.0, BORDER));
+            .rect_stroke(screen.shrink(0.5), Rounding::ZERO, Stroke::new(1.0_f32, BORDER));
     }
 }
 
@@ -707,7 +707,7 @@ impl TabKeysApp {
         ui.centered_and_justified(|ui| {
             egui::Frame::none()
                 .fill(SURFACE)
-                .stroke(Stroke::new(1.0, BORDER))
+                .stroke(Stroke::new(1.0_f32, BORDER))
                 .rounding(Rounding::same(12.0))
                 .inner_margin(egui::Margin::symmetric(28.0, 22.0))
                 .show(ui, |ui| {
@@ -757,7 +757,7 @@ impl TabKeysApp {
         let section = |ui: &mut egui::Ui, heading: &str, lines: &[&str]| {
             egui::Frame::none()
                 .fill(SURFACE)
-                .stroke(Stroke::new(1.0, BORDER))
+                .stroke(Stroke::new(1.0_f32, BORDER))
                 .rounding(Rounding::same(8.0))
                 .inner_margin(egui::Margin::symmetric(12.0, 9.0))
                 .show(ui, |ui| {
@@ -828,7 +828,7 @@ impl TabKeysApp {
         ui.centered_and_justified(|ui| {
             egui::Frame::none()
                 .fill(SURFACE)
-                .stroke(Stroke::new(1.0, border))
+                .stroke(Stroke::new(1.0_f32, border))
                 .rounding(Rounding::same(12.0))
                 .inner_margin(egui::Margin::symmetric(28.0, 24.0))
                 .show(ui, |ui| {
@@ -836,9 +836,9 @@ impl TabKeysApp {
                     ui.vertical_centered(|ui| {
                         let (gr, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
                         let p = ui.painter();
-                        p.circle(gr.center(), 24.0, tint, Stroke::new(2.0, accent));
+                        p.circle(gr.center(), 24.0, tint, Stroke::new(2.0_f32, accent));
                         let c = gr.center();
-                        let sw = Stroke::new(2.8, accent);
+                        let sw = Stroke::new(2.8_f32, accent);
                         if accent == OK {
                             p.line_segment([c + Vec2::new(-10.0, 1.0), c + Vec2::new(-3.0, 8.0)], sw);
                             p.line_segment([c + Vec2::new(-3.0, 8.0), c + Vec2::new(11.0, -7.0)], sw);

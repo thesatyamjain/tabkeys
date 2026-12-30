@@ -82,16 +82,16 @@ jobs:
               fi
             fi
           fi
-          gradle --no-daemon assembleDebug
+          gradle --no-daemon assembleRelease
           if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
           fi
 
-      - name: Upload TabKeys-debug.apk
+      - name: Upload TabKeys-release.apk
         uses: actions/upload-artifact@v4
         with:
           name: TabKeys-Android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
   windows-rust:
     runs-on: windows-latest
@@ -179,7 +179,7 @@ jobs:
           [ "release-assets/TabKeys.exe" = "release-assets/${EXE_NAME}" ] || mv release-assets/TabKeys.exe "release-assets/${EXE_NAME}"
           [ "release-assets/TabKeys-rust.exe" = "release-assets/${RUST_NAME}" ] || mv release-assets/TabKeys-rust.exe "release-assets/${RUST_NAME}"
           [ "$SETUP_PATH" = "release-assets/${SETUP_NAME}" ] || mv "$SETUP_PATH" "release-assets/${SETUP_NAME}"
-          [ "release-assets/app-debug.apk" = "release-assets/${APK_NAME}" ] || mv release-assets/app-debug.apk "release-assets/${APK_NAME}"
+          [ "release-assets/app-release.apk" = "release-assets/${APK_NAME}" ] || mv release-assets/app-release.apk "release-assets/${APK_NAME}"
           if gh release view "$REF_NAME" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$REF_NAME" "release-assets/${SETUP_NAME}" "release-assets/${RUST_NAME}" "release-assets/${EXE_NAME}" "release-assets/${APK_NAME}" --repo "${{ github.repository }}" --clobber
           else

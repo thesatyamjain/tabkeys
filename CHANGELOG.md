@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.22] - 2026-12-30
+
+### Changed
+- **Production release APK (`.github/workflows/build.yml`):** Switched Android CI from `assembleDebug` to signed **`assembleRelease`** (same persistent keystore, non-debuggable APK, `isMinifyEnabled = false` so reflection for `createRfcommSocket` & ZXing stays safe).
+- **Rust compiler hygiene (`rust/src/ui.rs`, `rust/src/input_win.rs`):** Fixed all 20 future-incompatible `Stroke::new(x.y, ...)` float literal fallback warnings (`_f32`) and removed an unused `Duration` import.
+
 ## [0.7.21] - 2026-12-30
 
 ### Changed

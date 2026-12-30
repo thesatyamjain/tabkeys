@@ -1,7 +1,6 @@
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::Mutex;
-use std::time::Duration;
 
 pub const MAX_TEXT_LEN: usize = 200;
 pub const MAX_BATCH_ACTIONS: usize = 32;

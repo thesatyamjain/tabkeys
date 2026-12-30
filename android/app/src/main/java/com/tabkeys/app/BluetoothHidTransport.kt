@@ -28,6 +28,7 @@ class BluetoothHidTransport(private val appContext: Context) {
     @Volatile private var registered = false
     @Volatile private var closed = false
     private var modMask: Int = 0
+    private var mouseMask: Int = 0
     private var pendingAddress: String = ""
 
     private val listener = object : BluetoothProfile.ServiceListener {
@@ -82,7 +83,14 @@ class BluetoothHidTransport(private val appContext: Context) {
             }
             host = target
             onStatus?.invoke(false, "Connecting HID...")
-            hid?.connect(target)
+            val ok = try {
+                hid?.connect(target) == true
+            } catch (_: Exception) {
+                false
+            }
+            if (!ok) {
+                onError?.invoke("Could not connect HID to ${target.name ?: pendingAddress}. Re-pair PC in Bluetooth settings and retry.")
+            }
         }
 
         override fun onConnectionStateChanged(device: BluetoothDevice?, state: Int) {
@@ -118,8 +126,16 @@ class BluetoothHidTransport(private val appContext: Context) {
         }
     }
 
-    @SuppressLint("MissingPermission")
     fun send(payload: JSONObject) {
+        if (closed) return
+        try {
+            executor.execute { sendInternal(payload) }
+        } catch (_: Exception) {}
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun sendInternal(payload: JSONObject) {
+        if (closed) return
         val h = hid ?: return
         val dev = host ?: return
         when (payload.optString("type")) {
@@ -147,6 +163,7 @@ class BluetoothHidTransport(private val appContext: Context) {
             }
             "release_all" -> {
                 modMask = 0
+                mouseMask = 0
                 h.sendReport(dev, REPORT_KB, byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0))
                 h.sendReport(dev, REPORT_MOUSE, byteArrayOf(0, 0, 0, 0))
             }
@@ -154,28 +171,40 @@ class BluetoothHidTransport(private val appContext: Context) {
                 val dx = payload.optDouble("dx", 0.0).toInt().coerceIn(-127, 127)
                 val dy = payload.optDouble("dy", 0.0).toInt().coerceIn(-127, 127)
                 if (dx != 0 || dy != 0) {
-                    h.sendReport(dev, REPORT_MOUSE, byteArrayOf(0, dx.toByte(), dy.toByte(), 0))
+                    h.sendReport(dev, REPORT_MOUSE, byteArrayOf(mouseMask.toByte(), dx.toByte(), dy.toByte(), 0))
                 }
             }
+            "mouse_down" -> {
+                val btn = mouseBit(payload.optString("button"))
+                mouseMask = mouseMask or btn
+                h.sendReport(dev, REPORT_MOUSE, byteArrayOf(mouseMask.toByte(), 0, 0, 0))
+            }
+            "mouse_up" -> {
+                val btn = mouseBit(payload.optString("button"))
+                mouseMask = mouseMask and btn.inv()
+                h.sendReport(dev, REPORT_MOUSE, byteArrayOf(mouseMask.toByte(), 0, 0, 0))
+            }
             "mouse_click" -> {
-                val btn = when (payload.optString("button")) {
-                    "right" -> 0x02
-                    "middle" -> 0x04
-                    else -> 0x01
-                }
-                h.sendReport(dev, REPORT_MOUSE, byteArrayOf(btn.toByte(), 0, 0, 0))
+                val btn = mouseBit(payload.optString("button"))
+                h.sendReport(dev, REPORT_MOUSE, byteArrayOf((mouseMask or btn).toByte(), 0, 0, 0))
                 try {
                     Thread.sleep(16)
                 } catch (_: InterruptedException) {}
-                h.sendReport(dev, REPORT_MOUSE, byteArrayOf(0, 0, 0, 0))
+                h.sendReport(dev, REPORT_MOUSE, byteArrayOf(mouseMask.toByte(), 0, 0, 0))
             }
             "mouse_scroll" -> {
                 val dy = (-payload.optDouble("dy", 0.0) / 24.0).toInt().coerceIn(-12, 12)
                 if (dy != 0) {
-                    h.sendReport(dev, REPORT_MOUSE, byteArrayOf(0, 0, 0, dy.toByte()))
+                    h.sendReport(dev, REPORT_MOUSE, byteArrayOf(mouseMask.toByte(), 0, 0, dy.toByte()))
                 }
             }
         }
+    }
+
+    private fun mouseBit(button: String): Int = when (button) {
+        "right" -> 0x02
+        "middle" -> 0x04
+        else -> 0x01
     }
 
     @SuppressLint("MissingPermission")
@@ -196,6 +225,7 @@ class BluetoothHidTransport(private val appContext: Context) {
         host = null
         registered = false
         modMask = 0
+        mouseMask = 0
         executor.shutdownNow()
     }
 
@@ -262,6 +292,12 @@ class BluetoothHidTransport(private val appContext: Context) {
             "ArrowLeft" -> 0x50
             "ArrowDown" -> 0x51
             "ArrowUp" -> 0x52
+            "NumLock" -> 0x53
+            "NumpadDivide" -> 0x54
+            "NumpadMultiply" -> 0x55
+            "NumpadSubtract" -> 0x56
+            "NumpadAdd" -> 0x57
+            "NumpadEnter" -> 0x58
             "Numpad1" -> 0x59
             "Numpad2" -> 0x5A
             "Numpad3" -> 0x5B

@@ -160,7 +160,7 @@ class TabKeysTransport {
         if (!running) return
         if (mode == "hid" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val t = hidTransport as? BluetoothHidTransport ?: return
-            thread(name = "tk-hid-tx") { t.send(payload) }
+            t.send(payload)
             return
         }
         if (!sendQueue.offer(payload.toString())) {

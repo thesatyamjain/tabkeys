@@ -1399,6 +1399,124 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun createThemedDialog(
+        title: String,
+        subtitle: String?,
+        body: View,
+        primaryLabel: String? = null,
+        onPrimary: (() -> Boolean)? = null,
+    ): AlertDialog {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded("#181715", "#35322D", 16f)
+            setPadding(dp(20), dp(18), dp(20), dp(16))
+        }
+        card.addView(TextView(this).apply {
+            text = title
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#F2EEE8"))
+        })
+        if (!subtitle.isNullOrBlank()) {
+            card.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#9C9589"))
+                setPadding(0, dp(3), 0, 0)
+            })
+        }
+        card.addView(
+            body,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        )
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(card)
+            .create()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(16), 0, 0)
+        }
+        val cancelBtn = TextView(this).apply {
+            text = "Cancel"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#D8D1C7"))
+            background = rippleBg("#23211D", "#35322D", 9f, "#33FFFFFF")
+            setPadding(dp(16), dp(9), dp(16), dp(9))
+            setOnClickListener { dialog.dismiss() }
+        }
+        actions.addView(cancelBtn)
+        if (primaryLabel != null && onPrimary != null) {
+            val okBtn = TextView(this).apply {
+                text = primaryLabel
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#FFFAF5"))
+                background = rippleBg("#E05A2B", null, 9f, "#44FFFFFF")
+                setPadding(dp(18), dp(9), dp(18), dp(9))
+                setOnClickListener {
+                    if (onPrimary()) dialog.dismiss()
+                }
+            }
+            actions.addView(
+                okBtn,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { leftMargin = dp(8) }
+            )
+        }
+        card.addView(actions)
+        return dialog
+    }
+
+    private fun themedInput(hintText: String, initial: String, type: Int): EditText =
+        EditText(this).apply {
+            hint = hintText
+            setText(initial)
+            inputType = type
+            isSingleLine = true
+            textSize = 14f
+            setTextColor(Color.parseColor("#F2EEE8"))
+            setHintTextColor(Color.parseColor("#6E6960"))
+            background = rounded("#141311", "#35322D", 10f)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+        }
+
+    private fun themedChoiceRow(title: String, meta: String?, onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rippleBg("#23211D", "#35322D", 10f, "#28FFFFFF")
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            isClickable = true
+            isFocusable = true
+            addView(TextView(this@MainActivity).apply {
+                text = title
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F2EEE8"))
+            })
+            if (!meta.isNullOrBlank()) {
+                addView(TextView(this@MainActivity).apply {
+                    text = meta
+                    textSize = 11.5f
+                    typeface = Typeface.MONOSPACE
+                    setTextColor(Color.parseColor("#9C9589"))
+                    setPadding(0, dp(2), 0, 0)
+                })
+            }
+            setOnClickListener { onClick() }
+        }
+
     @SuppressLint("MissingPermission")
     private fun openBluetoothPicker() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -1417,115 +1535,121 @@ class MainActivity : Activity() {
             showScanFeedback(false, "No Paired PCs", "Pair your tablet with your PC in Android Bluetooth settings first.")
             return
         }
-        val labels = paired.map { "${it.name ?: "Device"} (${it.address})" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Pick Paired PC")
-            .setItems(labels) { _, which ->
-                val dev = paired[which]
-                AlertDialog.Builder(this)
-                    .setTitle(dev.name ?: "PC")
-                    .setItems(
-                        arrayOf(
-                            "HID Keyboard (Lock Screen · No PIN)",
-                            "RFCOMM (with TabKeys PC app)",
-                        )
-                    ) { _, modeIdx ->
-                        if (modeIdx == 0) {
-                            startActivity(
-                                Intent(this, NativeKeyboardActivity::class.java).apply {
-                                    putExtra(NativeKeyboardActivity.EXTRA_MODE, "hid")
-                                    putExtra(NativeKeyboardActivity.EXTRA_BT_MAC, dev.address)
-                                }
-                            )
-                        } else {
-                            promptChannelAndPin(dev.address, dev.name ?: "PC")
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var picker: AlertDialog? = null
+        paired.forEachIndexed { idx, dev ->
+            val row = themedChoiceRow(dev.name ?: "Device", dev.address) {
+                picker?.dismiss()
+                val modes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                var modeDialog: AlertDialog? = null
+                val hidRow = themedChoiceRow(
+                    "HID Keyboard (Lock Screen)",
+                    "No PIN · works on Windows lock screen"
+                ) {
+                    modeDialog?.dismiss()
+                    startActivity(
+                        Intent(this, NativeKeyboardActivity::class.java).apply {
+                            putExtra(NativeKeyboardActivity.EXTRA_MODE, "hid")
+                            putExtra(NativeKeyboardActivity.EXTRA_BT_MAC, dev.address)
                         }
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
+                    )
+                }
+                val rfcommRow = themedChoiceRow(
+                    "RFCOMM Bluetooth",
+                    "Uses TabKeys PC app + 6-digit PIN"
+                ) {
+                    modeDialog?.dismiss()
+                    promptChannelAndPin(dev.address, dev.name ?: "PC")
+                }
+                modes.addView(hidRow)
+                modes.addView(
+                    rfcommRow,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(8) }
+                )
+                modeDialog = createThemedDialog(dev.name ?: "PC", "Choose Bluetooth mode", modes)
+                modeDialog.show()
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            list.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { if (idx > 0) topMargin = dp(8) }
+            )
+        }
+        picker = createThemedDialog("Pick Paired PC", "Select your paired Windows PC", list)
+        picker.show()
     }
 
     private fun promptChannelAndPin(mac: String, name: String) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(4))
-        }
-        val chInput = EditText(this).apply {
-            hint = "RFCOMM channel (shown on PC, e.g. 4)"
-            setText("4")
-            inputType = InputType.TYPE_CLASS_NUMBER
-        }
-        val pinInput = EditText(this).apply {
-            hint = "6-digit PIN from PC"
-            inputType = InputType.TYPE_CLASS_NUMBER
-        }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val chInput = themedInput("RFCOMM channel (e.g. 4)", "4", InputType.TYPE_CLASS_NUMBER)
+        val pinInput = themedInput("6-digit PIN from PC", "", InputType.TYPE_CLASS_NUMBER)
         box.addView(chInput)
-        box.addView(pinInput)
-        AlertDialog.Builder(this)
-            .setTitle("Connect to $name")
-            .setView(box)
-            .setPositiveButton("Connect") { _, _ ->
-                val ch = chInput.text.toString().toIntOrNull() ?: 4
-                val pin = pinInput.text.toString().trim()
-                if (pin.length != 6) {
-                    showScanFeedback(false, "Invalid PIN", "Enter the 6-digit PIN shown on your PC.")
-                    return@setPositiveButton
-                }
-                startActivity(
-                    Intent(this, NativeKeyboardActivity::class.java).apply {
-                        putExtra(NativeKeyboardActivity.EXTRA_MODE, "bt")
-                        putExtra(NativeKeyboardActivity.EXTRA_BT_MAC, mac)
-                        putExtra(NativeKeyboardActivity.EXTRA_BT_CH, ch)
-                        putExtra(NativeKeyboardActivity.EXTRA_PIN, pin)
-                    }
-                )
+        box.addView(
+            pinInput,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        )
+        createThemedDialog("Connect to $name", "Bluetooth RFCOMM", box, "Connect") {
+            val ch = chInput.text.toString().toIntOrNull() ?: 4
+            val pin = pinInput.text.toString().trim()
+            if (pin.length != 6) {
+                showScanFeedback(false, "Invalid PIN", "Enter the 6-digit PIN shown on your PC.")
+                return@createThemedDialog true
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            startActivity(
+                Intent(this, NativeKeyboardActivity::class.java).apply {
+                    putExtra(NativeKeyboardActivity.EXTRA_MODE, "bt")
+                    putExtra(NativeKeyboardActivity.EXTRA_BT_MAC, mac)
+                    putExtra(NativeKeyboardActivity.EXTRA_BT_CH, ch)
+                    putExtra(NativeKeyboardActivity.EXTRA_PIN, pin)
+                }
+            )
+            true
+        }.show()
     }
 
     private fun openNativeLanDialog() {
         val saved = prefs.getString(KEY_URL, "")?.substringBefore("/?").orEmpty()
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(4))
-        }
-        val hostInput = EditText(this).apply {
-            hint = "http://192.168.1.33:8765"
-            setText(if (saved.isNotEmpty()) saved else urlInput.text.toString().trim())
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        }
-        val pinInput = EditText(this).apply {
-            hint = "6-digit PIN from PC"
-            inputType = InputType.TYPE_CLASS_NUMBER
-        }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val hostInput = themedInput(
+            "http://192.168.1.33:8765",
+            if (saved.isNotEmpty()) saved else urlInput.text.toString().trim(),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        )
+        val pinInput = themedInput("6-digit PIN from PC", "", InputType.TYPE_CLASS_NUMBER)
         box.addView(hostInput)
-        box.addView(pinInput)
-        AlertDialog.Builder(this)
-            .setTitle("Native Keyboard (Zero WebView)")
-            .setView(box)
-            .setPositiveButton("Connect") { _, _ ->
-                val raw = hostInput.text.toString().trim()
-                val url = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
-                val pin = pinInput.text.toString().trim()
-                if (pin.length != 6) {
-                    showScanFeedback(false, "Invalid PIN", "Enter the 6-digit PIN shown on your PC.")
-                    return@setPositiveButton
-                }
-                prefs.edit().putString(KEY_URL, url).apply()
-                startActivity(
-                    Intent(this, NativeKeyboardActivity::class.java).apply {
-                        putExtra(NativeKeyboardActivity.EXTRA_MODE, "http")
-                        putExtra(NativeKeyboardActivity.EXTRA_URL, url)
-                        putExtra(NativeKeyboardActivity.EXTRA_PIN, pin)
-                    }
-                )
+        box.addView(
+            pinInput,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        )
+        createThemedDialog("Native Keyboard", "Zero WebView · direct low-latency link", box, "Connect") {
+            val raw = hostInput.text.toString().trim()
+            val url = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
+            val pin = pinInput.text.toString().trim()
+            if (pin.length != 6) {
+                showScanFeedback(false, "Invalid PIN", "Enter the 6-digit PIN shown on your PC.")
+                return@createThemedDialog true
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            prefs.edit().putString(KEY_URL, url).apply()
+            startActivity(
+                Intent(this, NativeKeyboardActivity::class.java).apply {
+                    putExtra(NativeKeyboardActivity.EXTRA_MODE, "http")
+                    putExtra(NativeKeyboardActivity.EXTRA_URL, url)
+                    putExtra(NativeKeyboardActivity.EXTRA_PIN, pin)
+                }
+            )
+            true
+        }.show()
     }
 
     override fun onDestroy() {

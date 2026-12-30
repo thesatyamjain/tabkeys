@@ -7,6 +7,7 @@
 - **Hold-to-repeat on letter keys with Glide enabled (`static/app.js`):** Holding a stationary `A–Z` key for `340 ms` now repeats it every `48 ms` even while Glide mode is on; moving past the key boundary cancels repeat and glides normally.
 
 ### Fixed
+- **Android Bluetooth & Native Keyboard dialog theme (`MainActivity.kt`):** Replaced all 4 default Material gray/teal `AlertDialog`s (**Pick Paired PC**, **Bluetooth mode**, **Connect to PC**, **Native Keyboard**) with TabKeys' warm-graphite `#181715` card, `#23211D` choice rows, `#141311` inputs, `1dp` `#35322D` borders, and `#E05A2B` primary button.
 - **Windows `625 × 392` layout balance (`rust/src/ui.rs`):** Sized the left QR stage to `200px` with balanced `26px` vertical margins on both split panes, tightened Network segmented-pill text to `11.5px` so 3+ transports fit without crowding, and enabled explicit text wrapping in Guide cards.
 - **Windows OTA overlay vertical stretching (`rust/src/ui.rs`):** Replaced the last `ui.centered_and_justified` call in `render_ota_overlay` with explicit height-aware vertical centering so **Up to Date**, **Update Available**, **Checking**, **Downloading**, **Installing**, and **Error** cards hug their content cleanly instead of stretching to the full panel height.
 

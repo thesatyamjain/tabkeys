@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.27] - 2026-12-30
 
 ### Added
 - **Expanded Hinglish wordlist (`static/words.js`):** Merged 543 additional deduplicated Hinglish & everyday words from `TrigonaMinima/HinglishNLP` (`stop_hinglish`, ~4 KB) for stronger autocomplete, typo correction, and DTW glide typing.

@@ -208,11 +208,11 @@
   ];
 
   const NUMPAD_ROWS = [
-    [k("Num", "NumLock", { cls: "key-mod" }), k("/", "NumpadDivide", { cls: "key-mod" }), k("*", "NumpadMultiply", { cls: "key-mod" }), k("Bksp", "Backspace", { cls: "key-mod" })],
-    [k("7", "Numpad7"), k("8", "Numpad8"), k("9", "Numpad9"), k("-", "NumpadSubtract", { cls: "key-mod" })],
-    [k("4", "Numpad4"), k("5", "Numpad5"), k("6", "Numpad6"), k("+", "NumpadAdd", { cls: "key-mod" })],
-    [k("1", "Numpad1"), k("2", "Numpad2"), k("3", "Numpad3"), k("Tab", "Tab", { cls: "key-mod" })],
-    [k("0", "Numpad0", { w: 2 }), k(".", "NumpadDecimal"), k("Enter", "NumpadEnter", { cls: "key-accent" })],
+    [k("Num", "NumLock", { cls: "key-mod" }), k("÷", "NumpadDivide", { cls: "key-mod" }), k("×", "NumpadMultiply", { cls: "key-mod" }), k("⌫", "Backspace", { cls: "key-mod" })],
+    [k("7", "Numpad7", { cls: "key-num" }), k("8", "Numpad8", { cls: "key-num" }), k("9", "Numpad9", { cls: "key-num" }), k("−", "NumpadSubtract", { cls: "key-mod" })],
+    [k("4", "Numpad4", { cls: "key-num" }), k("5", "Numpad5", { cls: "key-num" }), k("6", "Numpad6", { cls: "key-num" }), k("+", "NumpadAdd", { cls: "key-mod" })],
+    [k("1", "Numpad1", { cls: "key-num" }), k("2", "Numpad2", { cls: "key-num" }), k("3", "Numpad3", { cls: "key-num" }), k("Tab", "Tab", { cls: "key-mod" })],
+    [k("0", "Numpad0", { w: 2, cls: "key-num" }), k(".", "NumpadDecimal", { cls: "key-num" }), k("Enter", "NumpadEnter", { cls: "key-accent" })],
   ];
 
   function buzz() {

@@ -19,6 +19,7 @@
 - **Windows Welcome screen clipping (`rust/src/ui.rs`):** Replaced `ui.centered_and_justified` (which stretched vertical spacing and clipped step 2–3 and the **Get Started** / **Open Guide** buttons below the footer) with explicit top-down centering and compact card spacing.
 
 ### Changed
+- **Matched inline SVG icons (`static/app.js`, `static/style.css`):** Added `KEY_ICON_PATHS` / `makeIconSvg` matching the keyboard's `1.6px` rounded stroke weight across Numpad/Media (`Prev`, `Play`, `Next`, `Vol-`, `Mute`, `Vol+`, `Backspace`, and SVG arrows) and Touch Bar shortcuts (`Undo`, `Copy`, `Cut`, `Paste`, `Back`, `Fwd`, `New/Close Tab`, `Find`, `Reload`, `Delete`, `Save`, `Fullscreen`, media controls).
 - **Numpad polish (`static/app.js`, `static/style.css`):** Aligned `.num-panel` to the `1120px` rail, wrapped the Navigation/Media and Numpad clusters in matching machined deck trays, switched digits to bold tabular monospace (`key-num`), and replaced ASCII operators with crisp `÷`, `×`, `−`, and `⌫` glyphs.
 - **Precision trackpad upgrade (`static/app.js`, `static/style.css`, `static/index.html`):** Added velocity-based cursor acceleration (`1.15×`–`3.2×`), smoother 2-finger scroll, visual `.is-touching`/`.is-dragging` feedback with live `"Dragging — lift to release"` hint, 3-finger tap middle-click, and 3-finger swipe Windows gestures (up: Task View, down: Desktop, left/right: switch virtual desktop).
 - **Publisher metadata (`installer.iss`, `rust/build.rs`):** Set Windows installer `AppPublisher` and PE `CompanyName` to **The Software Labs**.

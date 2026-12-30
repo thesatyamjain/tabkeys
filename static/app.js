@@ -198,17 +198,59 @@
     },
   ];
 
+  const KEY_ICON_PATHS = {
+    prev: "M4 3v10M12 3.5 6 8l6 4.5z",
+    play: "M4.5 3.2 12.2 8l-7.7 4.8z",
+    next: "M12 3v10M4 3.5 10 8l-6 4.5z",
+    volDown: "M3 6.2h2.6L9 3.5v9L5.6 9.8H3zM11.6 6.2a2.6 2.6 0 0 1 0 3.6",
+    volMute: "M3 6.2h2.6L9 3.5v9L5.6 9.8H3zM11.4 6.2l3 3.6M14.4 6.2l-3 3.6",
+    volUp: "M3 6.2h2.4L8.6 3.5v9L5.4 9.8H3zM11.1 6.3a2.4 2.4 0 0 1 0 3.4M13.2 4.5a4.8 4.8 0 0 1 0 7",
+    backspace: "M13.5 4.2H6L2.4 8 6 11.8h7.5a1 1 0 0 0 1-1V5.2a1 1 0 0 0-1-1zM7.6 6.4l3.2 3.2M10.8 6.4l-3.2 3.2",
+    undo: "M4.2 6.4H10a3.1 3.1 0 1 1 0 6.2H7.6M6.4 4 3.8 6.4l2.6 2.4",
+    copy: "M6 5.5h6.5a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM3.2 10.5V3.8a1 1 0 0 1 1-1h6.7",
+    cut: "M4.8 11.8a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM4.8 7.4a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM6.2 6.7l6.4 5.1M6.2 9.3l6.4-5.1",
+    paste: "M5.5 3.8h5M6 2.6h4a.8.8 0 0 1 .8.8v1.2H5.2V3.4a.8.8 0 0 1 .8-.8zM4.2 4.2H3.8a1 1 0 0 0-1 1v7.8a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1V5.2a1 1 0 0 0-1-1h-.4",
+    search: "M7.2 11.2a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM10.2 10.2l3 3",
+    reload: "M12.5 8A4.5 4.5 0 1 1 11 4.6M12.5 3v2.5H10",
+    plus: "M8 3.2v9.6M3.2 8h9.6",
+    close: "M4 4l8 8M12 4l-8 8",
+    back: "M10.2 3.2 5.4 8l4.8 4.8",
+    fwd: "M5.8 3.2 10.6 8l-4.8 4.8",
+    save: "M3.4 3.4h7.4l1.8 1.8v7.4H3.4zM5.6 3.4v3h4.2v-3M5.4 12.6V9.2h5.2v3.4",
+    trash: "M3.6 4.8h8.8M6.2 4.8V3.2h3.6v1.6M4.8 4.8l.6 8h5.2l.6-8",
+    fullscreen: "M3.2 6V3.2H6M10 3.2h2.8V6M12.8 10v2.8H10M6 12.8H3.2V10",
+  };
+
+  function makeIconSvg(name, size = 16) {
+    const d = KEY_ICON_PATHS[name];
+    if (!d) return null;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.6");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    return svg;
+  }
+
   const NAV_ROWS = [
-    [k("Prev", "MediaPrev", { cls: "key-fn" }), k("Play", "MediaPlayPause", { cls: "key-accent" }), k("Next", "MediaNext", { cls: "key-fn" })],
-    [k("Vol-", "VolumeDown", { cls: "key-mod" }), k("Mute", "VolumeMute", { cls: "key-mod" }), k("Vol+", "VolumeUp", { cls: "key-mod" })],
+    [k("Prev", "MediaPrev", { cls: "key-fn", icon: "prev" }), k("Play", "MediaPlayPause", { cls: "key-accent", icon: "play" }), k("Next", "MediaNext", { cls: "key-fn", icon: "next" })],
+    [k("Vol-", "VolumeDown", { cls: "key-mod", icon: "volDown" }), k("Mute", "VolumeMute", { cls: "key-mod", icon: "volMute" }), k("Vol+", "VolumeUp", { cls: "key-mod", icon: "volUp" })],
     [k("Ins", "Insert", { cls: "key-mod" }), k("Home", "Home", { cls: "key-mod" }), k("PgUp", "PageUp", { cls: "key-mod" })],
     [k("Del", "Delete", { cls: "key-mod" }), k("End", "End", { cls: "key-mod" }), k("PgDn", "PageDown", { cls: "key-mod" })],
-    [{ gap: 1 }, k("↑", "ArrowUp", { cls: "key-mod" }), { gap: 1 }],
-    [k("←", "ArrowLeft", { cls: "key-mod" }), k("↓", "ArrowDown", { cls: "key-mod" }), k("→", "ArrowRight", { cls: "key-mod" })],
+    [{ gap: 1 }, k("Up", "ArrowUp", { cls: "key-mod", arrow: "up" }), { gap: 1 }],
+    [k("Left", "ArrowLeft", { cls: "key-mod", arrow: "left" }), k("Down", "ArrowDown", { cls: "key-mod", arrow: "down" }), k("Right", "ArrowRight", { cls: "key-mod", arrow: "right" })],
   ];
 
   const NUMPAD_ROWS = [
-    [k("Num", "NumLock", { cls: "key-mod" }), k("÷", "NumpadDivide", { cls: "key-mod" }), k("×", "NumpadMultiply", { cls: "key-mod" }), k("⌫", "Backspace", { cls: "key-mod" })],
+    [k("Num", "NumLock", { cls: "key-mod" }), k("÷", "NumpadDivide", { cls: "key-mod" }), k("×", "NumpadMultiply", { cls: "key-mod" }), k("Backspace", "Backspace", { cls: "key-mod", icon: "backspace" })],
     [k("7", "Numpad7", { cls: "key-num" }), k("8", "Numpad8", { cls: "key-num" }), k("9", "Numpad9", { cls: "key-num" }), k("−", "NumpadSubtract", { cls: "key-mod" })],
     [k("4", "Numpad4", { cls: "key-num" }), k("5", "Numpad5", { cls: "key-num" }), k("6", "Numpad6", { cls: "key-num" }), k("+", "NumpadAdd", { cls: "key-mod" })],
     [k("1", "Numpad1", { cls: "key-num" }), k("2", "Numpad2", { cls: "key-num" }), k("3", "Numpad3", { cls: "key-num" }), k("Tab", "Tab", { cls: "key-mod" })],
@@ -982,6 +1024,10 @@
       path.setAttribute("d", d);
       svg.appendChild(path);
       btn.appendChild(svg);
+    } else if (def.icon) {
+      btn.setAttribute("aria-label", def.label || def.code);
+      const svg = makeIconSvg(def.icon, 16);
+      if (svg) btn.appendChild(svg);
     } else if (def.alpha) {
       btn.dataset.alpha = "1";
       btn.textContent = def.label.toUpperCase();
@@ -1989,6 +2035,29 @@
     sendInput({ type: "key", code, mods });
   }
 
+  const TOUCHBAR_ICONS = {
+    Undo: "undo",
+    Copy: "copy",
+    Cut: "cut",
+    Paste: "paste",
+    Back: "back",
+    Fwd: "fwd",
+    "New Tab": "plus",
+    "Close Tab": "close",
+    Find: "search",
+    Search: "search",
+    Reload: "reload",
+    Delete: "trash",
+    Prev: "prev",
+    "Play/Pause": "play",
+    Next: "next",
+    Mute: "volMute",
+    "Vol -": "volDown",
+    "Vol +": "volUp",
+    Fullscreen: "fullscreen",
+    Save: "save",
+  };
+
   function renderTouchBar(app) {
     const key = TOUCHBAR_PROFILES[app] ? app : "general";
     touchbarApp = key;
@@ -2004,7 +2073,14 @@
       b.className = "macro-btn strip-btn";
       b.dataset.macro = macro;
       b.title = tip;
-      b.textContent = label;
+      const iconName = TOUCHBAR_ICONS[label];
+      if (iconName) {
+        const svg = makeIconSvg(iconName, 13);
+        if (svg) b.appendChild(svg);
+      }
+      const span = document.createElement("span");
+      span.textContent = label;
+      b.appendChild(span);
       b.addEventListener("click", () => fireMacro(macro));
       touchbarMacrosEl.appendChild(b);
     }
@@ -2378,6 +2454,7 @@
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
   buildKeyboard();
+  renderTouchBar("general");
   buildVibePanel();
   setupGlideListeners();
   setupTrackpad();

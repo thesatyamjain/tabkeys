@@ -907,6 +907,9 @@ button:focus-visible, input:focus-visible {
 .strip-btn {
   appearance: none;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   height: 30px;
   padding: 0 11px;
   border: 1px solid var(--border);

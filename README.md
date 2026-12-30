@@ -1,8 +1,14 @@
-# TabKeys
+<p align="center">
+  <img src="static/icon.svg" alt="TabKeys logo" width="84" />
+</p>
 
-[![Latest Release](https://img.shields.io/github/v/release/thesatyamjain/tabkeys?style=flat-square&color=e05a2b)](https://github.com/thesatyamjain/tabkeys/releases/latest)
-[![Build Standalone Apps](https://github.com/thesatyamjain/tabkeys/actions/workflows/build.yml/badge.svg)](https://github.com/thesatyamjain/tabkeys/actions/workflows/build.yml)
-![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Android%207%2B-262420?style=flat-square)
+<h1 align="center">TabKeys</h1>
+
+<p align="center">
+  <a href="https://github.com/thesatyamjain/tabkeys/releases/latest"><img src="https://img.shields.io/github/v/release/thesatyamjain/tabkeys?style=flat-square&color=e05a2b" alt="Latest Release" /></a>
+  <a href="https://github.com/thesatyamjain/tabkeys/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/thesatyamjain/tabkeys/build.yml?style=flat-square&label=build" alt="Build Standalone Apps" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Android%207%2B-262420?style=flat-square" alt="Platform" />
+</p>
 
 Turn any Android tablet or phone screen into a low-latency wireless keyboard, trackpad, numpad, and clipboard bridge for your Windows PC — over **USB-C tethering**, **PC Mobile Hotspot**, **Wi-Fi**, **Bluetooth HID** (works on the Windows lock screen), or **Bluetooth RFCOMM**.
 

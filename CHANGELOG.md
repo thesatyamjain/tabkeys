@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.28] - 2026-12-30
 
 ### Changed
 - **Compact phone landscape layout (`static/style.css`):** Added `@media (orientation: landscape) and (max-height: 520px)` rules with `safe-area-inset` left/right/bottom padding, `26px` Suggestion/Touch Bar heights, compact `4px` keyboard padding, side-by-side Numpad & Send layouts, `56px` Deck rows (all 3 rows visible without scrolling), and `120px` minimum Trackpad height.

@@ -492,10 +492,18 @@ class MainActivity : Activity() {
             addView(updateBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
         }
 
+        val moreToggle = TextView(this).apply {
+            text = "More connection options"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#9C9589"))
+            setPadding(0, dp(4), dp(8), dp(4))
+        }
+
         val modeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
             val btDirectBtn = Button(this@MainActivity).apply {
-                text = "Bluetooth RFCOMM"
+                text = "Bluetooth"
                 isAllCaps = false
                 textSize = 12.5f
                 typeface = Typeface.DEFAULT_BOLD
@@ -506,7 +514,7 @@ class MainActivity : Activity() {
                 setOnClickListener { openBluetoothPicker() }
             }
             val nativeLanBtn = Button(this@MainActivity).apply {
-                text = "Native Keyboard"
+                text = "Direct Keyboard"
                 isAllCaps = false
                 textSize = 12.5f
                 typeface = Typeface.DEFAULT_BOLD
@@ -520,14 +528,16 @@ class MainActivity : Activity() {
             addView(nativeLanBtn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) })
         }
 
+        moreToggle.setOnClickListener {
+            val show = modeRow.visibility != View.VISIBLE
+            modeRow.visibility = if (show) View.VISIBLE else View.GONE
+            moreToggle.text = if (show) "Hide extra options" else "More connection options"
+        }
+
         card.addView(brandRow)
         card.addView(subtitle)
         card.addView(
             scanBtn,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) }
-        )
-        card.addView(
-            modeRow,
             LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(18) }
         )
         card.addView(discoverHeader)
@@ -541,6 +551,14 @@ class MainActivity : Activity() {
         )
         card.addView(
             manualSection,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
+        )
+        card.addView(
+            moreToggle,
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) }
+        )
+        card.addView(
+            modeRow,
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) }
         )
         card.addView(errorText)
@@ -1408,7 +1426,7 @@ class MainActivity : Activity() {
     ): AlertDialog {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded("#181715", "#35322D", 16f)
+            background = rounded("#181715", "#35322D", 16)
             setPadding(dp(20), dp(18), dp(20), dp(16))
         }
         card.addView(TextView(this).apply {
@@ -1449,7 +1467,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#D8D1C7"))
-            background = rippleBg("#23211D", "#35322D", 9f, "#33FFFFFF")
+            background = rippled("#23211D", "#35322D", 9, "#33FFFFFF")
             setPadding(dp(16), dp(9), dp(16), dp(9))
             setOnClickListener { dialog.dismiss() }
         }
@@ -1461,7 +1479,7 @@ class MainActivity : Activity() {
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 setTextColor(Color.parseColor("#FFFAF5"))
-                background = rippleBg("#E05A2B", null, 9f, "#44FFFFFF")
+                background = rippled("#E05A2B", null, 9, "#44FFFFFF")
                 setPadding(dp(18), dp(9), dp(18), dp(9))
                 setOnClickListener {
                     if (onPrimary()) dialog.dismiss()
@@ -1488,14 +1506,14 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(Color.parseColor("#F2EEE8"))
             setHintTextColor(Color.parseColor("#6E6960"))
-            background = rounded("#141311", "#35322D", 10f)
+            background = rounded("#141311", "#35322D", 10)
             setPadding(dp(14), dp(11), dp(14), dp(11))
         }
 
     private fun themedChoiceRow(title: String, meta: String?, onClick: () -> Unit): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rippleBg("#23211D", "#35322D", 10f, "#28FFFFFF")
+            background = rippled("#23211D", "#35322D", 10, "#28FFFFFF")
             setPadding(dp(14), dp(11), dp(14), dp(11))
             isClickable = true
             isFocusable = true
@@ -1555,7 +1573,7 @@ class MainActivity : Activity() {
                     )
                 }
                 val rfcommRow = themedChoiceRow(
-                    "RFCOMM Bluetooth",
+                    "Bluetooth with PC App",
                     "Uses TabKeys PC app + 6-digit PIN"
                 ) {
                     modeDialog?.dismiss()
@@ -1632,7 +1650,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
         )
-        createThemedDialog("Native Keyboard", "Zero WebView · direct low-latency link", box, "Connect") {
+        createThemedDialog("Direct Keyboard", "Lightweight mode without WebView", box, "Connect") {
             val raw = hostInput.text.toString().trim()
             val url = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
             val pin = pinInput.text.toString().trim()

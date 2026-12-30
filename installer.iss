@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.7.15"
+  #define MyAppVersion "0.7.16"
 #endif
 
 [Setup]
@@ -39,7 +39,7 @@ Name: "{autodesktop}\TabKeys"; Filename: "{app}\TabKeys.exe"; Tasks: desktopicon
 Name: "{userstartup}\TabKeys"; Filename: "{app}\TabKeys.exe"; Parameters: "--minimized"; Tasks: startup
 
 [Run]
-Filename: "{app}\TabKeys.exe"; Description: "Launch TabKeys"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\TabKeys.exe"; Description: "Launch TabKeys"; Flags: nowait postinstall
 
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;

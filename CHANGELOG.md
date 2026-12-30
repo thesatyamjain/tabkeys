@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.16] - 2026-12-30
+
+### Fixed
+- **Auto-restart after silent OTA update (`installer.iss`):** Removed `skipifsilent` from the `[Run]` entry so `TabKeys.exe` relaunches automatically after `/VERYSILENT` in-app updates (previously skipped because `PrepareToInstall` uses `taskkill` rather than Restart Manager).
+
 ## [0.7.15] - 2026-12-30
 
 ### Fixed

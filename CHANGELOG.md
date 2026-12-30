@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Android reopen-to-PIN bug (`MainActivity.kt`):** On app launch, only auto-open the last PC URL when a valid paired session cookie is still active (`GET /api/session` returns `paired: true`); otherwise stay on the **Connect** screen and auto-discover PCs.
+- **PIN screen target device & mode label (`static/index.html`, `static/style.css`, `static/app.js`):** Fetches `/api/health` on load and displays `<PC-NAME> · <Mode> · <IP>` (e.g. `OFFICE-PC · Wi-Fi · 192.168.1.33`, `Hotspot`, `USB / Hotspot`) right below **TabKeys** on the PIN screen.
+
 ### Removed
 - **Redundant guide link on PIN screen (`static/index.html`, `static/app.js`):** Removed **`Setup & Lock Screen Guide`** below the 6-digit PIN keypad (the full guide stays available under **Options → Guide** and on the Windows PC top bar).
 

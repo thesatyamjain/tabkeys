@@ -47,6 +47,7 @@
 
   // Elements
   const pairScreen = document.getElementById("pair-screen");
+  const pairTarget = document.getElementById("pair-target");
   const pairForm = document.getElementById("pair-form");
   const pinInput = document.getElementById("pin-input");
   const pairError = document.getElementById("pair-error");
@@ -1807,6 +1808,32 @@
       window.location.href = "tabkeys://disconnect";
     });
   }
+
+  async function loadPairTarget() {
+    if (!pairTarget) return;
+    const host = location.hostname || "";
+    const mode = host.startsWith("192.168.137.")
+      ? "Hotspot"
+      : host.startsWith("192.168.42.") || host.startsWith("192.168.43.")
+        ? "USB / Hotspot"
+        : host === "127.0.0.1" || host === "localhost"
+          ? "Local"
+          : "Wi-Fi";
+    let pcName = host || "PC";
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      if (res.ok) {
+        const info = await res.json();
+        if (info && typeof info.name === "string" && info.name.trim()) {
+          pcName = info.name.trim();
+        }
+      }
+    } catch {}
+    pairTarget.textContent = host ? `${pcName} · ${mode} · ${host}` : `${pcName} · ${mode}`;
+    pairTarget.hidden = false;
+  }
+
+  loadPairTarget();
 
   function renderPinSlots(digits, isError = false) {
     if (!pinSlotsWrap) return;

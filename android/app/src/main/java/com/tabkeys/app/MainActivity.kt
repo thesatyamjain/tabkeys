@@ -236,29 +236,44 @@ class MainActivity : Activity() {
         val savedUrl = prefs.getString(KEY_URL, "") ?: ""
         if (savedUrl.isNotEmpty()) {
             urlInput.setText(savedUrl)
-            // Fast reachability check so a stale IP never hangs WebView for 15-30s.
-            discoverStatus.text = "Checking last PC..."
-            thread {
-                val reachable = try {
-                    val base = savedUrl.trimEnd('/')
-                    val conn = (URL("$base/api/health").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 1200
-                        readTimeout = 1200
+            // Only auto-open the deck if the saved PC is reachable AND this device still has an active paired session.
+            // Otherwise stay on the Connect screen instead of dumping the user onto a bare PIN screen.
+            val cookies = android.webkit.CookieManager.getInstance().getCookie(savedUrl.trimEnd('/')).orEmpty()
+            if (cookies.isNotEmpty()) {
+                discoverStatus.text = "Reconnecting to last PC..."
+                thread {
+                    val stillPaired = try {
+                        val base = savedUrl.trimEnd('/')
+                        val conn = (URL("$base/api/session").openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 1200
+                            readTimeout = 1200
+                            setRequestProperty("Cookie", cookies)
+                        }
+                        val ok = if (conn.responseCode == 200) {
+                            val txt = conn.inputStream.bufferedReader().use { it.readText() }
+                            org.json.JSONObject(txt).optBoolean("paired", false)
+                        } else {
+                            false
+                        }
+                        conn.disconnect()
+                        ok
+                    } catch (_: Exception) {
+                        false
                     }
-                    val ok = conn.responseCode == 200
-                    conn.disconnect()
-                    ok
-                } catch (_: Exception) {
-                    false
-                }
-                runOnUiThread {
-                    if (reachable) {
-                        openUrl(savedUrl)
-                    } else {
-                        showConnect("Saved PC address is offline — searching Wi-Fi...")
+                    runOnUiThread {
+                        if (stillPaired) {
+                            openUrl(savedUrl)
+                        } else {
+                            showConnect(null)
+                            discoverPcs()
+                        }
                     }
                 }
+            } else {
+                discoverPcs()
             }
+            autoCheckedUpdate = true
+            checkForUpdate(updateStatus, silent = true)
         } else {
             discoverPcs()
             autoCheckedUpdate = true

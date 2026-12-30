@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.21] - 2026-12-30
+
+### Changed
+- **Cross-screen polish pass in both apps (`rust/src/ui.rs`, `static/style.css`):**
+  - Windows PC: Added a live per-transport latency hint under the Network selector, subtle `1px` edge stroke around the QR paper plate, and wrapped long error text inside the OTA dialog card.
+  - Android / Web: Aligned every panel (`Keys`, `Trackpad`, `Numpad`, `Vibe`, `Send`) to the same `1120px` rail as `.topbar` so switching tabs never jumps horizontally, and refined `.send-block` rounding.
+
 ## [0.7.20] - 2026-12-30
 
 ### Added

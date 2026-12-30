@@ -1141,6 +1141,9 @@ button:focus-visible, input:focus-visible {
 .panel {
   flex: 1;
   min-height: 0;
+  width: 100%;
+  max-width: 1120px;
+  align-self: center;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
@@ -1253,6 +1256,9 @@ button:focus-visible, input:focus-visible {
 /* Trackpad panel */
 .pad-panel {
   gap: 8px;
+  width: 100%;
+  max-width: 1120px;
+  align-self: center;
 }
 
 .macro-strip {
@@ -1550,7 +1556,7 @@ button:focus-visible, input:focus-visible {
 .send-block {
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 16px;
   display: flex;
   flex-direction: column;

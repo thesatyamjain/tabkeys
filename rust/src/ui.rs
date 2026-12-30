@@ -274,6 +274,7 @@ impl TabKeysApp {
         let p = ui.painter();
         let plate = rect.shrink(10.0);
         p.rect_filled(plate, Rounding::same(12.0), QR_PAPER);
+        p.rect_stroke(plate, Rounding::same(12.0), Stroke::new(1.0, Color32::from_rgba_unmultiplied(0, 0, 0, 28)));
 
         let b_len = 18.0;
         let b_pad = 2.0;
@@ -669,7 +670,16 @@ impl eframe::App for TabKeysApp {
                                 });
                             });
 
-                            ui.add_space(14.0);
+                            ui.add_space(12.0);
+                            let lat_hint = match ep.label.as_str() {
+                                "USB" => "~1–3 ms · Lowest lag, charges tablet",
+                                "Hotspot" => "~3–8 ms · Direct Wi-Fi, bypasses router",
+                                "Wi-Fi" => "~5–15 ms · Everyday wireless link",
+                                "Bluetooth" => "~15–40 ms · Backup when offline",
+                                _ => "Local network connection",
+                            };
+                            ui.label(RichText::new(lat_hint).size(11.5).color(INK_SOFT));
+                            ui.add_space(4.0);
                             let (nt, nc) = if self.bt_connected {
                                 ("Bluetooth PAN connected", OK)
                             } else if self.bt_present {
@@ -677,7 +687,7 @@ impl eframe::App for TabKeysApp {
                             } else {
                                 ("Same Wi-Fi, hotspot, or USB tethering", DIM)
                             };
-                            ui.label(RichText::new(nt).size(11.5).color(nc));
+                            ui.label(RichText::new(nt).size(11.0).color(nc));
                             if let Some((mac, ch)) = self.ctx.bt_info.lock().unwrap().clone() {
                                 ui.add_space(2.0);
                                 ui.label(RichText::new(format!("RFCOMM {mac} (ch {ch})")).font(FontId::monospace(10.5)).color(MUTED));
@@ -843,7 +853,7 @@ impl TabKeysApp {
                         ui.add_space(12.0);
                         ui.label(RichText::new(title).size(19.0).strong().color(INK));
                         ui.add_space(4.0);
-                        ui.label(RichText::new(detail).size(12.5).color(DIM));
+                        ui.add(egui::Label::new(RichText::new(detail).size(12.5).color(DIM)).wrap());
 
                         if let Some(pct) = progress {
                             ui.add_space(16.0);

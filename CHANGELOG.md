@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Stream Deck tab (`static/index.html`, `static/style.css`, `static/app.js`):** Added a new **`Deck`** tab with 4 shortcut pages (**System**, **Media**, **Browser**, **Code**), a responsive `4×3` (`3×4` portrait) tactile tile grid with matched `1.6px` inline SVG icons, concentric `17px`/`10px` radii, `@media (hover: hover)` guards, `scale(0.96)` press feedback, and brief accent firing flash.
+
 ### Changed
 - **`better-ui` & `choreograph` polish pass (`static/style.css`, `rust/src/ui.rs`):** Wrapped touch-latching `:hover` rules in `@media (hover: hover)`, matched concentric outer radii (`12px` on `.glide-bar` & `.keys-strip`, `10px` on PC Network segmented rail), added `0.96` press scale (`150ms ease-out`, reduced-motion guarded), added `overscroll-behavior: contain` on scrollable panels/modals, unified single-entrance `240ms cubic-bezier(0.2, 0, 0, 1)` modal animation, added theme-switch transition suppression, and added active pressed-state feedback in Windows `ui_btn`.
 - **Suggestion bar UI polish (`static/style.css`):** Replaced the 3 full-width stretched slabs in `#glide-bar` with a sleek centered bezel matching `#keys-strip` (`var(--deck)`, `1px` border, `10px` radius) and slim `30px` pills (`flex: 0 1 176px`), quiet secondary text, and one vermilion `.is-top` highlight.

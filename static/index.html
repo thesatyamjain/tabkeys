@@ -94,6 +94,7 @@
           <button type="button" class="mode-btn is-active" data-view="keys">Keys</button>
           <button type="button" class="mode-btn" data-view="pad">Trackpad</button>
           <button type="button" class="mode-btn" data-view="num">Numpad</button>
+          <button type="button" class="mode-btn" data-view="deck">Deck</button>
           <button type="button" class="mode-btn" data-view="vibe">Vibe</button>
           <button type="button" class="mode-btn" data-view="send">Send</button>
         </nav>
@@ -221,6 +222,11 @@
     </section>
 
     <section id="view-num" class="panel num-panel" aria-label="Numpad and navigation" hidden></section>
+
+    <section id="view-deck" class="panel deck-panel" aria-label="Stream Deck" hidden>
+      <div id="deck-pages" class="deck-pages" role="tablist" aria-label="Deck page"></div>
+      <div id="deck-grid" class="deck-grid" role="group" aria-label="Shortcut tiles"></div>
+    </section>
 
     <section id="view-vibe" class="panel vibe-panel" aria-label="Vibe coding keyboard" hidden>
       <div id="vibe-profiles" class="vibe-profiles" role="tablist" aria-label="App profile"></div>

@@ -85,6 +85,9 @@
   const viewKeys = document.getElementById("view-keys");
   const viewPad = document.getElementById("view-pad");
   const viewNum = document.getElementById("view-num");
+  const viewDeck = document.getElementById("view-deck");
+  const deckPagesEl = document.getElementById("deck-pages");
+  const deckGridEl = document.getElementById("deck-grid");
   const viewVibe = document.getElementById("view-vibe");
   const viewSend = document.getElementById("view-send");
   const vibeProfilesEl = document.getElementById("vibe-profiles");
@@ -1761,6 +1764,7 @@
       if (keysStrip) keysStrip.hidden = view !== "keys";
       viewPad.hidden = view !== "pad";
       viewNum.hidden = view !== "num";
+      if (viewDeck) viewDeck.hidden = view !== "deck";
       viewVibe.hidden = view !== "vibe";
       viewSend.hidden = view !== "send";
       invalidateKeyRects();
@@ -2596,8 +2600,106 @@
   if (window.isSecureContext && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
+  const DECK_PAGES = {
+    System: [
+      { label: "Lock PC", macro: "MetaLeft+L", icon: "close", accent: true },
+      { label: "Screenshot", macro: "MetaLeft+ShiftLeft+S", icon: "fullscreen" },
+      { label: "Task Mgr", macro: "ControlLeft+ShiftLeft+Escape", icon: "save" },
+      { label: "Settings", macro: "MetaLeft+I", icon: "search" },
+      { label: "Task View", macro: "MetaLeft+Tab", icon: "copy" },
+      { label: "Desktop", macro: "MetaLeft+D", icon: "fullscreen" },
+      { label: "Explorer", macro: "MetaLeft+E", icon: "paste" },
+      { label: "Run", macro: "MetaLeft+R", icon: "fwd" },
+      { label: "Copy", macro: "ControlLeft+C", icon: "copy" },
+      { label: "Paste", macro: "ControlLeft+V", icon: "paste" },
+      { label: "Undo", macro: "ControlLeft+Z", icon: "undo" },
+      { label: "Redo", macro: "ControlLeft+Y", icon: "reload" },
+    ],
+    Media: [
+      { label: "Prev", macro: "MediaPrev", icon: "prev" },
+      { label: "Play/Pause", macro: "MediaPlayPause", icon: "play", accent: true },
+      { label: "Next", macro: "MediaNext", icon: "next" },
+      { label: "Stop", macro: "MediaStop", icon: "close" },
+      { label: "Vol −", macro: "VolumeDown", icon: "volDown" },
+      { label: "Mute", macro: "VolumeMute", icon: "volMute" },
+      { label: "Vol +", macro: "VolumeUp", icon: "volUp" },
+      { label: "Fullscreen", macro: "F11", icon: "fullscreen" },
+      { label: "Back 5s", macro: "ArrowLeft", icon: "back" },
+      { label: "Fwd 5s", macro: "ArrowRight", icon: "fwd" },
+      { label: "Captions", macro: "C", icon: "save" },
+      { label: "Theater", macro: "T", icon: "fullscreen" },
+    ],
+    Browser: [
+      { label: "Back", macro: "AltLeft+ArrowLeft", icon: "back" },
+      { label: "Forward", macro: "AltLeft+ArrowRight", icon: "fwd" },
+      { label: "Reload", macro: "ControlLeft+R", icon: "reload" },
+      { label: "New Tab", macro: "ControlLeft+T", icon: "plus", accent: true },
+      { label: "Close Tab", macro: "ControlLeft+W", icon: "close" },
+      { label: "Reopen", macro: "ControlLeft+ShiftLeft+T", icon: "undo" },
+      { label: "Prev Tab", macro: "ControlLeft+ShiftLeft+Tab", icon: "prev" },
+      { label: "Next Tab", macro: "ControlLeft+Tab", icon: "next" },
+      { label: "Address", macro: "ControlLeft+L", icon: "search" },
+      { label: "Find", macro: "ControlLeft+F", icon: "search" },
+      { label: "History", macro: "ControlLeft+H", icon: "reload" },
+      { label: "Downloads", macro: "ControlLeft+J", icon: "save" },
+    ],
+    Code: [
+      { label: "Palette", macro: "ControlLeft+ShiftLeft+P", icon: "search", accent: true },
+      { label: "Quick Open", macro: "ControlLeft+P", icon: "copy" },
+      { label: "Find", macro: "ControlLeft+F", icon: "search" },
+      { label: "Replace", macro: "ControlLeft+H", icon: "reload" },
+      { label: "Comment", macro: "ControlLeft+Slash", icon: "cut" },
+      { label: "Format", macro: "ShiftLeft+AltLeft+F", icon: "save" },
+      { label: "Terminal", macro: "ControlLeft+Backquote", icon: "fwd" },
+      { label: "Run / Debug", macro: "F5", icon: "play" },
+      { label: "Save", macro: "ControlLeft+S", icon: "save" },
+      { label: "Sidebar", macro: "ControlLeft+B", icon: "copy" },
+      { label: "Split", macro: "ControlLeft+Backslash", icon: "plus" },
+      { label: "Close Tab", macro: "ControlLeft+W", icon: "close" },
+    ],
+  };
+
+  let activeDeckPage = "System";
+
+  function renderDeck(page) {
+    if (!deckPagesEl || !deckGridEl || !DECK_PAGES[page]) return;
+    activeDeckPage = page;
+    deckPagesEl.replaceChildren();
+    for (const name of Object.keys(DECK_PAGES)) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "deck-page-btn" + (name === activeDeckPage ? " is-active" : "");
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(name === activeDeckPage));
+      tab.textContent = name;
+      tab.addEventListener("click", () => {
+        buzz();
+        renderDeck(name);
+      });
+      deckPagesEl.appendChild(tab);
+    }
+    deckGridEl.replaceChildren();
+    for (const item of DECK_PAGES[activeDeckPage]) {
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "deck-tile" + (item.accent ? " is-accent" : "");
+      const svg = makeIconSvg(item.icon, 22);
+      if (svg) tile.appendChild(svg);
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      tile.appendChild(label);
+      tile.addEventListener("click", () => {
+        fireMacro(item.macro);
+        tile.classList.add("is-fired");
+        setTimeout(() => tile.classList.remove("is-fired"), 180);
+      });
+      deckGridEl.appendChild(tile);
+    }
+  }
+
   buildKeyboard();
   renderTouchBar("general");
+  renderDeck("System");
   buildVibePanel();
   setupGlideListeners();
   setupTrackpad();

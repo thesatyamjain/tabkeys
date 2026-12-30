@@ -748,7 +748,14 @@ impl TabKeysApp {
                                             }
                                             2 => {
                                                 if let OtaState::Available { page_url, .. } = snap {
-                                                    let _ = std::process::Command::new("cmd").args(["/C", "start", "", &page_url]).spawn();
+                                                    #[cfg(windows)]
+                                                    {
+                                                        use std::os::windows::process::CommandExt;
+                                                        let _ = std::process::Command::new("cmd")
+                                                            .args(["/C", "start", "", &page_url])
+                                                            .creation_flags(0x0800_0000)
+                                                            .spawn();
+                                                    }
                                                 }
                                                 *self.ota.lock().unwrap() = OtaState::Idle;
                                             }

@@ -1,23 +1,27 @@
+use crate::auth::generate_pin;
+use crate::server::AppContext;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug)]
 pub enum TrayEvent {
     Show,
-    CopyPin,
-    NewPin,
-    OpenReceived,
     CheckUpdate,
-    Quit,
 }
 
 #[cfg(windows)]
 pub struct TrayHandle {
     pub rx: Receiver<TrayEvent>,
-    hwnd: std::sync::Arc<std::sync::atomic::AtomicIsize>,
+    hwnd: Arc<std::sync::atomic::AtomicIsize>,
+    main_hwnd: Arc<std::sync::atomic::AtomicIsize>,
 }
 
 #[cfg(windows)]
 impl TrayHandle {
+    pub fn set_main_hwnd(&self, raw: isize) {
+        self.main_hwnd.store(raw, std::sync::atomic::Ordering::SeqCst);
+    }
+
     pub fn set_tooltip(&self, tip: &str) {
         let raw = self.hwnd.load(std::sync::atomic::Ordering::SeqCst);
         if raw == 0 {
@@ -52,9 +56,9 @@ impl TrayHandle {
 }
 
 #[cfg(windows)]
-pub fn start_tray(tip: String, ctx: eframe::egui::Context) -> TrayHandle {
+pub fn start_tray(tip: String, egui_ctx: eframe::egui::Context, app_ctx: Arc<AppContext>) -> TrayHandle {
     use std::sync::atomic::{AtomicIsize, Ordering};
-    use std::sync::{Arc, OnceLock};
+    use std::sync::OnceLock;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Shell::{
@@ -62,10 +66,11 @@ pub fn start_tray(tip: String, ctx: eframe::egui::Context) -> TrayHandle {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
-        DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostQuitMessage, RegisterClassW,
-        SetForegroundWindow, TrackPopupMenu, TranslateMessage, IDI_APPLICATION, MF_SEPARATOR,
-        MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_LEFTALIGN, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK,
-        WM_RBUTTONUP, WM_USER, WNDCLASSW,
+        DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostMessageW, PostQuitMessage,
+        RegisterClassW, SetForegroundWindow, ShowWindow, TrackPopupMenu, TranslateMessage,
+        IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, SW_RESTORE, SW_SHOW, TPM_BOTTOMALIGN,
+        TPM_LEFTALIGN, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP,
+        WM_USER, WNDCLASSW,
     };
 
     const WM_TRAYICON: u32 = WM_USER + 20;
@@ -76,21 +81,84 @@ pub fn start_tray(tip: String, ctx: eframe::egui::Context) -> TrayHandle {
     const ID_UPDATE: usize = 1005;
     const ID_QUIT: usize = 1006;
 
-    static TRAY_TX: OnceLock<(Sender<TrayEvent>, eframe::egui::Context)> = OnceLock::new();
+    struct TrayState {
+        tx: Sender<TrayEvent>,
+        egui_ctx: eframe::egui::Context,
+        app_ctx: Arc<AppContext>,
+        main_hwnd: Arc<AtomicIsize>,
+        tray_hwnd: Arc<AtomicIsize>,
+    }
+
+    static TRAY_STATE: OnceLock<TrayState> = OnceLock::new();
 
     let (tx, rx) = mpsc::channel();
-    let _ = TRAY_TX.set((tx, ctx));
-    let hwnd_slot = Arc::new(AtomicIsize::new(0));
-    let hwnd_bg = Arc::clone(&hwnd_slot);
+    let tray_hwnd_slot = Arc::new(AtomicIsize::new(0));
+    let main_hwnd_slot = Arc::new(AtomicIsize::new(0));
+    let hwnd_bg = Arc::clone(&tray_hwnd_slot);
+    let _ = TRAY_STATE.set(TrayState {
+        tx,
+        egui_ctx,
+        app_ctx,
+        main_hwnd: Arc::clone(&main_hwnd_slot),
+        tray_hwnd: Arc::clone(&tray_hwnd_slot),
+    });
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    fn emit(ev: TrayEvent) {
-        if let Some((tx, egui_ctx)) = TRAY_TX.get() {
-            let _ = tx.send(ev);
-            egui_ctx.request_repaint();
+    unsafe fn show_main_window() {
+        if let Some(st) = TRAY_STATE.get() {
+            let raw = st.main_hwnd.load(Ordering::SeqCst);
+            if raw != 0 {
+                let hwnd = raw as HWND;
+                ShowWindow(hwnd, SW_SHOW);
+                ShowWindow(hwnd, SW_RESTORE);
+                SetForegroundWindow(hwnd);
+            }
+            let _ = st.tx.send(TrayEvent::Show);
+            st.egui_ctx.request_repaint();
+        }
+    }
+
+    unsafe fn handle_command(cmd: usize) {
+        let Some(st) = TRAY_STATE.get() else {
+            return;
+        };
+        match cmd {
+            ID_SHOW => show_main_window(),
+            ID_COPY_PIN => {
+                let pin = st.app_ctx.auth.pin();
+                let _ = st.app_ctx.controller.set_clipboard_text(&pin);
+            }
+            ID_NEW_PIN => {
+                st.app_ctx.controller.release_all();
+                st.app_ctx.auth.rotate_pin(generate_pin());
+                st.egui_ctx.request_repaint();
+            }
+            ID_RECEIVED => {
+                let _ = std::fs::create_dir_all(&st.app_ctx.received_dir);
+                let _ = std::process::Command::new("explorer")
+                    .arg(&st.app_ctx.received_dir)
+                    .spawn();
+            }
+            ID_UPDATE => {
+                let _ = st.tx.send(TrayEvent::CheckUpdate);
+                show_main_window();
+            }
+            ID_QUIT => {
+                st.app_ctx.controller.release_all();
+                let raw = st.tray_hwnd.load(Ordering::SeqCst);
+                if raw != 0 {
+                    let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
+                    nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+                    nid.hWnd = raw as HWND;
+                    nid.uID = 1;
+                    Shell_NotifyIconW(NIM_DELETE, &nid);
+                }
+                std::process::exit(0);
+            }
+            _ => {}
         }
     }
 
@@ -116,22 +184,15 @@ pub fn start_tray(tip: String, ctx: eframe::egui::Context) -> TrayHandle {
                     GetCursorPos(&mut pt);
                     SetForegroundWindow(hwnd);
                     TrackPopupMenu(menu, TPM_BOTTOMALIGN | TPM_LEFTALIGN, pt.x, pt.y, 0, hwnd, std::ptr::null());
+                    PostMessageW(hwnd, 0, 0, 0);
                     DestroyMenu(menu);
-                } else if code == WM_LBUTTONDBLCLK {
-                    emit(TrayEvent::Show);
+                } else if code == WM_LBUTTONUP || code == WM_LBUTTONDBLCLK {
+                    show_main_window();
                 }
                 0
             }
             WM_COMMAND => {
-                match wparam & 0xFFFF {
-                    ID_SHOW => emit(TrayEvent::Show),
-                    ID_COPY_PIN => emit(TrayEvent::CopyPin),
-                    ID_NEW_PIN => emit(TrayEvent::NewPin),
-                    ID_RECEIVED => emit(TrayEvent::OpenReceived),
-                    ID_UPDATE => emit(TrayEvent::CheckUpdate),
-                    ID_QUIT => emit(TrayEvent::Quit),
-                    _ => {}
-                }
+                handle_command(wparam & 0xFFFF);
                 0
             }
             WM_DESTROY => {
@@ -199,7 +260,8 @@ pub fn start_tray(tip: String, ctx: eframe::egui::Context) -> TrayHandle {
 
     TrayHandle {
         rx,
-        hwnd: hwnd_slot,
+        hwnd: tray_hwnd_slot,
+        main_hwnd: main_hwnd_slot,
     }
 }
 
@@ -210,12 +272,13 @@ pub struct TrayHandle {
 
 #[cfg(not(windows))]
 impl TrayHandle {
+    pub fn set_main_hwnd(&self, _raw: isize) {}
     pub fn set_tooltip(&self, _tip: &str) {}
     pub fn stop(&self) {}
 }
 
 #[cfg(not(windows))]
-pub fn start_tray(_tip: String, _ctx: eframe::egui::Context) -> TrayHandle {
+pub fn start_tray(_tip: String, _ctx: eframe::egui::Context, _app_ctx: Arc<AppContext>) -> TrayHandle {
     let (_tx, rx) = mpsc::channel();
     TrayHandle { rx }
 }

@@ -83,7 +83,7 @@ impl TabKeysApp {
         egui_ctx.set_fonts(fonts);
 
         let (endpoints, bt_present, bt_connected) = detect_network_info();
-        let tray = tray::start_tray(format!("TabKeys v{APP_VERSION}"), egui_ctx);
+        let tray = tray::start_tray(format!("TabKeys v{APP_VERSION}"), egui_ctx, Arc::clone(&ctx));
         Self {
             ctx,
             endpoints,
@@ -370,6 +370,15 @@ fn ui_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 impl eframe::App for TabKeysApp {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         if !self.dark_caption_applied {
+            #[cfg(windows)]
+            {
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                if let Ok(h) = frame.window_handle() {
+                    if let RawWindowHandle::Win32(win) = h.as_raw() {
+                        self.tray.set_main_hwnd(win.hwnd.get());
+                    }
+                }
+            }
             install_frameless_wndproc(frame, ctx.pixels_per_point());
             self.dark_caption_applied = true;
         }
@@ -384,21 +393,10 @@ impl eframe::App for TabKeysApp {
         while let Ok(ev) = self.tray.rx.try_recv() {
             match ev {
                 TrayEvent::Show => self.show_from_tray(ctx),
-                TrayEvent::CopyPin => {
-                    let pin = self.ctx.auth.pin();
-                    let fmt = if pin.len() == 6 { format!("{} {}", &pin[..3], &pin[3..]) } else { pin.clone() };
-                    self.copy_text(&pin, "PIN copied", &format!("{fmt} on clipboard"));
-                }
-                TrayEvent::NewPin => self.rotate_pin(),
-                TrayEvent::OpenReceived => {
-                    let _ = std::fs::create_dir_all(&self.ctx.received_dir);
-                    let _ = std::process::Command::new("explorer").arg(&self.ctx.received_dir).spawn();
-                }
                 TrayEvent::CheckUpdate => {
                     self.show_from_tray(ctx);
                     self.start_update_check();
                 }
-                TrayEvent::Quit => self.quit_app(ctx),
             }
         }
         ctx.request_repaint_after(Duration::from_millis(500));

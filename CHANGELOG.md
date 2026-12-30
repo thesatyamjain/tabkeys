@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.13] - 2026-12-30
+
+### Fixed
+- **All system tray actions now work even when the window is hidden (`rust/src/tray.rs`, `rust/src/ui.rs`):** Previously tray menu items only pushed events to `egui::update()`, which stops running when the window is hidden to tray. Handled `Show` (now also on single left-click), `Copy PIN`, `New PIN`, `Open Received Folder`, `Check for Updates`, and `Quit TabKeys` directly on the Win32 tray thread using `AppContext` and the stored main `HWND`.
+
 ## [0.7.12] - 2026-12-30
 
 ### Fixed

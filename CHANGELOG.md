@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Expanded Hinglish wordlist (`static/words.js`):** Merged 543 additional deduplicated Hinglish & everyday words from `TrigonaMinima/HinglishNLP` (`stop_hinglish`, ~4 KB) for stronger autocomplete, typo correction, and DTW glide typing.
 - **Banded DTW glide scoring & next-word bigrams (`static/glide.js`, `static/app.js`):** Added OpenSwipe-style banded Dynamic Time Warping (`DTW_BAND = 4`, zero-GC reused `Float64Array` buffers) blended `0.65 / 0.35` with resampled distance for accurate uneven-speed glides, plus curated English/Hinglish next-word predictions (`NEXT_WORD_MAP`) and personal bigram learning (`tabkeys_bigrams`, capped at 120 previous words) shown immediately after pressing **Space** or picking a word.
 
 ## [0.7.26] - 2026-12-30

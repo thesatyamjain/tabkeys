@@ -252,7 +252,42 @@
     "pyar dosti family mummy papa didi bhaiya behen beta beti shaadi party khushi gussa " +
     "sakna sakta sakti sakte chahiye lagna lagta lagti laga lagi milta milti banta banti " +
     "rakho rakhna kholo kholna band chhodo chhodna pakdo btao pta smjh mjhe tujhe tumhe " +
-    "unhe isse usse yahan wahan kyon kidhar idhar udhar aise waise jaise vaise"
+    "unhe isse usse yahan wahan kyon kidhar idhar udhar aise waise jaise vaise " +
+    // Additional Hinglish & everyday words from TrigonaMinima/HinglishNLP (stop_hinglish)
+    "aadi aapne aata aati aaya aaye ab abbe abbey abe according accordingly achcha afterwards agar aisa " +
+    "aisi alag allows amongst anybody anyhow anyone anything anyways anywhere ap apan apnaa apne arre ask " +
+    "asking avum aya aye baar bana banae banai banao banaya banaye banayi banda bande bandi bane " +
+    "bani bc became becomes becoming beforehand bheetar bhitar bht bohot bole boli bolta bolte bolti bro " +
+    "btw cant causes certainly chaiye chalega chhaiye clearly com comes de dede dega degi dekhe dekhi " +
+    "denge dhang di dijiye diya diyaa diye diyo dono doosra doosre downwards dude dunga dungi dusra " +
+    "dusre dusri dvaara dvara dwaara dwara edu eg ek elsewhere etc everybody everyone everything everywhere ex " +
+    "example followed following follows further furthermore gets getting given gives goes greetings hadd hamara hamare hamari " +
+    "hamne han happens har having hereafter hereby herein hereupon hers herself himself hither hm hmm hoge " +
+    "hona honaa hone hongi honi hopefully hota hotaa hote hoti howbeit however hoyenge hoyengi hu huh " +
+    "humein humne hun huye huyi idk ie imo inasmuch inc inhe inhi inho inka inkaa inke " +
+    "inki inn inse insofar inward ise isi iska iskaa iske iski isme isne iss issi isski " +
+    "itna itne itni itno itself ityaadi ityadi ja jaa jabh jaha jahaan jahan jaisa jaisi jata " +
+    "jayega jidhar jin jinhe jinhi jinho jinhone jinka jinke jinki jinn jis jise jiska jiske jiski " +
+    "jisme jiss jisse jitna jitne jitni jo jyaada jyada ka kaafi kabhi kafi kaha kahaa kahaan " +
+    "kahi kahin kahte kaisa kaisi kara kare karega karegi karen karenge kari karke karne karni karta " +
+    "karte karti karu karun karunga karungi kaunsa kayi kch ke keeps keh kehte khud ki kin " +
+    "kine kinhe kinho kinka kinke kinki kinko kinn kino kis kise kisi kiske kiski kisliye kitna " +
+    "kitne kitni kitno kiya kiye known knows ko kon konsa koyi krna krne kuchch kuchh kul " +
+    "kull kyaa kyu kyuki lagte le lekar lest let li liked liya liye ll lo logon " +
+    "lol looking looks ltd lunga maan maana maane maani maano mai maine mana mane mani mano " +
+    "mat meanwhile mightn mightnt moreover mujhe must na naa naah nahin nai namely nd ne necessary " +
+    "needs nevertheless non noone nor normally nothing obviously oh ones others otherwise ours ourselves pe pehla " +
+    "pehli phla phle phli placed poora poori provides pura puri que rahaa rakh rakha rakhe rakhen " +
+    "rakhi re reasonably regarding regardless regards rehte rha rhaa rhe rhi ri sa saara saare sabse " +
+    "saktaa sara sath saying says se secondly seeing seemed seeming seems selves sensible serious seriously several " +
+    "si soch somebody somehow something sometime somewhat somewhere sub sup tabh tak taken tarah teen teeno " +
+    "teesra teesre teesri tends th thanx thats theirs themselves thence thereafter thereby therefore therein theres thereupon " +
+    "thinking tho thodi thorough thoroughly throughout thru tjhe together too took towards tried tries trying tu " +
+    "tumhare tumhari um umm un unhi unho unhone unkaa unke unko unlikely unn unse unto uses " +
+    "usi using uska uske usne uss ussi vaala vaale vaali vahaan vahan vahi vahin vaisa vaisi " +
+    "vala vale vali various ve viz vo waala waale waali wagaira wagairah wagerah waha wahaan wahi " +
+    "wahin waisa waisi wala wale wali wants whence whereafter whereas whereby wherein whereupon whoever willing wo " +
+    "woh wohi yadi yah yaha yahaan yahi yahin ye yeh yehi yours yourself yourselves yup "
   ).split(/\s+/);
 
   // Deduplicate while preserving frequency order.

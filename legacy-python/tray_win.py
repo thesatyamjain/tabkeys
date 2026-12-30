@@ -14,6 +14,10 @@ import winreg
 from ctypes import wintypes
 from pathlib import Path
 
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 from input_win import InputController
 import qr
 import server

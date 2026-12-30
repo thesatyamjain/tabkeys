@@ -44,6 +44,22 @@ Android / Tablet (APK or Browser)                  Windows PC (Rust main host / 
 - **Multi-media Send & Clipboard:** Paste Unicode text up to `50,000` chars or upload multiple photos/videos/files (up to `200 MB` each) straight into `received\` and Windows clipboard (`CF_HDROP`).
 - **Security:** Constant-time PIN auth, 5 attempts/min rate limit, `SameSite=Strict` cookie + Origin check, CSP headers, safe `Connection: close` on unread `POST` bodies, HTTPS GitHub-only SHA-256 verified OTA updates, and sanitized upload paths.
 
+## Project Structure
+
+```text
+tabkeys/
+├── .github/workflows/   # CI/CD (Rust, Python fallback, signed Android APK)
+├── android/             # Android Kotlin + Bluetooth HID + WebView APK
+├── legacy-python/       # Legacy Python fallback host & helper scripts
+├── rust/                # Primary native Rust Windows host
+├── static/              # Shared Web UI (embedded by Rust & bundled by Android)
+├── tests/               # Python unit & integration tests
+├── .env.example         # Optional environment variable placeholders
+├── CHANGELOG.md         # Release history
+├── installer.iss        # Windows Inno Setup installer (Rust)
+└── version.py           # Shared version read by CI & tests
+```
+
 ## Development & Tests
 
 ```powershell

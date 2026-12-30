@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.12] - 2026-12-30
+
+### Fixed
+- **Frameless Windows 10/11 perfection (`rust/src/ui.rs`):** Combined `WM_NCCALCSIZE` subclass with stripping `WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX` and setting `WS_POPUP` (verified live on Windows 10) — eliminates the ~31px black top band and bottom footer clipping completely.
+- **No black `cmd` console flash on Update / Open Releases (`rust/src/updater.rs`, `rust/src/ui.rs`):** Added `CREATE_NO_WINDOW` (`0x0800_0000`) to `launch_installer_update`, `apply_exe_update`, and `Open Releases`.
+- **Silent upgrade close (`installer.iss`):** Added `PrepareToInstall` `taskkill.exe /F /IM TabKeys.exe` so Setup auto-closes tray-resident `TabKeys.exe` without prompting.
+
 ## [0.7.11] - 2026-12-30
 
 ### Changed

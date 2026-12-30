@@ -836,8 +836,9 @@ fn install_frameless_wndproc(frame: &eframe::Frame, ppp: f32) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use std::sync::atomic::Ordering;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWLP_WNDPROC, SWP_FRAMECHANGED,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
+        GetWindowLongPtrW, GetWindowLongW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos,
+        GWLP_WNDPROC, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
+        WS_CAPTION, WS_MAXIMIZEBOX, WS_POPUP, WS_THICKFRAME,
     };
     if let Ok(handle) = frame.window_handle() {
         if let RawWindowHandle::Win32(win) = handle.as_raw() {
@@ -853,6 +854,13 @@ fn install_frameless_wndproc(frame: &eframe::Frame, ppp: f32) {
                             frameless_wndproc as *const () as isize,
                         );
                     }
+                }
+                // Verified live on Win10: strip caption/thickframe/maximize and switch to WS_POPUP
+                // so winit/DWM renders zero black top band and shows the full 625x392 footer.
+                let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+                let next = (style & !(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX)) | WS_POPUP;
+                if next != style {
+                    SetWindowLongW(hwnd, GWL_STYLE, next as i32);
                 }
                 let w = (625.0 * ppp.max(1.0)).round() as i32;
                 let h = (392.0 * ppp.max(1.0)).round() as i32;

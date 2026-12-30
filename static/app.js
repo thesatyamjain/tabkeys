@@ -1102,11 +1102,27 @@
 
   function flushPendingTaps() {
     for (const g of pendingTaps.values()) {
+      if (g.repeatDelay) {
+        clearTimeout(g.repeatDelay);
+        g.repeatDelay = null;
+      }
+      if (g.repeatTimer) {
+        clearInterval(g.repeatTimer);
+        g.repeatTimer = null;
+      }
       g.startEl.classList.remove("is-down");
       fireKey(g.startCode);
     }
     pendingTaps.clear();
     if (activeGlide && !activeGlide.gliding) {
+      if (activeGlide.repeatDelay) {
+        clearTimeout(activeGlide.repeatDelay);
+        activeGlide.repeatDelay = null;
+      }
+      if (activeGlide.repeatTimer) {
+        clearInterval(activeGlide.repeatTimer);
+        activeGlide.repeatTimer = null;
+      }
       activeGlide = null;
     }
   }
@@ -1458,7 +1474,8 @@
 
     const releaseBtn = (e) => {
       clearRepeat();
-      const entry = pendingTaps.get(e?.pointerId);
+      const pid = e?.pointerId;
+      const entry = pendingTaps.get(pid) || (activeGlide && activeGlide.pointerId === pid ? activeGlide : null);
       if (entry?.repeatDelay) {
         clearTimeout(entry.repeatDelay);
         entry.repeatDelay = null;
@@ -1469,6 +1486,7 @@
       }
       hideKeyPop(65);
     };
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
     btn.addEventListener("pointerup", releaseBtn);
     btn.addEventListener("pointercancel", releaseBtn);
     btn.addEventListener("lostpointercapture", clearRepeat);

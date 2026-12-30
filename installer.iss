@@ -6,7 +6,7 @@
 AppId={{9B2D3E7A-4F6C-4D28-9E71-2A7F8C4E5B10}
 AppName=TabKeys
 AppVersion={#MyAppVersion}
-AppPublisher=thesatyamjain
+AppPublisher=The Software Labs
 AppPublisherURL=https://github.com/thesatyamjain/tabkeys
 DefaultDirName={localappdata}\Programs\TabKeys
 DefaultGroupName=TabKeys

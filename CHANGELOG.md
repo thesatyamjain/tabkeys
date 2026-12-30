@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **Publisher metadata (`installer.iss`, `rust/build.rs`):** Set Windows installer `AppPublisher` and PE `CompanyName` to **The Software Labs**.
+
 ## [0.7.23] - 2026-12-30
 
 ### Fixed

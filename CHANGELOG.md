@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.14] - 2026-12-30
+
+### Added
+- **Bluetooth HID (Lock Screen) Mode** in the Android app (`BluetoothHidTransport.kt`, `BluetoothClient.kt`, `NativeKeyboardActivity.kt`, `MainActivity.kt`):
+  - Uses Android's `BluetoothHidDevice` API (Android 9+, zero new dependencies) to register as a composite USB HID keyboard + mouse.
+  - Works on the **Windows lock screen before sign-in** — no PIN or PC app required once paired via Bluetooth.
+  - Pick **HID Keyboard (Lock Screen · No PIN)** in the existing Bluetooth PC picker.
+
 ## [0.7.13] - 2026-12-30
 
 ### Fixed

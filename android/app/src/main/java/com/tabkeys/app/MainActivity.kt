@@ -1419,10 +1419,30 @@ class MainActivity : Activity() {
         }
         val labels = paired.map { "${it.name ?: "Device"} (${it.address})" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Pick PC (Bluetooth RFCOMM)")
+            .setTitle("Pick Paired PC")
             .setItems(labels) { _, which ->
                 val dev = paired[which]
-                promptChannelAndPin(dev.address, dev.name ?: "PC")
+                AlertDialog.Builder(this)
+                    .setTitle(dev.name ?: "PC")
+                    .setItems(
+                        arrayOf(
+                            "HID Keyboard (Lock Screen · No PIN)",
+                            "RFCOMM (with TabKeys PC app)",
+                        )
+                    ) { _, modeIdx ->
+                        if (modeIdx == 0) {
+                            startActivity(
+                                Intent(this, NativeKeyboardActivity::class.java).apply {
+                                    putExtra(NativeKeyboardActivity.EXTRA_MODE, "hid")
+                                    putExtra(NativeKeyboardActivity.EXTRA_BT_MAC, dev.address)
+                                }
+                            )
+                        } else {
+                            promptChannelAndPin(dev.address, dev.name ?: "PC")
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -1514,7 +1534,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.7.13"
+        private const val APP_VERSION = "0.7.14"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

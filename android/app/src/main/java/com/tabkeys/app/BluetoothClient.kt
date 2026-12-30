@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
+import android.content.Context
+import android.os.Build
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -23,6 +25,7 @@ class TabKeysTransport {
     private val sendQueue = LinkedBlockingQueue<String>(256)
     @Volatile private var running = false
     @Volatile private var btSocket: BluetoothSocket? = null
+    @Volatile private var hidTransport: Any? = null
     @Volatile private var httpBase: String = ""
     @Volatile private var httpToken: String = ""
     @Volatile var mode: String = "none"
@@ -138,8 +141,28 @@ class TabKeysTransport {
         }
     }
 
+    fun connectHid(context: Context, address: String) {
+        disconnect()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            onError?.invoke("Bluetooth HID requires Android 9 or newer.")
+            return
+        }
+        mode = "hid"
+        running = true
+        val t = BluetoothHidTransport(context.applicationContext)
+        t.onStatus = { c, l -> onStatus?.invoke(c, l) }
+        t.onError = { msg -> onError?.invoke(msg) }
+        hidTransport = t
+        t.connect(address)
+    }
+
     fun send(payload: JSONObject) {
         if (!running) return
+        if (mode == "hid" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val t = hidTransport as? BluetoothHidTransport ?: return
+            thread(name = "tk-hid-tx") { t.send(payload) }
+            return
+        }
         if (!sendQueue.offer(payload.toString())) {
             sendQueue.poll()
             sendQueue.offer(payload.toString())
@@ -153,6 +176,10 @@ class TabKeysTransport {
     fun disconnect() {
         running = false
         sendQueue.clear()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            (hidTransport as? BluetoothHidTransport)?.disconnect()
+        }
+        hidTransport = null
         val s = btSocket
         btSocket = null
         try {

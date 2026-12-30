@@ -136,13 +136,20 @@ class NativeKeyboardActivity : Activity() {
         val devName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
         val mode = intent.getStringExtra(EXTRA_MODE) ?: "http"
         val pin = intent.getStringExtra(EXTRA_PIN) ?: ""
-        if (mode == "bt") {
-            val mac = intent.getStringExtra(EXTRA_BT_MAC) ?: ""
-            val ch = intent.getIntExtra(EXTRA_BT_CH, 4)
-            transport.connectBluetooth(mac, ch, pin, devName)
-        } else {
-            val url = intent.getStringExtra(EXTRA_URL) ?: ""
-            transport.connectHttp(url, pin, devName)
+        when (mode) {
+            "hid" -> {
+                val mac = intent.getStringExtra(EXTRA_BT_MAC) ?: ""
+                transport.connectHid(this, mac)
+            }
+            "bt" -> {
+                val mac = intent.getStringExtra(EXTRA_BT_MAC) ?: ""
+                val ch = intent.getIntExtra(EXTRA_BT_CH, 4)
+                transport.connectBluetooth(mac, ch, pin, devName)
+            }
+            else -> {
+                val url = intent.getStringExtra(EXTRA_URL) ?: ""
+                transport.connectHttp(url, pin, devName)
+            }
         }
     }
 

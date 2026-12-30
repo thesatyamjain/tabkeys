@@ -248,11 +248,11 @@ def validate_input_payload(payload: object) -> dict:
             raise ValueError("Mouse delta out of range")
         return {"type": "mouse_move", "dx": dx, "dy": dy}
 
-    if action == "mouse_click":
+    if action in ("mouse_click", "mouse_down", "mouse_up"):
         button = payload.get("button")
         if not isinstance(button, str) or button not in MOUSE_BUTTONS:
             raise ValueError("Invalid mouse button")
-        return {"type": "mouse_click", "button": button}
+        return {"type": action, "button": button}
 
     if action == "mouse_scroll":
         dy = payload.get("dy")
@@ -293,6 +293,10 @@ def dispatch_action(controller: InputController, data: dict) -> None:
         controller.move_mouse(data["dx"], data["dy"])
     elif action == "mouse_click":
         controller.click_mouse(data["button"])
+    elif action == "mouse_down":
+        controller.set_mouse_button(data["button"], True)
+    elif action == "mouse_up":
+        controller.set_mouse_button(data["button"], False)
     elif action == "mouse_scroll":
         controller.scroll_mouse(data["dy"])
     elif action == "release_all":

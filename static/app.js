@@ -1055,9 +1055,21 @@
           rect,
           points: [{ x: px, y: py }],
           gliding: false,
+          repeatDelay: null,
+          repeatTimer: null,
         };
         pendingTaps.set(e.pointerId, entry);
         activeGlide = entry;
+        entry.repeatDelay = setTimeout(() => {
+          entry.repeatDelay = null;
+          if (!pendingTaps.has(e.pointerId) || entry.gliding) return;
+          pendingTaps.delete(e.pointerId);
+          entry.repeating = true;
+          fireKey(def.code);
+          entry.repeatTimer = setInterval(() => fireKey(def.code), REPEAT_INTERVAL_MS);
+          repeatTimer = entry.repeatTimer;
+        }, REPEAT_DELAY_MS);
+        repeatDelay = entry.repeatDelay;
         return;
       }
 
@@ -1073,8 +1085,17 @@
       }
     });
 
-    const releaseBtn = () => {
+    const releaseBtn = (e) => {
       clearRepeat();
+      const entry = pendingTaps.get(e?.pointerId);
+      if (entry?.repeatDelay) {
+        clearTimeout(entry.repeatDelay);
+        entry.repeatDelay = null;
+      }
+      if (entry?.repeatTimer) {
+        clearInterval(entry.repeatTimer);
+        entry.repeatTimer = null;
+      }
       hideKeyPop(65);
     };
     btn.addEventListener("pointerup", releaseBtn);
@@ -1132,6 +1153,14 @@
         const moved = Math.hypot(e.clientX - activeGlide.startX, e.clientY - activeGlide.startY);
         if (leftKey || moved > 18) {
           activeGlide.gliding = true;
+          if (activeGlide.repeatDelay) {
+            clearTimeout(activeGlide.repeatDelay);
+            activeGlide.repeatDelay = null;
+          }
+          if (activeGlide.repeatTimer) {
+            clearInterval(activeGlide.repeatTimer);
+            activeGlide.repeatTimer = null;
+          }
           pendingTaps.delete(e.pointerId);
           activeGlide.startEl.classList.remove("is-down");
           hideKeyPop();
@@ -1154,6 +1183,14 @@
     const endGlide = (e) => {
       const pending = pendingTaps.get(e.pointerId);
       if (pending) {
+        if (pending.repeatDelay) {
+          clearTimeout(pending.repeatDelay);
+          pending.repeatDelay = null;
+        }
+        if (pending.repeatTimer) {
+          clearInterval(pending.repeatTimer);
+          pending.repeatTimer = null;
+        }
         pendingTaps.delete(e.pointerId);
         pending.startEl.classList.remove("is-down");
         if (activeGlide && activeGlide.pointerId === e.pointerId) {
@@ -1166,7 +1203,19 @@
       if (!activeGlide || e.pointerId !== activeGlide.pointerId) return;
       const g = activeGlide;
       activeGlide = null;
+      if (g.repeatDelay) {
+        clearTimeout(g.repeatDelay);
+        g.repeatDelay = null;
+      }
+      if (g.repeatTimer) {
+        clearInterval(g.repeatTimer);
+        g.repeatTimer = null;
+      }
       g.startEl.classList.remove("is-down");
+      if (g.repeating) {
+        hideKeyPop(65);
+        return;
+      }
       if (!g.gliding) {
         fireKey(g.startCode);
       } else {
@@ -1179,13 +1228,21 @@
       pendingTaps.delete(e.pointerId);
       hideKeyPop();
       if (!activeGlide || e.pointerId !== activeGlide.pointerId) return;
+      if (activeGlide.repeatDelay) {
+        clearTimeout(activeGlide.repeatDelay);
+        activeGlide.repeatDelay = null;
+      }
+      if (activeGlide.repeatTimer) {
+        clearInterval(activeGlide.repeatTimer);
+        activeGlide.repeatTimer = null;
+      }
       activeGlide.startEl.classList.remove("is-down");
       activeGlide = null;
       fadeGlideTrail();
     });
   }
 
-  // Trackpad pointer handling (1-finger move/tap, 2-finger scroll/right-click)
+  // Trackpad pointer handling (1-finger move/tap/hold-drag, 2-finger scroll/right-click)
   function setupTrackpad() {
     const pointers = new Map();
     let lastX = 0;
@@ -1196,7 +1253,17 @@
     let accumX = 0;
     let accumY = 0;
     let moveRaf = 0;
+    let holdTimer = null;
+    let dragging = false;
     const SENSITIVITY = 1.6;
+    const HOLD_DRAG_MS = 220;
+
+    const clearHold = () => {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    };
 
     const flushMove = () => {
       moveRaf = 0;
@@ -1226,7 +1293,25 @@
         lastX = e.clientX;
         lastY = e.clientY;
         moved = false;
+        dragging = false;
+        clearHold();
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          if (pointers.size === 1 && !moved) {
+            dragging = true;
+            moved = true;
+            buzz();
+            trackpadSurface.classList.add("is-dragging");
+            sendInput({ type: "mouse_down", button: "left" });
+          }
+        }, HOLD_DRAG_MS);
       } else if (pointers.size === 2) {
+        clearHold();
+        if (dragging) {
+          dragging = false;
+          trackpadSurface.classList.remove("is-dragging");
+          sendInput({ type: "mouse_up", button: "left" });
+        }
         lastScrollY = avgY();
       }
     });
@@ -1240,7 +1325,10 @@
         const dy = (e.clientY - lastY) * SENSITIVITY;
         lastX = e.clientX;
         lastY = e.clientY;
-        if (Math.abs(dx) > 1.2 || Math.abs(dy) > 1.2) moved = true;
+        if (Math.abs(dx) > 1.2 || Math.abs(dy) > 1.2) {
+          moved = true;
+          if (!dragging) clearHold();
+        }
         accumX += dx;
         accumY += dy;
         if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
@@ -1259,7 +1347,12 @@
       if (!pointers.has(e.pointerId)) return;
       pointers.delete(e.pointerId);
       if (pointers.size === 0) {
-        if (!moved) {
+        clearHold();
+        if (dragging) {
+          dragging = false;
+          trackpadSurface.classList.remove("is-dragging");
+          sendInput({ type: "mouse_up", button: "left" });
+        } else if (!moved) {
           buzz();
           sendInput({ type: "mouse_click", button: maxPointers >= 2 ? "right" : "left" });
         }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- **Trackpad tap-and-hold drag (`static/app.js`, `rust/src/input_win.rs`, `legacy-python/input_win.py`, `legacy-python/server.py`):** Added `mouse_down` and `mouse_up` input actions (with automatic mouse-button release in `release_all()` so disconnect never leaves the left button stuck) and a `220 ms` hold-to-drag gesture on the trackpad for dragging windows and selecting text.
+- **Hold-to-repeat on letter keys with Glide enabled (`static/app.js`):** Holding a stationary `A–Z` key for `340 ms` now repeats it every `48 ms` even while Glide mode is on; moving past the key boundary cancels repeat and glides normally.
+
 ### Fixed
 - **Windows `625 × 392` layout balance (`rust/src/ui.rs`):** Sized the left QR stage to `200px` with balanced `26px` vertical margins on both split panes, tightened Network segmented-pill text to `11.5px` so 3+ transports fit without crowding, and enabled explicit text wrapping in Guide cards.
 - **Windows OTA overlay vertical stretching (`rust/src/ui.rs`):** Replaced the last `ui.centered_and_justified` call in `render_ota_overlay` with explicit height-aware vertical centering so **Up to Date**, **Update Available**, **Checking**, **Downloading**, **Installing**, and **Error** cards hug their content cleanly instead of stretching to the full panel height.

@@ -378,6 +378,14 @@ class InputController:
             self.recorded.append(("mouse_click", button))
             self._emit([_make_mouse_input(flags=down_flag), _make_mouse_input(flags=up_flag)])
 
+    def set_mouse_button(self, button: str, down: bool) -> None:
+        if button not in MOUSE_BUTTONS:
+            raise ValueError(f"Unsupported button: {button}")
+        down_flag, up_flag = MOUSE_BUTTONS[button]
+        with self._lock:
+            self.recorded.append(("mouse_down" if down else "mouse_up", button))
+            self._emit([_make_mouse_input(flags=down_flag if down else up_flag)])
+
     def scroll_mouse(self, dy: int) -> None:
         with self._lock:
             self.recorded.append(("mouse_scroll", dy))

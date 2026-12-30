@@ -118,6 +118,12 @@ pub enum InputAction {
     MouseClick {
         button: String,
     },
+    MouseDown {
+        button: String,
+    },
+    MouseUp {
+        button: String,
+    },
     MouseScroll {
         dy: i32,
     },
@@ -160,7 +166,9 @@ pub fn validate_action(action: &InputAction) -> Result<(), String> {
                 Ok(())
             }
         }
-        InputAction::MouseClick { button } => match button.as_str() {
+        InputAction::MouseClick { button }
+        | InputAction::MouseDown { button }
+        | InputAction::MouseUp { button } => match button.as_str() {
             "left" | "right" | "middle" => Ok(()),
             _ => Err("Invalid mouse button".into()),
         },
@@ -233,6 +241,8 @@ impl InputController {
             InputAction::Text { text } => self.type_text(text),
             InputAction::MouseMove { dx, dy } => self.move_mouse(*dx, *dy),
             InputAction::MouseClick { button } => self.click_mouse(button),
+            InputAction::MouseDown { button } => self.set_mouse_button(button, true),
+            InputAction::MouseUp { button } => self.set_mouse_button(button, false),
             InputAction::MouseScroll { dy } => self.scroll_mouse(*dy),
             InputAction::ReleaseAll => {
                 self.release_all();
@@ -343,6 +353,42 @@ impl InputController {
         Ok(())
     }
 
+    pub fn set_mouse_button(&self, button: &str, down: bool) -> Result<(), String> {
+        #[cfg(all(windows, not(test)))]
+        {
+            let flag = match (button, down) {
+                ("left", true) => MOUSEEVENTF_LEFTDOWN,
+                ("left", false) => MOUSEEVENTF_LEFTUP,
+                ("right", true) => MOUSEEVENTF_RIGHTDOWN,
+                ("right", false) => MOUSEEVENTF_RIGHTUP,
+                ("middle", true) => MOUSEEVENTF_MIDDLEDOWN,
+                ("middle", false) => MOUSEEVENTF_MIDDLEUP,
+                _ => return Err("Invalid mouse button".into()),
+            };
+            let key = format!("mouse:{button}");
+            {
+                let mut held = self.held.lock().unwrap();
+                if down {
+                    held.insert(key);
+                } else {
+                    held.remove(&key);
+                }
+            }
+            send_mouse(0, 0, 0, flag)?;
+        }
+        #[cfg(not(all(windows, not(test))))]
+        {
+            let key = format!("mouse:{button}");
+            let mut held = self.held.lock().unwrap();
+            if down {
+                held.insert(key);
+            } else {
+                held.remove(&key);
+            }
+        }
+        Ok(())
+    }
+
     pub fn scroll_mouse(&self, dy: i32) -> Result<(), String> {
         #[cfg(all(windows, not(test)))]
         send_mouse(0, 0, dy as u32, MOUSEEVENTF_WHEEL)?;
@@ -362,7 +408,17 @@ impl InputController {
         #[cfg(all(windows, not(test)))]
         {
             for name in held {
-                if let Some((vk, ext)) = mod_key(&name).and_then(key_lookup) {
+                if let Some(btn) = name.strip_prefix("mouse:") {
+                    let flag = match btn {
+                        "left" => Some(MOUSEEVENTF_LEFTUP),
+                        "right" => Some(MOUSEEVENTF_RIGHTUP),
+                        "middle" => Some(MOUSEEVENTF_MIDDLEUP),
+                        _ => None,
+                    };
+                    if let Some(f) = flag {
+                        let _ = send_mouse(0, 0, 0, f);
+                    }
+                } else if let Some((vk, ext)) = mod_key(&name).and_then(key_lookup) {
                     let _ = send_vk(vk, ext, true);
                 }
             }

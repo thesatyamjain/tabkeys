@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.18] - 2026-12-30
+
+### Changed
+- **Smoothed glide-typing trail (`static/app.js`):** Replaced jagged `lineTo` segments with quadratic Bézier midpoint smoothing, a soft two-pass `--accent` glow, natural `0 → 0.92` quadratic alpha/width taper (56-point ribbon), and a crisp fingertip anchor dot.
+
 ## [0.7.17] - 2026-12-30
 
 ### Changed

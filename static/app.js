@@ -774,19 +774,50 @@
     if (!cachedAccent) {
       cachedAccent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#e05a2b";
     }
+    const start = Math.max(0, ptsPx.length - 56);
+    const n = ptsPx.length - 1 - start;
+    if (n < 1) return;
+
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = cachedAccent;
-    const start = Math.max(0, ptsPx.length - 48);
-    for (let i = start + 1; i < ptsPx.length; i += 1) {
-      const t = (i - start) / Math.max(1, ptsPx.length - 1 - start);
-      ctx.globalAlpha = 0.25 + 0.7 * t;
-      ctx.lineWidth = 3 + 7 * t;
-      ctx.beginPath();
-      ctx.moveTo(ptsPx[i - 1].x, ptsPx[i - 1].y);
-      ctx.lineTo(ptsPx[i].x, ptsPx[i].y);
-      ctx.stroke();
-    }
+
+    // Two passes: soft ambient accent glow, then crisp tapered core with quadratic midpoint smoothing.
+    const drawRibbon = (glow) => {
+      for (let i = start + 1; i < ptsPx.length; i += 1) {
+        const t = (i - start) / n;
+        const ease = t * t;
+        const p0 = ptsPx[i - 1];
+        const p1 = ptsPx[i];
+        const p2 = i + 1 < ptsPx.length ? ptsPx[i + 1] : p1;
+        const m0x = i === start + 1 ? p0.x : (p0.x + p1.x) * 0.5;
+        const m0y = i === start + 1 ? p0.y : (p0.y + p1.y) * 0.5;
+        const m1x = i + 1 < ptsPx.length ? (p1.x + p2.x) * 0.5 : p1.x;
+        const m1y = i + 1 < ptsPx.length ? (p1.y + p2.y) * 0.5 : p1.y;
+
+        ctx.globalAlpha = glow ? 0.16 * ease : 0.92 * Math.pow(t, 1.35);
+        ctx.lineWidth = glow ? 6 + 14 * ease : 1.5 + 8.5 * ease;
+        ctx.beginPath();
+        ctx.moveTo(m0x, m0y);
+        ctx.quadraticCurveTo(p1.x, p1.y, m1x, m1y);
+        ctx.stroke();
+      }
+    };
+    drawRibbon(true);
+    drawRibbon(false);
+
+    // Crisp fingertip anchor dot at the active head of the trail.
+    const head = ptsPx[ptsPx.length - 1];
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = cachedAccent;
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = "#fffaf5";
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalAlpha = 1;
   }
 

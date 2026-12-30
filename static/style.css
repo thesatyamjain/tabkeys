@@ -1955,6 +1955,30 @@ button:focus-visible, input:focus-visible {
   :root {
     --gap: 3px;
   }
+  .topbar {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .topbar-left {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .mode-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .mode-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .mode-btn {
+    flex-shrink: 0;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
   .status-text {
     display: none;
   }
@@ -1966,6 +1990,51 @@ button:focus-visible, input:focus-visible {
   }
   .num-panel {
     flex-direction: column;
+    overflow-y: auto;
+    gap: 8px;
+  }
+  .num-col {
+    padding: 7px;
+  }
+  .num-col-pad {
+    order: -1;
+  }
+  .deck-panel {
+    overflow-y: auto;
+  }
+  .deck-grid {
+    gap: 6px;
+    padding: 6px;
+    border-radius: 14px;
+    grid-auto-rows: minmax(68px, 1fr);
+  }
+  .deck-tile {
+    padding: 8px 4px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  .send-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .send-block {
+    padding: 14px;
+    border-radius: 14px;
+  }
+  .clip-input {
+    min-height: 116px;
+    font-size: 14px;
+  }
+  .file-drop {
+    min-height: 116px;
+    padding: 16px 12px;
+  }
+  .send-actions {
+    justify-content: stretch;
+  }
+  .send-actions .btn-send,
+  .send-actions #btn-clip-copy {
+    flex: 1 1 auto;
   }
 }
 
@@ -2021,6 +2090,33 @@ button:focus-visible, input:focus-visible {
 @media (max-width: 600px) {
   #view-keys .key-gap {
     display: none;
+  }
+  .glide-bar {
+    padding: 4px;
+    gap: 4px;
+  }
+  .glide-chip {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .keys-strip {
+    padding: 4px 5px;
+    gap: 5px;
+  }
+  .strip-btn {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+  .deck-panel,
+  .send-panel,
+  .pad-panel,
+  .num-panel,
+  .vibe-panel {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
 }
 

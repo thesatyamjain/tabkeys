@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **Mobile screen polish (`static/style.css`):** Made topbar tabs single-row horizontally scrollable on `<= 720px` phones (preventing 6-tab wrap), placed Numpad digits above Media/Nav on stacked portrait layouts (`order: -1`), tightened Stream Deck (`3×4`), Send cards, suggestion chips (`flex: 1 1 0`), and Touch Bar thumb targets (`32px`), and added bottom safe-area inset padding.
+
 ## [0.7.27] - 2026-12-30
 
 ### Added

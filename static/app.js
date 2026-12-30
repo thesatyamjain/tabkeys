@@ -68,7 +68,6 @@
   const btnHaptic = document.getElementById("btn-haptic");
   const btnUnlock = document.getElementById("btn-unlock");
   const btnGuide = document.getElementById("btn-guide");
-  const btnPairGuide = document.getElementById("btn-pair-guide");
   const welcomeModal = document.getElementById("welcome-modal");
   const btnWelcomeStart = document.getElementById("btn-welcome-start");
   const btnWelcomeGuide = document.getElementById("btn-welcome-guide");
@@ -2075,7 +2074,6 @@
     if (guideModal) guideModal.hidden = true;
   };
   if (btnGuide) btnGuide.addEventListener("click", openGuide);
-  if (btnPairGuide) btnPairGuide.addEventListener("click", openGuide);
   if (btnGuideClose) btnGuideClose.addEventListener("click", closeGuide);
   if (guideModal) {
     guideModal.addEventListener("click", (e) => {

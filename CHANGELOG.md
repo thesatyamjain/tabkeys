@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Removed
+- **Redundant guide link on PIN screen (`static/index.html`, `static/app.js`):** Removed **`Setup & Lock Screen Guide`** below the 6-digit PIN keypad (the full guide stays available under **Options → Guide** and on the Windows PC top bar).
+
 ### Added
 - **Vibe tab auto-detect app (`rust/src/server.rs`, `static/app.js`):** Added safe `vibe` app-slug reporting (`antigravity`, `cursor`, `windsurf`, `claude`, `vscode`) alongside `app` on authenticated `/api/session` and WebSocket `pong` responses, plus an **`Auto`** pill on `#vibe-profiles` (on by default; tapping a specific IDE locks to it).
 

@@ -1247,12 +1247,17 @@
     });
   }
 
-  // Trackpad pointer handling (1-finger move/tap/hold-drag, 2-finger scroll/right-click)
+  // Trackpad pointer handling (1-finger accel/tap/hold-drag, 2-finger scroll/right-click, 3-finger gestures)
   function setupTrackpad() {
+    const padHint = document.getElementById("pad-hint");
+    const defaultHint = padHint ? padHint.textContent : "";
     const pointers = new Map();
     let lastX = 0;
     let lastY = 0;
     let lastScrollY = 0;
+    let gestureStartX = 0;
+    let gestureStartY = 0;
+    let gestureFired = false;
     let moved = false;
     let maxPointers = 0;
     let accumX = 0;
@@ -1260,8 +1265,15 @@
     let moveRaf = 0;
     let holdTimer = null;
     let dragging = false;
-    const SENSITIVITY = 1.6;
     const HOLD_DRAG_MS = 220;
+
+    const accelFactor = (dist) => Math.min(3.2, 1.15 + dist * 0.085);
+
+    const setDragUi = (on) => {
+      dragging = on;
+      trackpadSurface.classList.toggle("is-dragging", on);
+      if (padHint) padHint.textContent = on ? "Dragging — lift to release" : defaultHint;
+    };
 
     const clearHold = () => {
       if (holdTimer) {
@@ -1281,10 +1293,14 @@
       }
     };
 
-    const avgY = () => {
-      let sum = 0;
-      for (const p of pointers.values()) sum += p.y;
-      return sum / pointers.size;
+    const avgPos = () => {
+      let sx = 0;
+      let sy = 0;
+      for (const p of pointers.values()) {
+        sx += p.x;
+        sy += p.y;
+      }
+      return { x: sx / pointers.size, y: sy / pointers.size };
     };
 
     trackpadSurface.addEventListener("pointerdown", (e) => {
@@ -1294,30 +1310,36 @@
       } catch {}
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       maxPointers = Math.max(maxPointers, pointers.size);
+      trackpadSurface.classList.add("is-touching");
       if (pointers.size === 1) {
         lastX = e.clientX;
         lastY = e.clientY;
         moved = false;
-        dragging = false;
+        gestureFired = false;
+        setDragUi(false);
         clearHold();
         holdTimer = setTimeout(() => {
           holdTimer = null;
           if (pointers.size === 1 && !moved) {
-            dragging = true;
             moved = true;
             buzz();
-            trackpadSurface.classList.add("is-dragging");
+            setDragUi(true);
             sendInput({ type: "mouse_down", button: "left" });
           }
         }, HOLD_DRAG_MS);
       } else if (pointers.size === 2) {
         clearHold();
         if (dragging) {
-          dragging = false;
-          trackpadSurface.classList.remove("is-dragging");
+          setDragUi(false);
           sendInput({ type: "mouse_up", button: "left" });
         }
-        lastScrollY = avgY();
+        lastScrollY = avgPos().y;
+      } else if (pointers.size === 3) {
+        clearHold();
+        const pos = avgPos();
+        gestureStartX = pos.x;
+        gestureStartY = pos.y;
+        gestureFired = false;
       }
     });
 
@@ -1326,11 +1348,15 @@
       e.preventDefault();
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) {
-        const dx = (e.clientX - lastX) * SENSITIVITY;
-        const dy = (e.clientY - lastY) * SENSITIVITY;
+        const rawDx = e.clientX - lastX;
+        const rawDy = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
-        if (Math.abs(dx) > 1.2 || Math.abs(dy) > 1.2) {
+        const dist = Math.hypot(rawDx, rawDy);
+        const mult = accelFactor(dist);
+        const dx = rawDx * mult;
+        const dy = rawDy * mult;
+        if (dist > 1.2) {
           moved = true;
           if (!dragging) clearHold();
         }
@@ -1338,12 +1364,27 @@
         accumY += dy;
         if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
       } else if (pointers.size === 2) {
-        const curY = avgY();
-        const delta = Math.trunc((curY - lastScrollY) * 2.5);
-        if (Math.abs(delta) >= 24) {
+        const curY = avgPos().y;
+        const delta = Math.trunc((curY - lastScrollY) * 2.8);
+        if (Math.abs(delta) >= 20) {
           moved = true;
           lastScrollY = curY;
           sendInput({ type: "mouse_scroll", dy: Math.max(-1000, Math.min(1000, delta)) });
+        }
+      } else if (pointers.size === 3 && !gestureFired) {
+        const pos = avgPos();
+        const dx = pos.x - gestureStartX;
+        const dy = pos.y - gestureStartY;
+        if (Math.hypot(dx, dy) >= 42) {
+          gestureFired = true;
+          moved = true;
+          buzz();
+          if (Math.abs(dy) > Math.abs(dx)) {
+            if (dy < 0) sendInput({ type: "key", code: "Tab", mods: ["win"] });
+            else sendInput({ type: "key", code: "D", mods: ["win"] });
+          } else {
+            sendInput({ type: "key", code: dx < 0 ? "ArrowRight" : "ArrowLeft", mods: ["ctrl", "win"] });
+          }
         }
       }
     });
@@ -1353,16 +1394,18 @@
       pointers.delete(e.pointerId);
       if (pointers.size === 0) {
         clearHold();
+        trackpadSurface.classList.remove("is-touching");
         if (dragging) {
-          dragging = false;
-          trackpadSurface.classList.remove("is-dragging");
+          setDragUi(false);
           sendInput({ type: "mouse_up", button: "left" });
         } else if (!moved) {
           buzz();
-          sendInput({ type: "mouse_click", button: maxPointers >= 2 ? "right" : "left" });
+          const btn = maxPointers >= 3 ? "middle" : maxPointers === 2 ? "right" : "left";
+          sendInput({ type: "mouse_click", button: btn });
         }
         maxPointers = 0;
         moved = false;
+        gestureFired = false;
       }
     };
 

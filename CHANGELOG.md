@@ -19,6 +19,7 @@
 - **Windows Welcome screen clipping (`rust/src/ui.rs`):** Replaced `ui.centered_and_justified` (which stretched vertical spacing and clipped step 2–3 and the **Get Started** / **Open Guide** buttons below the footer) with explicit top-down centering and compact card spacing.
 
 ### Changed
+- **Precision trackpad upgrade (`static/app.js`, `static/style.css`, `static/index.html`):** Added velocity-based cursor acceleration (`1.15×`–`3.2×`), smoother 2-finger scroll, visual `.is-touching`/`.is-dragging` feedback with live `"Dragging — lift to release"` hint, 3-finger tap middle-click, and 3-finger swipe Windows gestures (up: Task View, down: Desktop, left/right: switch virtual desktop).
 - **Publisher metadata (`installer.iss`, `rust/build.rs`):** Set Windows installer `AppPublisher` and PE `CompanyName` to **The Software Labs**.
 
 ### Added

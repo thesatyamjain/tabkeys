@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **Phone landscape bottom row clipping (`static/style.css`):** Changed `#view-keys`, `.kb-row`, and `.kb-row.is-fn` inside `@media (orientation: landscape) and (max-height: 520px)` from fixed `flex: 0 0 clamp(...)` to `flex: 1 1 0; min-height: 0;` (`0.68` for `is-fn`) so the bottom row (`fn` / `ctrl` / `alt` / `win` / `space` / arrows) always fits on short landscape screens.
+
 ## [0.7.28] - 2026-12-30
 
 ### Changed

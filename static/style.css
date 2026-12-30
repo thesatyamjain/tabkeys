@@ -2162,10 +2162,17 @@ button:focus-visible, input:focus-visible {
     font-size: 11px;
   }
   #view-keys {
+    flex: 1 1 0;
+    min-height: 0;
     padding: 4px;
   }
+  #view-keys .kb-row {
+    flex: 1 1 0;
+    min-height: 0;
+  }
   #view-keys .kb-row.is-fn {
-    flex: 0.72;
+    flex: 0.68 1 0;
+    min-height: 0;
   }
   #view-keys .key {
     border-radius: 5px;

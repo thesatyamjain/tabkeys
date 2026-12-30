@@ -17,5 +17,11 @@ android/local.properties
 *.keystore
 *.p12
 *.pfx
+*.update.bat
+*.part
+.TabKeys-*.exe
+Thumbs.db
+desktop.ini
+.DS_Store
 rust/target/
 android/app/src/main/assets/web/

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.24] - 2026-12-30
 
 ### Fixed
 - **Windows Welcome screen clipping (`rust/src/ui.rs`):** Replaced `ui.centered_and_justified` (which stretched vertical spacing and clipped step 2–3 and the **Get Started** / **Open Guide** buttons below the footer) with explicit top-down centering and compact card spacing.

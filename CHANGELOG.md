@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.26] - 2026-12-30
 
 ### Fixed
 - **EGM Goldfish review fixes (`rust/src/server.rs`, `rust/src/input_win.rs`, `MainActivity.kt`, `static/app.js`):**

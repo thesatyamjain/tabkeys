@@ -368,6 +368,7 @@
         showPairScreen("Session ended. Enter the pairing PIN again.");
       } else if (msg && msg.type === "pong") {
         if (msg.app) setTouchBarApp(msg.app);
+        if (msg.vibe) setAutoVibeProfile(msg.vibe);
       } else if (msg && msg.type === "error" && msg.error) {
         setStatus(msg.error, "error");
       }
@@ -420,6 +421,7 @@
         updateModStatus();
       }
       if (data.app) setTouchBarApp(data.app);
+      if (data.vibe) setAutoVibeProfile(data.vibe);
     } catch {
       state.online = false;
       setStatus("Offline", "error");
@@ -2406,6 +2408,12 @@
     }
   }
 
+  function setAutoVibeProfile(id) {
+    if (typeof window.__tabkeysSetAutoVibe === "function") {
+      window.__tabkeysSetAutoVibe(id);
+    }
+  }
+
   function setTouchBarApp(app) {
     if (touchbarManual) return;
     const next = TOUCHBAR_PROFILES[app] ? app : "general";
@@ -2685,7 +2693,40 @@
     if (!VIBE_PROFILES[state.vibeProfile]) {
       state.vibeProfile = "cursor";
     }
+    let vibeAuto = localStorage.getItem("tabkeys_vibe_auto") !== "0";
+
+    const syncAutoBtn = () => {
+      const ab = vibeProfilesEl.querySelector("[data-vibe-auto]");
+      if (ab) {
+        ab.classList.toggle("is-active", vibeAuto);
+        ab.setAttribute("aria-pressed", String(vibeAuto));
+      }
+    };
+
+    window.__tabkeysSetAutoVibe = (id) => {
+      if (!vibeAuto || !VIBE_PROFILES[id] || state.vibeProfile === id) return;
+      state.vibeProfile = id;
+      localStorage.setItem(VIBE_PROFILE_KEY, id);
+      renderVibeProfile();
+      syncAutoBtn();
+    };
+
     vibeProfilesEl.replaceChildren();
+    const autoBtn = document.createElement("button");
+    autoBtn.type = "button";
+    autoBtn.className = "vibe-prof-btn";
+    autoBtn.dataset.vibeAuto = "1";
+    autoBtn.setAttribute("aria-pressed", String(vibeAuto));
+    autoBtn.title = "Auto-detect active AI IDE on PC";
+    autoBtn.textContent = "Auto";
+    autoBtn.addEventListener("click", () => {
+      buzz();
+      vibeAuto = !vibeAuto;
+      localStorage.setItem("tabkeys_vibe_auto", vibeAuto ? "1" : "0");
+      syncAutoBtn();
+    });
+    vibeProfilesEl.appendChild(autoBtn);
+
     for (const [id, prof] of Object.entries(VIBE_PROFILES)) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -2695,12 +2736,16 @@
       btn.textContent = prof.name;
       btn.addEventListener("click", () => {
         buzz();
+        vibeAuto = false;
+        localStorage.setItem("tabkeys_vibe_auto", "0");
         state.vibeProfile = id;
         localStorage.setItem(VIBE_PROFILE_KEY, id);
         renderVibeProfile();
+        syncAutoBtn();
       });
       vibeProfilesEl.appendChild(btn);
     }
+    syncAutoBtn();
 
     renderVibeProfile();
 

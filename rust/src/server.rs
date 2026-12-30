@@ -521,19 +521,51 @@ fn send_response(
 }
 
 #[cfg(windows)]
-fn active_app_bucket() -> &'static str {
+fn foreground_title_lower() -> Option<String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
     let hwnd = unsafe { GetForegroundWindow() };
     if hwnd.is_null() {
-        return "general";
+        return None;
     }
     let mut buf = [0u16; 256];
     let len = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
     if len <= 0 {
-        return "general";
+        return None;
     }
-    let t = String::from_utf16_lossy(&buf[..len as usize]).to_ascii_lowercase();
-    if ["visual studio", "cursor", "antigravity", "intellij", "pycharm", "webstorm", "neovim", "sublime text"]
+    Some(String::from_utf16_lossy(&buf[..len as usize]).to_ascii_lowercase())
+}
+
+#[cfg(windows)]
+fn active_vibe_bucket() -> &'static str {
+    let Some(t) = foreground_title_lower() else {
+        return "";
+    };
+    if t.contains("antigravity") {
+        "antigravity"
+    } else if t.contains("cursor") {
+        "cursor"
+    } else if t.contains("windsurf") {
+        "windsurf"
+    } else if t.contains("claude") {
+        "claude"
+    } else if t.contains("visual studio code") || t.contains("vscode") {
+        "vscode"
+    } else {
+        ""
+    }
+}
+
+#[cfg(not(windows))]
+fn active_vibe_bucket() -> &'static str {
+    ""
+}
+
+#[cfg(windows)]
+fn active_app_bucket() -> &'static str {
+    let Some(t) = foreground_title_lower() else {
+        return "general";
+    };
+    if ["visual studio", "cursor", "windsurf", "antigravity", "intellij", "pycharm", "webstorm", "neovim", "sublime text"]
         .iter()
         .any(|k| t.contains(k))
     {
@@ -660,7 +692,12 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                     let tok = extract_token(&req.headers);
                     let paired = ctx.auth.is_valid_token(tok.as_deref(), false);
                     let body = if paired {
-                        json!({"ok": true, "paired": true, "app": active_app_bucket()})
+                        json!({
+                            "ok": true,
+                            "paired": true,
+                            "app": active_app_bucket(),
+                            "vibe": active_vibe_bucket(),
+                        })
                     } else {
                         json!({"ok": true, "paired": false})
                     };
@@ -981,7 +1018,13 @@ fn handle_websocket(mut stream: TcpStream, headers: &HashMap<String, String>, ct
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&txt) {
                     if val.get("type").and_then(|t| t.as_str()) == Some("ping") {
                         let _ = ws.send(Message::Text(
-                            json!({"ok": true, "type": "pong", "app": active_app_bucket()}).to_string(),
+                            json!({
+                                "ok": true,
+                                "type": "pong",
+                                "app": active_app_bucket(),
+                                "vibe": active_vibe_bucket(),
+                            })
+                            .to_string(),
                         ));
                         continue;
                     }

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Vibe tab auto-detect app (`rust/src/server.rs`, `static/app.js`):** Added safe `vibe` app-slug reporting (`antigravity`, `cursor`, `windsurf`, `claude`, `vscode`) alongside `app` on authenticated `/api/session` and WebSocket `pong` responses, plus an **`Auto`** pill on `#vibe-profiles` (on by default; tapping a specific IDE locks to it).
+
 ## [0.7.29] - 2026-12-30
 
 ### Fixed

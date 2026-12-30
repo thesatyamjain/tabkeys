@@ -338,11 +338,16 @@ pub fn detect_network_info() -> (Vec<Endpoint>, bool, bool) {
     (endpoints, bt_present, bt_connected)
 }
 
-fn is_private_ipv4(ip: &str) -> bool {
-    match ip.parse::<Ipv4Addr>() {
-        Ok(addr) => addr.is_private(),
-        Err(_) => false,
+fn read_bounded_line(reader: &mut BufReader<TcpStream>, max_bytes: usize) -> Option<String> {
+    let mut buf = Vec::new();
+    let n = reader.take(max_bytes as u64).read_until(b'\n', &mut buf).ok()?;
+    if n == 0 {
+        return Some(String::new());
     }
+    if n == max_bytes && !buf.ends_with(b"\n") {
+        return None;
+    }
+    String::from_utf8(buf).ok()
 }
 
 pub fn start_discovery_server(http_port: u16, stop: Arc<AtomicBool>) -> Option<thread::JoinHandle<()>> {
@@ -356,6 +361,7 @@ pub fn start_discovery_server(http_port: u16, stop: Arc<AtomicBool>) -> Option<t
                 Ok((n, src)) => {
                     if buf[..n].trim_ascii() == DISCOVERY_MAGIC {
                         let reply = json!({
+                            "app": "TabKeys",
                             "service": "tabkeys",
                             "name": hostname,
                             "port": http_port,
@@ -375,12 +381,32 @@ pub fn bind_server(port: u16) -> std::io::Result<TcpListener> {
     TcpListener::bind(("0.0.0.0", port))
 }
 
+const MAX_ACTIVE_CONNS: usize = 64;
+static UPLOAD_TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+struct ConnGuard(Arc<std::sync::atomic::AtomicUsize>);
+impl Drop for ConnGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 pub fn run_http_server(listener: TcpListener, ctx: Arc<AppContext>) {
+    let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     for incoming in listener.incoming() {
         let Ok(stream) = incoming else { continue };
+        if active.load(Ordering::Relaxed) >= MAX_ACTIVE_CONNS {
+            drop(stream);
+            continue;
+        }
+        active.fetch_add(1, Ordering::Relaxed);
+        let guard = ConnGuard(Arc::clone(&active));
         let _ = stream.set_nodelay(true);
         let ctx_c = Arc::clone(&ctx);
-        thread::spawn(move || handle_client(stream, ctx_c));
+        thread::spawn(move || {
+            let _guard = guard;
+            handle_client(stream, ctx_c);
+        });
     }
 }
 
@@ -391,10 +417,9 @@ struct HttpRequest {
 }
 
 fn read_request_head(reader: &mut BufReader<TcpStream>) -> Option<HttpRequest> {
-    let mut line = String::new();
-    match reader.read_line(&mut line) {
-        Ok(0) | Err(_) => return None,
-        Ok(_) => {}
+    let line = read_bounded_line(reader, 8192)?;
+    if line.is_empty() {
+        return None;
     }
     let trimmed = line.trim_end_matches(&['\r', '\n'][..]);
     let mut parts = trimmed.split_whitespace();
@@ -403,8 +428,8 @@ fn read_request_head(reader: &mut BufReader<TcpStream>) -> Option<HttpRequest> {
     let mut headers = HashMap::new();
     let mut count = 0;
     loop {
-        line.clear();
-        if reader.read_line(&mut line).ok()? == 0 {
+        let line = read_bounded_line(reader, 8192)?;
+        if line.is_empty() {
             break;
         }
         let h = line.trim_end_matches(&['\r', '\n'][..]);
@@ -523,12 +548,12 @@ fn active_app_bucket() -> &'static str {
         .any(|k| t.contains(k))
     {
         "media"
-    } else if ["chrome", "edge", "firefox", "brave", "opera", "arc"]
+    } else if ["chrome", "edge", "firefox", "brave", "opera"]
         .iter()
         .any(|k| t.contains(k))
     {
         "browser"
-    } else if ["file explorer", "explorer"].iter().any(|k| t.contains(k)) {
+    } else if ["file explorer", "windows explorer"].iter().any(|k| t.contains(k)) {
         "files"
     } else if ["word", "excel", "powerpoint", "google docs", "notion", "obsidian", "acrobat"]
         .iter()
@@ -862,7 +887,11 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                         break;
                     }
                     let dest = unique_dest_path(&ctx.received_dir, &safe_name);
-                    let tmp = dest.with_extension("part");
+                    let seq = UPLOAD_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                    let tmp = dest.with_file_name(format!(
+                        "{}.part.{seq}",
+                        dest.file_name().and_then(|s| s.to_str()).unwrap_or("upload.bin")
+                    ));
                     let res = (|| -> std::io::Result<()> {
                         let mut f = File::create(&tmp)?;
                         let mut remaining = len;
@@ -936,7 +965,10 @@ fn handle_websocket(mut stream: TcpStream, headers: &HashMap<String, String>, ct
         return;
     }
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-    let mut ws = WebSocket::from_raw_socket(stream, Role::Server, None);
+    let mut ws_cfg = tungstenite::protocol::WebSocketConfig::default();
+    ws_cfg.max_frame_size = Some(16 * 1024);
+    ws_cfg.max_message_size = Some(16 * 1024);
+    let mut ws = WebSocket::from_raw_socket(stream, Role::Server, Some(ws_cfg));
     let _ = ws.send(Message::Text(json!({"ok": true, "type": "ready", "version": APP_VERSION}).to_string()));
 
     while ctx.auth.is_valid_token(tok.as_deref(), false) {

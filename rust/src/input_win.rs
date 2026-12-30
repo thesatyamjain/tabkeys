@@ -254,7 +254,7 @@ impl InputController {
     pub fn set_modifier(&self, name: &str, down: bool) -> Result<(), String> {
         let _code = mod_key(name).ok_or("Invalid modifier")?;
         {
-            let mut held = self.held.lock().unwrap();
+            let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
             if down {
                 held.insert(name.to_string());
             } else {
@@ -286,7 +286,7 @@ impl InputController {
         }
         #[cfg(all(windows, not(test)))]
         {
-            let held = self.held.lock().unwrap().clone();
+            let held = self.held.lock().unwrap_or_else(|e| e.into_inner()).clone();
             let to_press: Vec<&str> = mods
                 .iter()
                 .map(|s| s.as_str())
@@ -367,7 +367,7 @@ impl InputController {
             };
             let key = format!("mouse:{button}");
             {
-                let mut held = self.held.lock().unwrap();
+                let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
                 if down {
                     held.insert(key);
                 } else {
@@ -379,7 +379,7 @@ impl InputController {
         #[cfg(not(all(windows, not(test))))]
         {
             let key = format!("mouse:{button}");
-            let mut held = self.held.lock().unwrap();
+            let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
             if down {
                 held.insert(key);
             } else {
@@ -398,7 +398,7 @@ impl InputController {
     }
 
     pub fn release_all(&self) {
-        let held: Vec<String> = self.held.lock().unwrap().drain().collect();
+        let held: Vec<String> = self.held.lock().unwrap_or_else(|e| e.into_inner()).drain().collect();
         #[cfg(test)]
         {
             self.recorded.lock().unwrap().push("release_all".into());

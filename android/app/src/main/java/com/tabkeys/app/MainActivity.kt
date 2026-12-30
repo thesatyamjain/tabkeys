@@ -1014,12 +1014,17 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            if (expectedDigest.startsWith("sha256:")) {
-                val want = expectedDigest.removePrefix("sha256:").trim().lowercase()
-                val got = digest.digest().joinToString("") { "%02x".format(it) }
-                if (want.isNotEmpty() && got != want) {
-                    throw SecurityException("SHA-256 verification failed.")
-                }
+            val want = if (expectedDigest.startsWith("sha256:")) {
+                expectedDigest.removePrefix("sha256:").trim().lowercase()
+            } else {
+                ""
+            }
+            if (!want.matches(Regex("^[0-9a-f]{64}$"))) {
+                throw SecurityException("Missing or invalid SHA-256 digest in release metadata.")
+            }
+            val got = digest.digest().joinToString("") { "%02x".format(it) }
+            if (got != want) {
+                throw SecurityException("SHA-256 verification failed.")
             }
             if (!part.renameTo(dest)) {
                 throw IllegalStateException("Could not save downloaded APK.")

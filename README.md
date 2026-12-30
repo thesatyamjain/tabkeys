@@ -156,7 +156,7 @@ All environment variables are optional. See [`.env.example`](.env.example):
 
 ### Code Signing Policy
 
-Windows release binaries (`TabKeys-v*.exe`, `TabKeys-Setup-v*.exe`) are prepared for free code signing through [SignPath Foundation](https://signpath.org/) (pending approval). Only tagged builds from GitHub-hosted runners in this repository are submitted for signing, and final releases are published directly to [GitHub Releases](https://github.com/thesatyamjain/tabkeys/releases/latest).
+- **Code Signing Policy:** Windows release binaries (`TabKeys-v*.exe`, `TabKeys-Setup-v*.exe`) are prepared for free code signing through [SignPath Foundation](https://signpath.org/) (pending approval). Activated in `.github/workflows/build.yml` once `SIGNPATH_ORGANIZATION_ID` and `SIGNPATH_API_TOKEN` are set (optional: `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`). Only tagged builds from GitHub-hosted runners are submitted.
 
 ---
 

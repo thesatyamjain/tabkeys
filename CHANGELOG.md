@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+- **EGM Goldfish review fixes (`rust/src/server.rs`, `rust/src/input_win.rs`, `MainActivity.kt`, `static/app.js`):**
+  - Fixed UDP auto-discovery mismatch by emitting `"app": "TabKeys"` in the Rust discovery reply.
+  - Hardened Android OTA updater to fail closed when `digest` is missing or not a valid 64-hex `sha256:` string.
+  - Bounded LAN server resources (`MAX_ACTIVE_CONNS = 64` with drop guard, `8 KiB` `read_bounded_line` headers, `16 KiB` WebSocket frame/message limit).
+  - Fixed concurrent upload temp-file collisions by appending `.part.<seq>` instead of replacing the file extension.
+  - Tightened `active_app_bucket()` (removed `"arc"` false positive on `"search"`/`"research"`, required `"file explorer"`/`"windows explorer"`), removed dead `is_private_ipv4`, made `held` mutex poison-safe in `input_win.rs`, and called `syncClipCount()` after sending clipboard text.
+
 ### Added
 - **Stream Deck tab (`static/index.html`, `static/style.css`, `static/app.js`):** Added a new **`Deck`** tab with 4 shortcut pages (**System**, **Media**, **Browser**, **Code**), a responsive `4×3` (`3×4` portrait) tactile tile grid with matched `1.6px` inline SVG icons, concentric `17px`/`10px` radii, `@media (hover: hover)` guards, `scale(0.96)` press feedback, and brief accent firing flash.
 

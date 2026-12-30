@@ -2034,6 +2034,7 @@
         "ok"
       );
       clipInput.value = "";
+      syncClipCount();
     } catch {
       setSendStatus(clipStatus, "PC unreachable. Check connection.", "error");
     } finally {

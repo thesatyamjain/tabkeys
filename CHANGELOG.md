@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.9] - 2026-12-30
+
+### Fixed
+- Fixed Windows 10/11 frameless window black top bar, clipped bottom footer, and shrunken restore size (`rust/src/main.rs`, `rust/src/ui.rs`):
+  - Locked `min_inner_size` and `max_inner_size` to `625 × 392` and re-applied `InnerSize` on tray restore.
+  - Added `enforce_frameless_rect` to strip `WS_CAPTION | WS_THICKFRAME | WS_DLGFRAME | WS_BORDER` (keeping `WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU`) and apply `SetWindowPos(..., SWP_FRAMECHANGED)` at exact DPI-scaled `625 × 392`.
+
 ## [0.7.8] - 2026-12-29
 
 ### Changed

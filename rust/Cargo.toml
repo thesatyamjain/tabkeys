@@ -1,6 +1,6 @@
 [package]
 name = "tabkeys"
-version = "0.7.8"
+version = "0.7.9"
 edition = "2021"
 description = "TabKeys native Windows host — turn any tablet into a PC keyboard"
 

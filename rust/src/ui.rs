@@ -108,8 +108,10 @@ impl TabKeysApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
     }
 
-    fn show_from_tray(&self, ctx: &egui::Context) {
+    fn show_from_tray(&mut self, ctx: &egui::Context) {
+        self.dark_caption_applied = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(625.0, 392.0)));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
@@ -366,7 +368,11 @@ fn ui_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 }
 
 impl eframe::App for TabKeysApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if !self.dark_caption_applied {
+            enforce_frameless_rect(frame, ctx.pixels_per_point());
+            self.dark_caption_applied = true;
+        }
         if self.minimized_pending {
             self.minimized_pending = false;
             self.hide_to_tray(ctx);
@@ -798,26 +804,35 @@ fn set_autostart(_enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn apply_dark_titlebar(frame: &eframe::Frame) {
+fn enforce_frameless_rect(frame: &eframe::Frame, ppp: f32) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOZORDER, WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_MINIMIZEBOX, WS_POPUP,
+        WS_SYSMENU, WS_THICKFRAME,
+    };
     if let Ok(handle) = frame.window_handle() {
         if let RawWindowHandle::Win32(win) = handle.as_raw() {
             let hwnd = win.hwnd.get() as *mut core::ffi::c_void;
-            let dark: i32 = 1;
-            // COLORREF 0x00BBGGRR for #181715 -> 0x00151718
-            let caption: i32 = 0x0015_1718;
             unsafe {
-                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+                // Strip native caption/border styles so winit/DWM cannot shift the client area down
+                // or clip the bottom footer on Windows 10/11.
+                let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+                let strip = WS_CAPTION | WS_THICKFRAME | WS_DLGFRAME | WS_BORDER;
+                let next = (style & !strip) | WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU;
+                if next != style {
+                    SetWindowLongW(hwnd, GWL_STYLE, next as i32);
+                }
+                let w = (625.0 * ppp.max(1.0)).round() as i32;
+                let h = (392.0 * ppp.max(1.0)).round() as i32;
+                SetWindowPos(
                     hwnd,
-                    20,
-                    &dark as *const i32 as *const core::ffi::c_void,
-                    std::mem::size_of::<i32>() as u32,
-                );
-                windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
-                    hwnd,
-                    35,
-                    &caption as *const i32 as *const core::ffi::c_void,
-                    std::mem::size_of::<i32>() as u32,
+                    std::ptr::null_mut(),
+                    0,
+                    0,
+                    w,
+                    h,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
                 );
             }
         }
@@ -825,4 +840,4 @@ fn apply_dark_titlebar(frame: &eframe::Frame) {
 }
 
 #[cfg(not(windows))]
-fn apply_dark_titlebar(_frame: &eframe::Frame) {}
+fn enforce_frameless_rect(_frame: &eframe::Frame, _ppp: f32) {}

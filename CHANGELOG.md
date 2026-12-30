@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Android `More connection options` visibility (`MainActivity.kt`):** Styled the collapsible trigger as a full-width bordered button (`#23211D`, `#3E3A34` border, `#E4DED4` bold text, `▾`/`▴` chevron) so **Bluetooth** & **Direct Keyboard** options are easy to spot and tap.
 - **Android reopen-to-PIN bug (`MainActivity.kt`):** On app launch, only auto-open the last PC URL when a valid paired session cookie is still active (`GET /api/session` returns `paired: true`); otherwise stay on the **Connect** screen and auto-discover PCs.
 - **PIN screen target device & mode label (`static/index.html`, `static/style.css`, `static/app.js`):** Fetches `/api/health` on load and displays `<PC-NAME> · <Mode> · <IP>` (e.g. `OFFICE-PC · Wi-Fi · 192.168.1.33`, `Hotspot`, `USB / Hotspot`) right below **TabKeys** on the PIN screen.
 

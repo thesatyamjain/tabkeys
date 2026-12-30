@@ -508,10 +508,13 @@ class MainActivity : Activity() {
         }
 
         val moreToggle = TextView(this).apply {
-            text = "More connection options"
-            textSize = 12.5f
-            setTextColor(Color.parseColor("#9C9589"))
-            setPadding(0, dp(4), dp(8), dp(4))
+            text = "More connection options  ▾"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#E4DED4"))
+            background = rippled("#23211D", "#3E3A34", 9, "#28FFFFFF")
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
         val modeRow = LinearLayout(this).apply {
@@ -546,7 +549,7 @@ class MainActivity : Activity() {
         moreToggle.setOnClickListener {
             val show = modeRow.visibility != View.VISIBLE
             modeRow.visibility = if (show) View.VISIBLE else View.GONE
-            moreToggle.text = if (show) "Hide extra options" else "More connection options"
+            moreToggle.text = if (show) "Hide connection options  ▴" else "More connection options  ▾"
         }
 
         card.addView(brandRow)
@@ -570,7 +573,7 @@ class MainActivity : Activity() {
         )
         card.addView(
             moreToggle,
-            LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) }
         )
         card.addView(
             modeRow,

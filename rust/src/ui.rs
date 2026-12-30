@@ -704,31 +704,35 @@ impl eframe::App for TabKeysApp {
 
 impl TabKeysApp {
     fn render_welcome_overlay(&mut self, ui: &mut egui::Ui) {
-        ui.centered_and_justified(|ui| {
+        let top_pad = ((ui.available_height() - 248.0) * 0.5).max(8.0);
+        ui.add_space(top_pad);
+        ui.vertical_centered(|ui| {
             egui::Frame::none()
                 .fill(SURFACE)
                 .stroke(Stroke::new(1.0_f32, BORDER))
                 .rounding(Rounding::same(12.0))
-                .inner_margin(egui::Margin::symmetric(28.0, 22.0))
+                .inner_margin(egui::Margin::symmetric(24.0, 18.0))
                 .show(ui, |ui| {
-                    ui.set_width(380.0);
-                    ui.vertical_centered(|ui| {
-                        draw_logo(ui, 42.0, 28.0);
-                        ui.add_space(10.0);
-                        ui.label(RichText::new("Welcome to TabKeys").size(20.0).strong().color(INK));
-                        ui.add_space(4.0);
-                        ui.label(RichText::new("Turn your Android tablet or phone into a low-latency PC keyboard, trackpad & bridge.").size(12.5).color(DIM));
-                        ui.add_space(14.0);
+                    ui.set_width(460.0);
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
+                        draw_logo(ui, 36.0, 24.0);
+                        ui.add_space(8.0);
+                        ui.label(RichText::new("Welcome to TabKeys").size(18.0).strong().color(INK));
+                        ui.add_space(3.0);
+                        ui.label(RichText::new("Turn your Android tablet or phone into a low-latency PC keyboard, trackpad & bridge.").size(11.5).color(DIM));
+                        ui.add_space(12.0);
                     });
-                    for line in [
-                        "1. Pair in seconds — scan the QR code or enter the 6-digit PIN.",
-                        "2. Fast links — USB Tethering, Hotspot, Wi-Fi, or Bluetooth HID for lock-screen PIN.",
-                        "3. Always ready — lives in the Windows tray with silent verified updates.",
-                    ] {
-                        ui.label(RichText::new(line).size(12.0).color(INK_SOFT));
-                        ui.add_space(5.0);
-                    }
-                    ui.add_space(14.0);
+                    ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                        for line in [
+                            "1. Pair in seconds — scan the QR code or enter the 6-digit PIN.",
+                            "2. Fast links — USB Tethering, Hotspot, Wi-Fi, or Bluetooth HID for lock-screen PIN.",
+                            "3. Always ready — lives in the Windows tray with silent verified updates.",
+                        ] {
+                            ui.label(RichText::new(line).size(11.5).color(INK_SOFT));
+                            ui.add_space(4.0);
+                        }
+                    });
+                    ui.add_space(10.0);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui_btn(ui, "Get Started", true, false).clicked() {
                             mark_welcome_seen();

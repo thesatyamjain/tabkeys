@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Windows Welcome screen clipping (`rust/src/ui.rs`):** Replaced `ui.centered_and_justified` (which stretched vertical spacing and clipped step 2–3 and the **Get Started** / **Open Guide** buttons below the footer) with explicit top-down centering and compact card spacing.
+
 ### Changed
 - **Publisher metadata (`installer.iss`, `rust/build.rs`):** Set Windows installer `AppPublisher` and PE `CompanyName` to **The Software Labs**.
 

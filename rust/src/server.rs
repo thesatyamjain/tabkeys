@@ -495,6 +495,56 @@ fn send_response(
     stream.flush()
 }
 
+#[cfg(windows)]
+fn active_app_bucket() -> &'static str {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_null() {
+        return "general";
+    }
+    let mut buf = [0u16; 256];
+    let len = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+    if len <= 0 {
+        return "general";
+    }
+    let t = String::from_utf16_lossy(&buf[..len as usize]).to_ascii_lowercase();
+    if ["visual studio", "cursor", "antigravity", "intellij", "pycharm", "webstorm", "neovim", "sublime text"]
+        .iter()
+        .any(|k| t.contains(k))
+    {
+        "code"
+    } else if ["powershell", "windows terminal", "command prompt", "cmd.exe", "bash", "wsl"]
+        .iter()
+        .any(|k| t.contains(k))
+    {
+        "terminal"
+    } else if ["spotify", "vlc", "media player", "music", "netflix", "youtube"]
+        .iter()
+        .any(|k| t.contains(k))
+    {
+        "media"
+    } else if ["chrome", "edge", "firefox", "brave", "opera", "arc"]
+        .iter()
+        .any(|k| t.contains(k))
+    {
+        "browser"
+    } else if ["file explorer", "explorer"].iter().any(|k| t.contains(k)) {
+        "files"
+    } else if ["word", "excel", "powerpoint", "google docs", "notion", "obsidian", "acrobat"]
+        .iter()
+        .any(|k| t.contains(k))
+    {
+        "office"
+    } else {
+        "general"
+    }
+}
+
+#[cfg(not(windows))]
+fn active_app_bucket() -> &'static str {
+    "general"
+}
+
 fn send_json(
     stream: &mut TcpStream,
     status: u16,
@@ -584,7 +634,12 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                 "/api/session" => {
                     let tok = extract_token(&req.headers);
                     let paired = ctx.auth.is_valid_token(tok.as_deref(), false);
-                    send_json(&mut writer, 200, json!({"ok": true, "paired": paired}), &[], wants_close)
+                    let body = if paired {
+                        json!({"ok": true, "paired": true, "app": active_app_bucket()})
+                    } else {
+                        json!({"ok": true, "paired": false})
+                    };
+                    send_json(&mut writer, 200, body, &[], wants_close)
                 }
                 _ => {
                     let asset_key = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
@@ -893,7 +948,9 @@ fn handle_websocket(mut stream: TcpStream, headers: &HashMap<String, String>, ct
                 }
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(&txt) {
                     if val.get("type").and_then(|t| t.as_str()) == Some("ping") {
-                        let _ = ws.send(Message::Text(json!({"ok": true, "type": "pong"}).to_string()));
+                        let _ = ws.send(Message::Text(
+                            json!({"ok": true, "type": "pong", "app": active_app_bucket()}).to_string(),
+                        ));
                         continue;
                     }
                     match serde_json::from_value::<InputAction>(val) {

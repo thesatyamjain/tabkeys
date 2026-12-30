@@ -77,6 +77,8 @@
   const btnFullscreen = document.getElementById("btn-fullscreen");
   const btnUnpair = document.getElementById("btn-unpair");
   const keysStrip = document.getElementById("keys-strip");
+  const touchbarAppBtn = document.getElementById("touchbar-app");
+  const touchbarMacrosEl = document.getElementById("touchbar-macros");
   const stripBtnText = document.getElementById("strip-btn-text");
   const stripBtnFn = document.getElementById("strip-btn-fn");
   const glideBar = document.getElementById("glide-bar");
@@ -298,6 +300,8 @@
         sessionStorage.removeItem(TOKEN_KEY);
         resetModVisuals();
         showPairScreen("Session ended. Enter the pairing PIN again.");
+      } else if (msg && msg.type === "pong") {
+        if (msg.app) setTouchBarApp(msg.app);
       } else if (msg && msg.type === "error" && msg.error) {
         setStatus(msg.error, "error");
       }
@@ -349,6 +353,7 @@
         state.online = true;
         updateModStatus();
       }
+      if (data.app) setTouchBarApp(data.app);
     } catch {
       state.online = false;
       setStatus("Offline", "error");
@@ -1854,14 +1859,132 @@
 
   fileInput.addEventListener("change", () => uploadFiles(fileInput.files));
 
-  document.querySelectorAll(".macro-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
+  const TOUCHBAR_ORDER = ["general", "browser", "code", "files", "terminal", "media", "office"];
+  const TOUCHBAR_LABELS = {
+    general: "General",
+    browser: "Browser",
+    code: "Code",
+    files: "Files",
+    terminal: "Terminal",
+    media: "Media",
+    office: "Office",
+  };
+  const TOUCHBAR_PROFILES = {
+    general: [
+      ["Undo", "ControlLeft+Z", "Ctrl+Z"],
+      ["Copy", "ControlLeft+C", "Ctrl+C"],
+      ["Cut", "ControlLeft+X", "Ctrl+X"],
+      ["Paste", "ControlLeft+V", "Ctrl+V"],
+      ["Select All", "ControlLeft+A", "Ctrl+A"],
+      ["Alt+Tab", "AltLeft+Tab", "Alt+Tab"],
+      ["Desktop", "MetaLeft+D", "Win+D"],
+    ],
+    browser: [
+      ["Back", "AltLeft+ArrowLeft", "Alt+Left"],
+      ["Fwd", "AltLeft+ArrowRight", "Alt+Right"],
+      ["New Tab", "ControlLeft+T", "Ctrl+T"],
+      ["Close Tab", "ControlLeft+W", "Ctrl+W"],
+      ["Reopen", "ControlLeft+ShiftLeft+T", "Ctrl+Shift+T"],
+      ["Find", "ControlLeft+F", "Ctrl+F"],
+      ["Reload", "ControlLeft+R", "Ctrl+R"],
+    ],
+    code: [
+      ["Palette", "ControlLeft+ShiftLeft+P", "Ctrl+Shift+P"],
+      ["Files", "ControlLeft+P", "Ctrl+P"],
+      ["Find", "ControlLeft+F", "Ctrl+F"],
+      ["Comment", "ControlLeft+Slash", "Ctrl+/"],
+      ["Terminal", "ControlLeft+Backquote", "Ctrl+`"],
+      ["Run", "F5", "F5"],
+      ["Format", "ShiftLeft+AltLeft+F", "Shift+Alt+F"],
+    ],
+    files: [
+      ["Back", "AltLeft+ArrowLeft", "Alt+Left"],
+      ["Up", "AltLeft+ArrowUp", "Alt+Up"],
+      ["New Folder", "ControlLeft+ShiftLeft+N", "Ctrl+Shift+N"],
+      ["Rename", "F2", "F2"],
+      ["Delete", "Delete", "Delete"],
+      ["Copy", "ControlLeft+C", "Ctrl+C"],
+      ["Paste", "ControlLeft+V", "Ctrl+V"],
+    ],
+    terminal: [
+      ["Clear", "ControlLeft+L", "Ctrl+L"],
+      ["Break", "ControlLeft+C", "Ctrl+C"],
+      ["Search", "ControlLeft+R", "Ctrl+R"],
+      ["New Tab", "ControlLeft+ShiftLeft+T", "Ctrl+Shift+T"],
+      ["Close", "ControlLeft+ShiftLeft+W", "Ctrl+Shift+W"],
+      ["Copy", "ControlLeft+ShiftLeft+C", "Ctrl+Shift+C"],
+      ["Paste", "ControlLeft+ShiftLeft+V", "Ctrl+Shift+V"],
+    ],
+    media: [
+      ["Prev", "MediaPrev", "Previous track"],
+      ["Play/Pause", "MediaPlayPause", "Play / Pause"],
+      ["Next", "MediaNext", "Next track"],
+      ["Mute", "VolumeMute", "Mute audio"],
+      ["Vol -", "VolumeDown", "Volume down"],
+      ["Vol +", "VolumeUp", "Volume up"],
+      ["Fullscreen", "F11", "Fullscreen"],
+    ],
+    office: [
+      ["Undo", "ControlLeft+Z", "Ctrl+Z"],
+      ["Bold", "ControlLeft+B", "Ctrl+B"],
+      ["Italic", "ControlLeft+I", "Ctrl+I"],
+      ["Link", "ControlLeft+K", "Ctrl+K"],
+      ["Find", "ControlLeft+F", "Ctrl+F"],
+      ["Save", "ControlLeft+S", "Ctrl+S"],
+      ["Print", "ControlLeft+P", "Ctrl+P"],
+    ],
+  };
+
+  let touchbarApp = "general";
+  let touchbarManual = false;
+
+  function fireMacro(macro) {
+    buzz();
+    const parts = macro.split("+");
+    const code = parts.pop();
+    const mods = parts.map((p) => MOD_BY_CODE[p]).filter(Boolean);
+    sendInput({ type: "key", code, mods });
+  }
+
+  function renderTouchBar(app) {
+    const key = TOUCHBAR_PROFILES[app] ? app : "general";
+    touchbarApp = key;
+    if (touchbarAppBtn) {
+      touchbarAppBtn.textContent = TOUCHBAR_LABELS[key];
+      touchbarAppBtn.classList.toggle("is-context", key !== "general");
+    }
+    if (!touchbarMacrosEl) return;
+    touchbarMacrosEl.replaceChildren();
+    for (const [label, macro, tip] of TOUCHBAR_PROFILES[key]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "macro-btn strip-btn";
+      b.dataset.macro = macro;
+      b.title = tip;
+      b.textContent = label;
+      b.addEventListener("click", () => fireMacro(macro));
+      touchbarMacrosEl.appendChild(b);
+    }
+  }
+
+  function setTouchBarApp(app) {
+    if (touchbarManual) return;
+    const next = TOUCHBAR_PROFILES[app] ? app : "general";
+    if (next !== touchbarApp) renderTouchBar(next);
+  }
+
+  if (touchbarAppBtn) {
+    touchbarAppBtn.addEventListener("click", () => {
       buzz();
-      const parts = btn.dataset.macro.split("+");
-      const code = parts.pop();
-      const mods = parts.map((p) => MOD_BY_CODE[p]).filter(Boolean);
-      sendInput({ type: "key", code, mods });
+      const idx = (TOUCHBAR_ORDER.indexOf(touchbarApp) + 1) % TOUCHBAR_ORDER.length;
+      const next = TOUCHBAR_ORDER[idx];
+      touchbarManual = next !== "general";
+      renderTouchBar(next);
     });
+  }
+
+  document.querySelectorAll(".macro-btn").forEach((btn) => {
+    btn.addEventListener("click", () => fireMacro(btn.dataset.macro));
   });
 
   document.querySelectorAll(".mouse-btn").forEach((btn) => {

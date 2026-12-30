@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Context-aware Touch Bar (`rust/src/server.rs`, `static/index.html`, `static/style.css`, `static/app.js`):** Upgraded the docked `#keys-strip` into a MacBook-style Touch Bar with 7 app profiles (**General**, **Browser**, **Code**, **Files**, **Terminal**, **Media**, **Office**). The Windows host reports only a safe app category bucket via `GetForegroundWindow()` on authenticated `/api/session` and WebSocket `pong` responses (never raw window titles/URLs), and tapping the context pill cycles profiles manually.
 - **Trackpad tap-and-hold drag (`static/app.js`, `rust/src/input_win.rs`, `legacy-python/input_win.py`, `legacy-python/server.py`):** Added `mouse_down` and `mouse_up` input actions (with automatic mouse-button release in `release_all()` so disconnect never leaves the left button stuck) and a `220 ms` hold-to-drag gesture on the trackpad for dragging windows and selecting text.
 - **Hold-to-repeat on letter keys with Glide enabled (`static/app.js`):** Holding a stationary `A–Z` key for `340 ms` now repeats it every `48 ms` even while Glide mode is on; moving past the key boundary cancels repeat and glides normally.
 

@@ -936,6 +936,20 @@ button:focus-visible, input:focus-visible {
   color: var(--ink-dim);
 }
 
+.strip-app {
+  color: var(--ink-dim);
+  border-color: var(--border);
+  background: transparent;
+  padding: 0 9px;
+  font-weight: 600;
+}
+
+.strip-app.is-context {
+  color: var(--accent-text);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
 .strip-toggle[aria-pressed="true"] {
   background: var(--accent-soft);
   border-color: var(--accent);

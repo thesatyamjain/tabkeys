@@ -67,6 +67,10 @@
   const btnFrow = document.getElementById("btn-frow");
   const btnHaptic = document.getElementById("btn-haptic");
   const btnUnlock = document.getElementById("btn-unlock");
+  const btnGuide = document.getElementById("btn-guide");
+  const btnPairGuide = document.getElementById("btn-pair-guide");
+  const guideModal = document.getElementById("guide-modal");
+  const btnGuideClose = document.getElementById("btn-guide-close");
   const btnFullscreen = document.getElementById("btn-fullscreen");
   const btnUnpair = document.getElementById("btn-unpair");
   const keysStrip = document.getElementById("keys-strip");
@@ -1550,6 +1554,25 @@
     buzz();
     releaseAll();
     closeOptionsMenu();
+  });
+
+  const openGuide = () => {
+    closeOptionsMenu();
+    if (guideModal) guideModal.hidden = false;
+  };
+  const closeGuide = () => {
+    if (guideModal) guideModal.hidden = true;
+  };
+  if (btnGuide) btnGuide.addEventListener("click", openGuide);
+  if (btnPairGuide) btnPairGuide.addEventListener("click", openGuide);
+  if (btnGuideClose) btnGuideClose.addEventListener("click", closeGuide);
+  if (guideModal) {
+    guideModal.addEventListener("click", (e) => {
+      if (e.target === guideModal) closeGuide();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && guideModal && !guideModal.hidden) closeGuide();
   });
 
   const isNativeOrStandalone =

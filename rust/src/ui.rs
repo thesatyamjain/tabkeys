@@ -60,6 +60,7 @@ pub struct TabKeysApp {
     ota: Arc<Mutex<OtaState>>,
     dark_caption_applied: bool,
     minimized_pending: bool,
+    show_guide: bool,
     quitting: bool,
     last_tooltip: String,
     tray: TrayHandle,
@@ -95,6 +96,7 @@ impl TabKeysApp {
             ota: Arc::new(Mutex::new(OtaState::Idle)),
             dark_caption_applied: false,
             minimized_pending: start_minimized,
+            show_guide: false,
             quitting: false,
             last_tooltip: String::new(),
             tray,
@@ -453,7 +455,7 @@ impl eframe::App for TabKeysApp {
                     ui.label(RichText::new(format!("v{APP_VERSION}")).font(FontId::monospace(10.5)).color(MUTED));
 
                     // Make the empty middle area drag the window
-                    let right_reserved = 216.0;
+                    let right_reserved = 268.0;
                     let drag_w = (ui.available_width() - right_reserved).max(20.0);
                     let (_drag_rect, drag_resp) = ui.allocate_exact_size(Vec2::new(drag_w, 34.0), Sense::click_and_drag());
                     if drag_resp.drag_started_by(egui::PointerButton::Primary) {
@@ -487,7 +489,11 @@ impl eframe::App for TabKeysApp {
 
                         ui.add_space(4.0);
                         if ui_btn(ui, "Update", false, true).clicked() {
+                            self.show_guide = false;
                             self.start_update_check();
+                        }
+                        if ui_btn(ui, "Guide", false, true).clicked() {
+                            self.show_guide = !self.show_guide;
                         }
                         if ui_btn(ui, "Refresh", false, true).clicked() {
                             self.refresh_network();
@@ -541,6 +547,12 @@ impl eframe::App for TabKeysApp {
                 .frame(egui::Frame::none().fill(BG))
                 .show(ctx, |ui| {
                     self.render_ota_overlay(ui, ota_snapshot);
+                });
+        } else if self.show_guide {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(20.0, 14.0)))
+                .show(ctx, |ui| {
+                    self.render_guide_overlay(ui);
                 });
         } else {
             // Fixed-width Left QR Stage so vertical_centered never steals right-deck space.
@@ -673,6 +685,73 @@ impl eframe::App for TabKeysApp {
 }
 
 impl TabKeysApp {
+    fn render_guide_overlay(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("TabKeys Complete Guide").size(16.0).strong().color(INK));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui_btn(ui, "Close", false, false).clicked() {
+                    self.show_guide = false;
+                }
+            });
+        });
+        ui.add_space(8.0);
+        let section = |ui: &mut egui::Ui, heading: &str, lines: &[&str]| {
+            egui::Frame::none()
+                .fill(SURFACE)
+                .stroke(Stroke::new(1.0, BORDER))
+                .rounding(Rounding::same(8.0))
+                .inner_margin(egui::Margin::symmetric(12.0, 9.0))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(heading).size(13.0).strong().color(ACCENT_TEXT));
+                    ui.add_space(3.0);
+                    for l in lines {
+                        ui.label(RichText::new(*l).size(11.8).color(INK_SOFT));
+                    }
+                });
+            ui.add_space(7.0);
+        };
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            section(ui, "1. Quick Start & Pairing", &[
+                "- Open TabKeys on Android/tablet and scan the QR code on the left.",
+                "- Or tap the detected PC and enter the 6-digit PIN (auto-pairs after 6 digits).",
+                "- Click the QR code or Copy URL anytime to copy the auto-pair link.",
+                "- Click New PIN to rotate the PIN and sign out old tablet sessions.",
+            ]);
+            section(ui, "2. Networks (Fastest & Most Stable First)", &[
+                "1. USB Tethering (~1-3 ms) — rock solid desk setup, also charges tablet.",
+                "2. PC Mobile Hotspot (~3-8 ms) — direct Wi-Fi, bypasses router load.",
+                "3. Home Wi-Fi 5 GHz (~5-15 ms) — best everyday wireless connection.",
+                "4. Bluetooth HID (~8-20 ms) — lock-screen PIN mode (no PC app needed).",
+                "5. Bluetooth RFCOMM / Tethering (~15-40 ms) — backup when offline.",
+                "- TabKeys auto-sorts USB > Hotspot > Wi-Fi > LAN > Bluetooth. Click Refresh after plugging USB or enabling hotspot.",
+            ]);
+            section(ui, "3. Lock Screen PIN (Bluetooth HID)", &[
+                "- Pair tablet & PC once in Windows Bluetooth settings.",
+                "- In TabKeys Android, open Bluetooth picker -> pick PC -> HID Keyboard (Lock Screen · No PIN).",
+                "- Wait for 'HID Lock-Screen Ready', lock Windows (Win+L), and type your PIN on Num or Keys tab.",
+            ]);
+            section(ui, "4. Modes & Features", &[
+                "- Keys: Full keyboard, quick-action strip (Undo/Copy/Cut/Paste/Select All/Alt+Tab/Desktop), glide typing, Text/dictation bar, Fn row.",
+                "- Trackpad: 1-finger move/tap click, 2-finger scroll & right-click, mouse buttons.",
+                "- Numpad: Numbers, navigation, volume & media play/pause.",
+                "- Vibe: App profiles for vibe-coding prompts, AI shortcuts & coding symbols.",
+                "- Send: Paste text (50,000 chars) or send photos/videos/files (up to 200 MB) straight to received\\ and Windows clipboard (Ctrl+V).",
+            ]);
+            section(ui, "5. Tray, Auto-Start & Updates", &[
+                "- Closing (X) or Hide minimizes to the Windows system tray.",
+                "- Single left-click or right-click the tray icon for Show, Copy PIN, New PIN, Open Received Folder, Check for Updates, or Quit.",
+                "- Toggle 'Start with Windows' in the bottom footer to launch minimized at sign-in.",
+                "- Click Update to download & verify SHA-256 updates silently from GitHub Releases.",
+            ]);
+            section(ui, "6. Troubleshooting", &[
+                "- Stuck Shift/Ctrl/Alt/Win? Use Options -> Unlock stuck keys on tablet.",
+                "- Can't connect? Confirm both devices share the same network and click Refresh.",
+                "- Bluetooth HID blocked error? That tablet's OS disables BluetoothHidDevice; use Windows lock-screen On-Screen Keyboard instead.",
+            ]);
+        });
+    }
+
     fn render_ota_overlay(&mut self, ui: &mut egui::Ui, state: OtaState) {
         let (accent, tint, border, title, detail, progress, primary, secondary) = match state {
             OtaState::Checking => (ACCENT_TEXT, ACCENT_TINT, BORDER, "Checking for Updates".to_string(), "Contacting GitHub Releases...".to_string(), None, None, None),

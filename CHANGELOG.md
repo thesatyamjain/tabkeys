@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.19] - 2026-12-30
+
+### Added
+- **Complete in-app Guide in both Windows and Android/Web apps (`rust/src/ui.rs`, `static/index.html`, `static/style.css`, `static/app.js`):**
+  - Windows PC: **Guide** button in the top bar opens a scrollable overlay covering Quick Start, all 5 networks ranked by latency, Lock Screen Bluetooth HID steps, modes & shortcuts, system tray/auto-start/OTA updates, and troubleshooting.
+  - Android / Web: **Guide** item in **Options** and **Setup & Lock Screen Guide** link on the PIN pairing screen open a themed modal (`Esc` / backdrop click to close).
+
 ## [0.7.18] - 2026-12-30
 
 ### Changed

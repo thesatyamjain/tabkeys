@@ -8,6 +8,7 @@
   <a href="https://github.com/thesatyamjain/tabkeys/releases/latest"><img src="https://img.shields.io/github/v/release/thesatyamjain/tabkeys?style=flat-square&color=e05a2b" alt="Latest Release" /></a>
   <a href="https://github.com/thesatyamjain/tabkeys/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/thesatyamjain/tabkeys/build.yml?style=flat-square&label=build" alt="Build Standalone Apps" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Android%207%2B-262420?style=flat-square" alt="Platform" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4cd964?style=flat-square" alt="MIT License" /></a>
 </p>
 
 Turn any Android tablet or phone screen into a low-latency wireless keyboard, trackpad, numpad, and clipboard bridge for your Windows PC — over **USB-C tethering**, **PC Mobile Hotspot**, **Wi-Fi**, **Bluetooth HID** (works on the Windows lock screen), or **Bluetooth RFCOMM**.
@@ -167,3 +168,7 @@ All environment variables are optional. See [`.env.example`](.env.example):
 ## Changelog
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full release history.
+
+## License
+
+Released under the [MIT License](LICENSE).

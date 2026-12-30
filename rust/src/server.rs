@@ -2,7 +2,7 @@ use crate::auth::AuthState;
 use crate::input_win::{validate_action, InputAction, InputController};
 use crate::version::{APP_VERSION, COOKIE_NAME, DISCOVERY_MAGIC, DISCOVERY_PORT};
 use rust_embed::Embed;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -618,6 +618,7 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                 let _ = send_json(&mut writer, 403, json!({"ok": false, "error": "Origin mismatch"}), &[], true);
                 break;
             }
+            #[allow(unused_assignments)]
             let mut body_consumed = false;
             let has_pending_body = content_length(&req.headers).unwrap_or(0) > 0;
             let close_after = |consumed: bool| wants_close || (has_pending_body && !consumed);

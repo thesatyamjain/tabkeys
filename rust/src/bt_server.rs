@@ -191,7 +191,6 @@ mod win {
                     Some("unpair") => {
                         ctx.controller.release_all();
                         ctx.auth.revoke(token.as_deref());
-                        token = None;
                         let _ = send_json(conn, json!({"ok": true}));
                         unsafe { closesocket(conn) };
                         return;

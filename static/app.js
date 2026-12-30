@@ -69,6 +69,9 @@
   const btnUnlock = document.getElementById("btn-unlock");
   const btnGuide = document.getElementById("btn-guide");
   const btnPairGuide = document.getElementById("btn-pair-guide");
+  const welcomeModal = document.getElementById("welcome-modal");
+  const btnWelcomeStart = document.getElementById("btn-welcome-start");
+  const btnWelcomeGuide = document.getElementById("btn-welcome-guide");
   const guideModal = document.getElementById("guide-modal");
   const btnGuideClose = document.getElementById("btn-guide-close");
   const btnFullscreen = document.getElementById("btn-fullscreen");
@@ -1574,6 +1577,18 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && guideModal && !guideModal.hidden) closeGuide();
   });
+
+  const WELCOME_KEY = "tabkeys_welcomed";
+  const dismissWelcome = (thenOpenGuide = false) => {
+    localStorage.setItem(WELCOME_KEY, "1");
+    if (welcomeModal) welcomeModal.hidden = true;
+    if (thenOpenGuide) openGuide();
+  };
+  if (welcomeModal && localStorage.getItem(WELCOME_KEY) !== "1") {
+    welcomeModal.hidden = false;
+  }
+  if (btnWelcomeStart) btnWelcomeStart.addEventListener("click", () => dismissWelcome(false));
+  if (btnWelcomeGuide) btnWelcomeGuide.addEventListener("click", () => dismissWelcome(true));
 
   const isNativeOrStandalone =
     /\bwv\b/i.test(navigator.userAgent) ||

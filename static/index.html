@@ -277,6 +277,33 @@
     </section>
   </div>
 
+  <div id="welcome-modal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
+    <div class="guide-card welcome-card">
+      <div class="welcome-top">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 24" width="44" height="30" fill="none">
+            <rect x="1" y="1" width="34" height="22" rx="4" fill="currentColor" opacity="0.14" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="5" y="6" width="5" height="4" rx="1" fill="currentColor"/>
+            <rect x="12" y="6" width="5" height="4" rx="1" fill="currentColor"/>
+            <rect x="19" y="6" width="12" height="4" rx="1" fill="#e05a2b"/>
+            <rect x="5" y="13" width="26" height="5" rx="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <h2 id="welcome-title" class="welcome-title">Welcome to TabKeys</h2>
+        <p class="welcome-sub">Turn this screen into a low-latency wireless keyboard, trackpad, numpad &amp; clipboard bridge for your PC.</p>
+      </div>
+      <ul class="welcome-list">
+        <li><strong>Instant pairing:</strong> scan the QR code on PC or enter the 6-digit PIN.</li>
+        <li><strong>5 transports:</strong> USB Tethering, Hotspot, Wi-Fi, <strong>Bluetooth HID</strong> for the Windows lock screen, and RFCOMM.</li>
+        <li><strong>All-in-one deck:</strong> glide typing, Vibe coding profiles, text &amp; media send up to 200 MB.</li>
+      </ul>
+      <div class="welcome-actions">
+        <button id="btn-welcome-guide" type="button" class="tool-btn">Read Guide</button>
+        <button id="btn-welcome-start" type="button" class="btn-send">Get Started</button>
+      </div>
+    </div>
+  </div>
+
   <div id="guide-modal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
     <div class="guide-card">
       <div class="guide-head">

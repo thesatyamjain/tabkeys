@@ -61,6 +61,7 @@ pub struct TabKeysApp {
     dark_caption_applied: bool,
     minimized_pending: bool,
     show_guide: bool,
+    show_welcome: bool,
     quitting: bool,
     last_tooltip: String,
     tray: TrayHandle,
@@ -97,6 +98,7 @@ impl TabKeysApp {
             dark_caption_applied: false,
             minimized_pending: start_minimized,
             show_guide: false,
+            show_welcome: !start_minimized && !has_seen_welcome(),
             quitting: false,
             last_tooltip: String::new(),
             tray,
@@ -548,6 +550,12 @@ impl eframe::App for TabKeysApp {
                 .show(ctx, |ui| {
                     self.render_ota_overlay(ui, ota_snapshot);
                 });
+        } else if self.show_welcome {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(BG))
+                .show(ctx, |ui| {
+                    self.render_welcome_overlay(ui);
+                });
         } else if self.show_guide {
             egui::CentralPanel::default()
                 .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(20.0, 14.0)))
@@ -685,6 +693,47 @@ impl eframe::App for TabKeysApp {
 }
 
 impl TabKeysApp {
+    fn render_welcome_overlay(&mut self, ui: &mut egui::Ui) {
+        ui.centered_and_justified(|ui| {
+            egui::Frame::none()
+                .fill(SURFACE)
+                .stroke(Stroke::new(1.0, BORDER))
+                .rounding(Rounding::same(12.0))
+                .inner_margin(egui::Margin::symmetric(28.0, 22.0))
+                .show(ui, |ui| {
+                    ui.set_width(380.0);
+                    ui.vertical_centered(|ui| {
+                        draw_logo(ui, 42.0, 28.0);
+                        ui.add_space(10.0);
+                        ui.label(RichText::new("Welcome to TabKeys").size(20.0).strong().color(INK));
+                        ui.add_space(4.0);
+                        ui.label(RichText::new("Turn your Android tablet or phone into a low-latency PC keyboard, trackpad & bridge.").size(12.5).color(DIM));
+                        ui.add_space(14.0);
+                    });
+                    for line in [
+                        "1. Pair in seconds — scan the QR code or enter the 6-digit PIN.",
+                        "2. Fast links — USB Tethering, Hotspot, Wi-Fi, or Bluetooth HID for lock-screen PIN.",
+                        "3. Always ready — lives in the Windows tray with silent verified updates.",
+                    ] {
+                        ui.label(RichText::new(line).size(12.0).color(INK_SOFT));
+                        ui.add_space(5.0);
+                    }
+                    ui.add_space(14.0);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui_btn(ui, "Get Started", true, false).clicked() {
+                            mark_welcome_seen();
+                            self.show_welcome = false;
+                        }
+                        if ui_btn(ui, "Open Guide", false, false).clicked() {
+                            mark_welcome_seen();
+                            self.show_welcome = false;
+                            self.show_guide = true;
+                        }
+                    });
+                });
+        });
+    }
+
     fn render_guide_overlay(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("TabKeys Complete Guide").size(16.0).strong().color(INK));
@@ -851,6 +900,29 @@ impl TabKeysApp {
                     });
                 });
         });
+    }
+}
+
+#[cfg(windows)]
+fn welcome_flag_path() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("TabKeys").join("welcomed"))
+}
+
+#[cfg(not(windows))]
+fn welcome_flag_path() -> Option<PathBuf> {
+    None
+}
+
+fn has_seen_welcome() -> bool {
+    welcome_flag_path().map(|p| p.exists()).unwrap_or(true)
+}
+
+fn mark_welcome_seen() {
+    if let Some(p) = welcome_flag_path() {
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(p, "1");
     }
 }
 

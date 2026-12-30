@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.20] - 2026-12-30
+
+### Added
+- **First-launch Welcome screen in both Windows and Android/Web apps (`rust/src/ui.rs`, `static/index.html`, `static/style.css`, `static/app.js`):**
+  - Windows PC: Shows once on first launch (persisted at `%LOCALAPPDATA%\TabKeys\welcomed`, skipped on `--minimized` auto-start) with **Get Started** and **Open Guide**.
+  - Android / Web: Shows once on first launch (`localStorage` `tabkeys_welcomed`) with **Get Started** and **Read Guide**.
+
 ## [0.7.19] - 2026-12-30
 
 ### Added

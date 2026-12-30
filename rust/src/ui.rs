@@ -569,16 +569,16 @@ impl eframe::App for TabKeysApp {
                 .exact_width(260.0)
                 .resizable(false)
                 .show_separator_line(true)
-                .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(20.0, 22.0)))
+                .frame(egui::Frame::none().fill(STAGE_BG).inner_margin(egui::Margin::symmetric(20.0, 26.0)))
                 .show(ctx, |ui| {
                     ui.style_mut().visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
                     ui.vertical_centered(|ui| {
                         let bracket = if connected { OK } else { ACCENT };
-                        if self.draw_qr(ui, 212.0, bracket).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        if self.draw_qr(ui, 200.0, bracket).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                             self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
                         }
                         ui.add_space(10.0);
-                        if ui.add(egui::Label::new(RichText::new(&plain_url).font(FontId::monospace(12.5)).strong().color(INK)).sense(Sense::click())).clicked() {
+                        if ui.add(egui::Label::new(RichText::new(&plain_url).font(FontId::monospace(12.0)).strong().color(INK)).sense(Sense::click())).clicked() {
                             self.copy_text(&full_url, "Link copied", "Auto-pair URL on clipboard");
                         }
                         ui.add_space(2.0);
@@ -588,7 +588,7 @@ impl eframe::App for TabKeysApp {
 
             // Right Control Deck fills exact remaining 365px.
             egui::CentralPanel::default()
-                .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(24.0, 24.0)))
+                .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(22.0, 26.0)))
                 .show(ctx, |ui| {
                             let (dot, title, sub, sub_col) = if let Some((ft, fs, _)) = &self.flash {
                                 (OK, ft.clone(), fs.clone(), OK)
@@ -654,7 +654,7 @@ impl eframe::App for TabKeysApp {
                                                     let label = self.endpoints[i].label.clone();
                                                     let btn = egui::Button::new(
                                                         RichText::new(&label)
-                                                            .size(12.0)
+                                                            .size(11.5)
                                                             .strong()
                                                             .color(if active { INK } else { DIM }),
                                                     )
@@ -769,7 +769,7 @@ impl TabKeysApp {
                     ui.label(RichText::new(heading).size(13.0).strong().color(ACCENT_TEXT));
                     ui.add_space(3.0);
                     for l in lines {
-                        ui.label(RichText::new(*l).size(11.8).color(INK_SOFT));
+                        ui.add(egui::Label::new(RichText::new(*l).size(11.5).color(INK_SOFT)).wrap());
                     }
                 });
             ui.add_space(7.0);

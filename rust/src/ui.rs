@@ -829,15 +829,21 @@ impl TabKeysApp {
             OtaState::Idle => return,
         };
 
-        ui.centered_and_justified(|ui| {
+        let has_buttons = primary.is_some() || secondary.is_some();
+        let est_h = 158.0
+            + if progress.is_some() { 24.0 } else { 0.0 }
+            + if has_buttons { 48.0 } else { 0.0 };
+        let top_pad = ((ui.available_height() - est_h) * 0.5).max(8.0);
+        ui.add_space(top_pad);
+        ui.vertical_centered(|ui| {
             egui::Frame::none()
                 .fill(SURFACE)
                 .stroke(Stroke::new(1.0_f32, border))
                 .rounding(Rounding::same(12.0))
-                .inner_margin(egui::Margin::symmetric(28.0, 24.0))
+                .inner_margin(egui::Margin::symmetric(28.0, 22.0))
                 .show(ui, |ui| {
                     ui.set_width(312.0);
-                    ui.vertical_centered(|ui| {
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                         let (gr, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
                         let p = ui.painter();
                         p.circle(gr.center(), 24.0, tint, Stroke::new(2.0_f32, accent));

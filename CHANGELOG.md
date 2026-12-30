@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **Windows OTA overlay vertical stretching (`rust/src/ui.rs`):** Replaced the last `ui.centered_and_justified` call in `render_ota_overlay` with explicit height-aware vertical centering so **Up to Date**, **Update Available**, **Checking**, **Downloading**, **Installing**, and **Error** cards hug their content cleanly instead of stretching to the full panel height.
+
 ## [0.7.24] - 2026-12-30
 
 ### Fixed

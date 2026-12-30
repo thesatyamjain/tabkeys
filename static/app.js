@@ -662,6 +662,47 @@
     return true;
   }
 
+  const HINGLISH_SHORTCUTS = {
+    nhi: "nahi",
+    bht: "bahut",
+    kch: "kuch",
+    mtlb: "matlab",
+    mjhe: "mujhe",
+    tjh: "tujhe",
+    smjh: "samajh",
+    kro: "karo",
+    krna: "karna",
+    rha: "raha",
+    rhi: "rahi",
+    rhe: "rahe",
+    gya: "gaya",
+    gyi: "gayi",
+    gye: "gaye",
+    thk: "thik",
+    jld: "jaldi",
+    zyda: "zyada",
+    lkn: "lekin",
+    bta: "bata",
+    pta: "pata",
+    btao: "batao",
+    skta: "sakta",
+    skti: "sakti",
+    chhiye: "chahiye",
+    dkn: "dekhna",
+    yr: "yaar",
+    hn: "haan",
+    fr: "phir",
+    sb: "sab",
+    bt: "baat",
+    jb: "jab",
+    tb: "tab",
+    kb: "kab",
+    tm: "tum",
+    hm: "hum",
+    plz: "please",
+    sr: "sorry",
+  };
+
   function getPrefixSuggestions(prefix, limit = 3) {
     const words = window.TABKEYS_WORDS;
     if (!words || prefix.length < 2) return [];
@@ -669,6 +710,12 @@
     const seen = new Set();
     const exact = [];
     const fuzzy = [];
+
+    const shortcut = HINGLISH_SHORTCUTS[low];
+    if (shortcut) {
+      seen.add(shortcut);
+      exact.push({ w: shortcut, score: 1e9, replace: true });
+    }
 
     for (let rank = 0; rank < words.length; rank += 1) {
       const w = words[rank];
@@ -686,7 +733,7 @@
     const out = exact.slice(0, limit);
 
     if (out.length < limit && low.length >= 3) {
-      for (let rank = 0; rank < Math.min(words.length, 2500); rank += 1) {
+      for (let rank = 0; rank < Math.min(words.length, 3500); rank += 1) {
         const w = words[rank];
         if (seen.has(w) || w === low) continue;
         if (isOneEditOrSwap(low, w)) {

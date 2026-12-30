@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **Hinglish suggestions & glide vocabulary (`static/words.js`, `static/app.js`):** Added ~190 everyday Hinglish words to `words.js` (usable in autocomplete, typo correction, and glide typing), added `HINGLISH_SHORTCUTS` SMS expansions (`nhi` → `nahi`, `bht` → `bahut`, `mtlb` → `matlab`, `kch` → `kuch`, `smjh` → `samajh`, `kro` → `karo`, `krna` → `karna`, `rha` → `raha`, etc.), and widened the fuzzy-search scan window (`2500 → 3500`) so Hinglish typo fixes are always included.
 - **Improved suggestion & glide ranking (`static/app.js`, `static/glide.js`):** Added personal `localStorage` word-frequency learning (`tabkeys_word_freq`, capped at 300 words), length-aware prefix ranking, 1-edit/transposition typo fallback (e.g. `teh` → `the`, auto-replaces via Backspaces), and tightened `matchGlide` endpoint/length weights with personal frequency boost.
 
 ## [0.7.25] - 2026-12-30

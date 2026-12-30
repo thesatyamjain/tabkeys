@@ -234,7 +234,25 @@
     "winter wipe wire wisdom wise wish wit witch with within without wolf woman wonder " +
     "wood wool word work worker world worry worse worst worth would wound wrap wrist " +
     "write writer wrong yard yarn yeah year yell yellow yes yet yield yogurt young your " +
-    "youth zebra zero zip zone zoom"
+    "youth zebra zero zip zone zoom " +
+    // Common everyday Hinglish vocabulary (typing, typo correction, and glide)
+    "kya hai hain nahi nhi haan haa acha accha bhai yaar dost sir ji namaste shukriya dhanyavaad " +
+    "main mein mera meri mere hum humara tum tumhara aap aapka tera teri tere unka unki apna apni " +
+    "kar karle karna karo kar raha rahi rahe raho hoga hogi honge hua hui hue tha thi the ho " +
+    "abhi aaj kal parso subah shaam raat din waqt time baad pehle jab tab kab kahan kaise kyun " +
+    "kisko kiska kisne kaun kuch koi sab sabhi bahut thoda zyada kam bilkul zaroor shayad " +
+    "lekin magar par aur phir fir bhi to toh hi sirf bas ya warna kyunki isliye matlab " +
+    "samajh samjha samjho bata batao pata dekh dekho dekha sun suno suna bol bolo bola " +
+    "chalo chal chale aao aaja aana jao jana gaya gayi gaye ruko rukna lena dena dedo lelo " +
+    "thik theek sahi galat mast badhiya zabardast badiya bekaar mushkil aasan zaroori jaldi " +
+    "kaam ghar bahar andar upar neeche paas door saath akele jagah shehar rasta gadi " +
+    "khana paani chai coffee nashta dawai neend thakan garmi sardi baarish mausam " +
+    "paisa paise kharcha bill payment bhej bhejo bhejna mil milna mila mile milega phone " +
+    "baat baatein problem tension chinta fikr madad help dhyaan khayal yaad bhool maafi sorry " +
+    "pyar dosti family mummy papa didi bhaiya behen beta beti shaadi party khushi gussa " +
+    "sakna sakta sakti sakte chahiye lagna lagta lagti laga lagi milta milti banta banti " +
+    "rakho rakhna kholo kholna band chhodo chhodna pakdo btao pta smjh mjhe tujhe tumhe " +
+    "unhe isse usse yahan wahan kyon kidhar idhar udhar aise waise jaise vaise"
   ).split(/\s+/);
 
   // Deduplicate while preserving frequency order.

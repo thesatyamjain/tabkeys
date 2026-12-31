@@ -7,6 +7,7 @@
 
 ### Fixed
 - **PC App Switcher (`rust/src/server.rs`, `static/app.js`):** Added Win32 `AttachThreadInput` + `BringWindowToTop` + `VK_MENU` fallback in `focus_window_by_hwnd()` so switching apps actually steals focus from Windows' tray foreground lock; skipped cloaked (`DWMWA_CLOAKED`) and owned popup windows in `list_open_windows()` (raised cap to 24); surfaced error status when `/api/focus` fails.
+- **Keyboard touch logic (`static/app.js`):** Added `20px` gap-snap targeting so taps between keys aren't dropped; required `moved > 14` before starting a glide so thumb roll on narrow key edges stays a crisp tap; captured glide pointers on `#view-keys` so dragging outside the keyboard never leaves a stuck trail; cleared dangling `repeatDelay`/`repeatTimer` on `pointercancel` for `pendingTaps`; invalidated `keyRectCache` on `buildKeyboard()`.
 
 ## [0.7.32] - 2026-12-31
 

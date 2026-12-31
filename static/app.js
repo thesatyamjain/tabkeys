@@ -1608,10 +1608,58 @@
     }
     viewNum.append(navCol, padCol);
     ensureGlideCanvas();
+    invalidateKeyRects();
     syncModButtons();
   }
 
+  function findNearestKeyInGrid(x, y) {
+    let best = null;
+    let bestDist = 20;
+    const keys = viewKeys.querySelectorAll(".key[data-code]:not(.key-gap)");
+    for (const el of keys) {
+      let r = keyRectCache.get(el);
+      if (!r) {
+        r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        keyRectCache.set(el, r);
+      }
+      const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      const d = Math.hypot(dx, dy);
+      if (d < bestDist) {
+        bestDist = d;
+        best = el;
+      }
+    }
+    return best;
+  }
+
   function setupGlideListeners() {
+    // Eliminate dead gaps between keys by snapping gap taps to the closest key within 20px.
+    viewKeys.addEventListener("pointerdown", (e) => {
+      if (e.target !== viewKeys && !e.target.classList?.contains("kb-row")) return;
+      const nearest = findNearestKeyInGrid(e.clientX, e.clientY);
+      if (!nearest) return;
+      e.preventDefault();
+      const code = nearest.dataset.code;
+      if (!code) return;
+      flushPendingTaps();
+      nearest.classList.add("is-down");
+      buzz();
+      setTimeout(() => nearest.classList.remove("is-down"), 85);
+      const mod = MOD_BY_CODE[code];
+      if (mod) {
+        handleModifierTap(mod);
+        return;
+      }
+      const label = nearest.dataset.alpha === "1"
+        ? (state.mods.shift !== "off" || state.caps ? code.slice(-1).toUpperCase() : code.slice(-1).toLowerCase())
+        : "";
+      if (label) showKeyPop(nearest, label);
+      fireKey(code);
+      if (label) hideKeyPop(65);
+    });
+
     viewKeys.addEventListener("pointermove", (e) => {
       if (!activeGlide || e.pointerId !== activeGlide.pointerId) return;
       const px = e.clientX - activeGlide.rect.left;
@@ -1622,8 +1670,11 @@
         const leftKey =
           e.clientX < sr.left || e.clientX > sr.right || e.clientY < sr.top || e.clientY > sr.bottom;
         const moved = Math.hypot(e.clientX - activeGlide.startX, e.clientY - activeGlide.startY);
-        if (leftKey || moved > 18) {
+        if (moved > 14 && (leftKey || moved > 22)) {
           activeGlide.gliding = true;
+          try {
+            viewKeys.setPointerCapture?.(e.pointerId);
+          } catch {}
           if (activeGlide.repeatDelay) {
             clearTimeout(activeGlide.repeatDelay);
             activeGlide.repeatDelay = null;
@@ -1696,7 +1747,19 @@
 
     viewKeys.addEventListener("pointerup", endGlide);
     viewKeys.addEventListener("pointercancel", (e) => {
-      pendingTaps.delete(e.pointerId);
+      const pending = pendingTaps.get(e.pointerId);
+      if (pending) {
+        if (pending.repeatDelay) {
+          clearTimeout(pending.repeatDelay);
+          pending.repeatDelay = null;
+        }
+        if (pending.repeatTimer) {
+          clearInterval(pending.repeatTimer);
+          pending.repeatTimer = null;
+        }
+        pending.startEl.classList.remove("is-down");
+        pendingTaps.delete(e.pointerId);
+      }
       hideKeyPop();
       if (!activeGlide || e.pointerId !== activeGlide.pointerId) return;
       if (activeGlide.repeatDelay) {

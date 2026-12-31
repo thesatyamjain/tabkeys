@@ -105,9 +105,10 @@ class MainActivity : Activity() {
         fun setBrightness(level: Float) {
             val safe = if (level < 0f) -1f else level.coerceIn(0.05f, 1.0f)
             view.post {
-                val lp = window.attributes
+                val act = view.context as? android.app.Activity ?: return@post
+                val lp = act.window.attributes
                 lp.screenBrightness = safe
-                window.attributes = lp
+                act.window.attributes = lp
             }
         }
     }

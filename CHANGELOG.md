@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.36] - 2026-12-31
+
 ### Fixed
 - **Keyboard accidental double/triple key repeats (`static/app.js`):** Raised `REPEAT_DELAY_MS` from `340 ms` → `520 ms` and `REPEAT_INTERVAL_MS` from `48 ms` → `65 ms` so slightly lingering thumbs stop auto-repeating; added a `40 ms` same-key bounce guard in `fireKey()` (safe for fast double letters); marked `entry.released = true` on `pointerup`/`pointercancel` so queued repeat timers never fire post-release; tightened gap-snap radius from `20px` → `10px` and skipped gap-snap during an active glide.
 

@@ -15,24 +15,24 @@ Turn any Android tablet or phone screen into a low-latency wireless keyboard, tr
 
 ---
 
-## Downloads (`v0.7.35`)
+## Downloads (`v0.7.36`)
 
 Download from **[GitHub Releases](https://github.com/thesatyamjain/tabkeys/releases/latest)**:
 
 | Asset | Size | Description |
 |---|---|---|
-| **`TabKeys-Setup-v0.7.35.exe`** | `4.05 MB` | **Recommended Windows installer** — native single-binary Rust host (`eframe`/`egui`), frameless window, direct Win32 tray, auto-start, silent SHA-256 OTA updates |
-| **`TabKeys-v0.7.35.exe`** | `4.81 MB` | Portable native Rust Windows app (zero install, zero Python/WebView2) |
-| **`TabKeys-v0.7.35.apk`** | `2.09 MB` | Signed release Android APK (adaptive icon, QR scanner, offline cached web UI, **Bluetooth HID Lock Screen**, Native Keyboard & RFCOMM, in-app OTA) |
-| **`TabKeys-legacy-python-v0.7.35.exe`** | `12.70 MB` | Legacy portable Python fallback host (stdlib + Tkinter) |
+| **`TabKeys-Setup-v0.7.36.exe`** | `4.05 MB` | **Recommended Windows installer** — native single-binary Rust host (`eframe`/`egui`), frameless window, direct Win32 tray, auto-start, silent SHA-256 OTA updates |
+| **`TabKeys-v0.7.36.exe`** | `4.81 MB` | Portable native Rust Windows app (zero install, zero Python/WebView2) |
+| **`TabKeys-v0.7.36.apk`** | `2.09 MB` | Signed release Android APK (adaptive icon, QR scanner, offline cached web UI, **Bluetooth HID Lock Screen**, Native Keyboard & RFCOMM, in-app OTA) |
+| **`TabKeys-legacy-python-v0.7.36.exe`** | `12.70 MB` | Legacy portable Python fallback host (stdlib + Tkinter) |
 
 ---
 
 ## Quick Start
 
 ### Windows PC + Android (Normal Use)
-1. Install and launch **`TabKeys-Setup-v0.7.35.exe`** on Windows.
-2. Install **`TabKeys-v0.7.35.apk`** on your Android tablet or phone (or open the URL shown under the QR code in any browser on the same network).
+1. Install and launch **`TabKeys-Setup-v0.7.36.exe`** on Windows.
+2. Install **`TabKeys-v0.7.36.apk`** on your Android tablet or phone (or open the URL shown under the QR code in any browser on the same network).
 3. Scan the QR code — or tap the detected PC and enter the 6-digit PIN shown on Windows (auto-pairs after digit 6).
 
 ### Windows Lock Screen PIN (Bluetooth HID)
@@ -126,7 +126,7 @@ cargo test
 cargo build --release
 
 # Windows installer (from repo root)
-iscc /DMyAppVersion=0.7.35 installer.iss
+iscc /DMyAppVersion=0.7.36 installer.iss
 
 # Android release APK
 cd android

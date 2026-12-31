@@ -1,4 +1,4 @@
-pub const APP_VERSION: &str = "0.7.35";
+pub const APP_VERSION: &str = "0.7.36";
 pub const GITHUB_REPO: &str = "thesatyamjain/tabkeys";
 pub const RELEASES_API_URL: &str = "https://api.github.com/repos/thesatyamjain/tabkeys/releases/latest";
 pub const RELEASES_PAGE_URL: &str = "https://github.com/thesatyamjain/tabkeys/releases/latest";

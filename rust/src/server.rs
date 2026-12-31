@@ -673,6 +673,142 @@ fn focus_window_by_hwnd(_target: isize) -> bool {
 }
 
 #[cfg(windows)]
+fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Foundation::{CloseHandle, HWND};
+    use windows_sys::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
+        SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows_sys::Win32::UI::Shell::ExtractIconExW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DestroyIcon, DrawIconEx, GetClassLongPtrW, GetWindowThreadProcessId,
+        SendMessageTimeoutW, DI_NORMAL, GCLP_HICON, GCLP_HICONSM, HICON, ICON_BIG, ICON_SMALL,
+        ICON_SMALL2, SMTO_ABORTIFHUNG, WM_GETICON,
+    };
+
+    const SIZE: i32 = 32;
+    let hwnd = target as HWND;
+    let mut owned_icon: HICON = std::ptr::null_mut();
+
+    let mut hicon: HICON = unsafe {
+        let mut out: usize = 0;
+        let try_msg = |kind: usize, out: &mut usize| -> HICON {
+            *out = 0;
+            let ok = SendMessageTimeoutW(hwnd, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG, 80, out);
+            if ok != 0 && *out != 0 { *out as HICON } else { std::ptr::null_mut() }
+        };
+        let mut h = try_msg(ICON_BIG as usize, &mut out);
+        if h.is_null() { h = try_msg(ICON_SMALL2 as usize, &mut out); }
+        if h.is_null() { h = try_msg(ICON_SMALL as usize, &mut out); }
+        if h.is_null() { h = GetClassLongPtrW(hwnd, GCLP_HICON) as HICON; }
+        if h.is_null() { h = GetClassLongPtrW(hwnd, GCLP_HICONSM) as HICON; }
+        h
+    };
+
+    if hicon.is_null() {
+        unsafe {
+            let mut pid: u32 = 0;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid != 0 {
+                let proc_h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+                if !proc_h.is_null() {
+                    let mut buf = [0u16; 512];
+                    let mut len = buf.len() as u32;
+                    let ok = QueryFullProcessImageNameW(proc_h, 0, buf.as_mut_ptr(), &mut len);
+                    CloseHandle(proc_h);
+                    if ok != 0 && len > 0 {
+                        let mut large: HICON = std::ptr::null_mut();
+                        let mut small: HICON = std::ptr::null_mut();
+                        let count = ExtractIconExW(buf.as_ptr(), 0, &mut large, &mut small, 1);
+                        if count > 0 {
+                            if !large.is_null() {
+                                if !small.is_null() { DestroyIcon(small); }
+                                hicon = large;
+                                owned_icon = large;
+                            } else if !small.is_null() {
+                                hicon = small;
+                                owned_icon = small;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if hicon.is_null() {
+        return None;
+    }
+
+    let bmp = unsafe {
+        let screen_dc = GetDC(std::ptr::null_mut());
+        let mem_dc = CreateCompatibleDC(screen_dc);
+        let mut bmi: BITMAPINFO = std::mem::zeroed();
+        bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biWidth = SIZE;
+        bmi.bmiHeader.biHeight = -SIZE; // top-down
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+        let dib = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+        let mut out = None;
+        if !dib.is_null() && !bits.is_null() {
+            let old = SelectObject(mem_dc, dib as _);
+            let px_bytes = (SIZE * SIZE * 4) as usize;
+            std::ptr::write_bytes(bits as *mut u8, 0, px_bytes);
+            if DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0 {
+                let slice = std::slice::from_raw_parts(bits as *const u8, px_bytes);
+                let mut has_alpha = false;
+                for px in slice.chunks_exact(4) {
+                    if px[3] != 0 { has_alpha = true; break; }
+                }
+                let file_size = (14 + 40 + px_bytes) as u32;
+                let mut v = Vec::with_capacity(file_size as usize);
+                // BITMAPFILEHEADER
+                v.extend_from_slice(b"BM");
+                v.extend_from_slice(&file_size.to_le_bytes());
+                v.extend_from_slice(&0u32.to_le_bytes());
+                v.extend_from_slice(&(54u32).to_le_bytes());
+                // BITMAPINFOHEADER
+                v.extend_from_slice(&40u32.to_le_bytes());
+                v.extend_from_slice(&SIZE.to_le_bytes());
+                v.extend_from_slice(&(-SIZE).to_le_bytes());
+                v.extend_from_slice(&1u16.to_le_bytes());
+                v.extend_from_slice(&32u16.to_le_bytes());
+                v.extend_from_slice(&0u32.to_le_bytes());
+                v.extend_from_slice(&(px_bytes as u32).to_le_bytes());
+                v.extend_from_slice(&[0u8; 16]);
+                if has_alpha {
+                    v.extend_from_slice(slice);
+                } else {
+                    for px in slice.chunks_exact(4) {
+                        let a = if px[0] != 0 || px[1] != 0 || px[2] != 0 { 255u8 } else { 0u8 };
+                        v.extend_from_slice(&[px[0], px[1], px[2], a]);
+                    }
+                }
+                out = Some(v);
+            }
+            SelectObject(mem_dc, old);
+            DeleteObject(dib as _);
+        }
+        if !mem_dc.is_null() { DeleteDC(mem_dc); }
+        ReleaseDC(std::ptr::null_mut(), screen_dc);
+        if !owned_icon.is_null() { DestroyIcon(owned_icon); }
+        out
+    };
+    bmp
+}
+
+#[cfg(not(windows))]
+fn window_icon_bmp(_target: isize) -> Option<Vec<u8>> {
+    None
+}
+
+#[cfg(windows)]
 fn active_vibe_bucket() -> &'static str {
     let Some(t) = foreground_title_lower() else {
         return "";
@@ -837,6 +973,31 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                             })
                             .collect();
                         send_json(&mut writer, 200, json!({"ok": true, "windows": list}), &[], wants_close)
+                    }
+                }
+                "/api/window-icon" => {
+                    let tok = extract_token(&req.headers);
+                    if !ctx.auth.is_valid_token(tok.as_deref(), true) {
+                        send_json(&mut writer, 401, json!({"ok": false, "error": "Pairing required"}), &[], wants_close)
+                    } else {
+                        let hwnd = req
+                            .target
+                            .split_once('?')
+                            .and_then(|(_, q)| q.split('&').find_map(|p| p.strip_prefix("hwnd=")))
+                            .and_then(|s| s.parse::<isize>().ok());
+                        let valid = hwnd.filter(|h| list_open_windows().iter().any(|(w, _, _)| w == h));
+                        match valid.and_then(window_icon_bmp) {
+                            Some(bmp) => send_response(
+                                &mut writer,
+                                200,
+                                "OK",
+                                "image/bmp",
+                                &bmp,
+                                &[("Cache-Control", "private, max-age=120")],
+                                wants_close,
+                            ),
+                            None => send_json(&mut writer, 404, json!({"ok": false, "error": "No icon"}), &[], wants_close),
+                        }
                     }
                 }
                 "/api/session" => {

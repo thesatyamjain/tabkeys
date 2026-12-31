@@ -2258,7 +2258,7 @@
     { re: /figma|photoshop|affinity|blender|canva/i, bg: "#3d2230", fg: "#f9a8d4", d: "M12 3l8 4.5v9L12 21l-8-4.5v-9z" },
   ];
 
-  function makeAppIconBadge(title) {
+  function makeAppIconBadge(title, hwnd) {
     const badge = document.createElement("span");
     badge.className = "app-row-icon";
     badge.setAttribute("aria-hidden", "true");
@@ -2283,6 +2283,22 @@
       const ch = (String(title || "?").trim().replace(/^[^a-zA-Z0-9]+/, "")[0] || "A").toUpperCase();
       badge.textContent = ch;
     }
+    if (hwnd != null) {
+      const img = document.createElement("img");
+      img.className = "app-row-img";
+      img.alt = "";
+      img.decoding = "async";
+      img.src = `/api/window-icon?hwnd=${encodeURIComponent(String(hwnd))}`;
+      img.addEventListener("load", () => {
+        badge.classList.add("has-img");
+        badge.style.background = "transparent";
+        badge.replaceChildren(img);
+      });
+      img.addEventListener("error", () => {
+        img.remove();
+      });
+      badge.appendChild(img);
+    }
     return badge;
   }
 
@@ -2290,7 +2306,7 @@
         const row = document.createElement("button");
         row.type = "button";
         row.className = "app-row" + (w.active ? " is-active" : "");
-        const icon = makeAppIconBadge(w.title);
+        const icon = makeAppIconBadge(w.title, w.hwnd);
         const dot = document.createElement("span");
         dot.className = "app-row-dot";
         dot.setAttribute("aria-hidden", "true");

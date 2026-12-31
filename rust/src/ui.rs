@@ -891,7 +891,28 @@ impl TabKeysApp {
 
                         if primary.is_some() || secondary.is_some() {
                             ui.add_space(18.0);
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let sec_w = if let Some((sl, _)) = secondary {
+                                (sl.len() as f32 * 7.2 + 24.0).max(60.0)
+                            } else {
+                                0.0
+                            };
+                            let pri_w = if let Some((pl, _)) = primary {
+                                (pl.len() as f32 * 7.2 + 26.0).max(64.0)
+                            } else {
+                                0.0
+                            };
+                            let gap = if primary.is_some() && secondary.is_some() { 10.0 } else { 0.0 };
+                            let side = ((ui.available_width() - (sec_w + gap + pri_w)) * 0.5).max(0.0);
+                            ui.horizontal(|ui| {
+                                ui.add_space(side);
+                                if let Some((slabel, _)) = secondary {
+                                    if ui_btn(ui, slabel, false, false).clicked() {
+                                        *self.ota.lock().unwrap() = OtaState::Idle;
+                                    }
+                                    if primary.is_some() {
+                                        ui.add_space(gap);
+                                    }
+                                }
                                 if let Some((plabel, action)) = primary {
                                     if ui_btn(ui, plabel, true, false).clicked() {
                                         let snap = self.ota.lock().unwrap().clone();
@@ -922,11 +943,6 @@ impl TabKeysApp {
                                             }
                                             _ => self.start_update_check(),
                                         }
-                                    }
-                                }
-                                if let Some((slabel, _)) = secondary {
-                                    if ui_btn(ui, slabel, false, false).clicked() {
-                                        *self.ota.lock().unwrap() = OtaState::Idle;
                                     }
                                 }
                             });

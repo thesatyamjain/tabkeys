@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Windows Update card button alignment (`rust/src/ui.rs`):** Centered the secondary/primary action buttons (`Later` + `Install Update`, `Close` + `Retry`, `Done`) horizontally inside the OTA overlay card instead of pushing them to the right edge.
+
 ## [0.7.33] - 2026-12-31
 
 ### Added

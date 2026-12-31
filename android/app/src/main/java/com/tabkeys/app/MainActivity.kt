@@ -105,7 +105,6 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor = Color.parseColor("#1C1B19")
         window.navigationBarColor = Color.parseColor("#1C1B19")
 
@@ -1125,12 +1124,14 @@ class MainActivity : Activity() {
         prefs.edit().putString(KEY_URL, baseUrl).apply()
         connectPanel.visibility = View.GONE
         webView.visibility = View.VISIBLE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         webView.loadUrl(candidate)
         enableImmersive()
     }
 
     private fun showConnect(message: String? = null) {
         webView.visibility = View.GONE
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         connectPanel.visibility = View.VISIBLE
         if (message != null) {
             errorText.text = message

@@ -9,6 +9,10 @@
 - **Windows PC Hide / close-to-tray button (`rust/src/tray.rs`, `rust/src/ui.rs`):** Added direct Win32 `ShowWindow(hwnd, SW_HIDE)` inside `TrayHandle::hide_main_window()` called from `hide_to_tray()` so hiding the frameless `WS_POPUP` window always removes it cleanly from the screen and taskbar.
 
 ### Changed
+- **Battery optimizations (`MainActivity.kt`, `static/app.js`, `rust/src/ui.rs`):**
+  - Android: only enables `FLAG_KEEP_SCREEN_ON` while actively connected in WebView (cleared on the Connect screen so idle tablets/phones can sleep normally).
+  - Tablet/Web: adaptive heartbeat backs off from `4 s` to `15 s` after `60 s` without touch input (cuts idle Wi-Fi radio wakeups by ~3.7×).
+  - Windows PC: relaxed idle repaint from `500 ms` to `2000 ms` (4× fewer idle wakeups; stays `500 ms` during flashes/OTA).
 - **Cleaner Touch Bar & keyboard typography (`static/index.html`, `static/app.js`, `static/style.css`):**
   - Removed the duplicate **`Fn row`** button from the Touch Bar (the keyboard's bottom-left **`fn`** key and **Options → Fn row** remain).
   - Made Touch Bar buttons with inline SVG icons clean **icon-only** buttons (`34px` square, `aria-label` + `title` preserved).

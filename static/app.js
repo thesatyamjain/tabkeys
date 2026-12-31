@@ -436,9 +436,22 @@
     }
   }
 
+  let lastUserActivityMs = Date.now();
+  let lastHeartbeatMs = 0;
+
+  document.addEventListener("pointerdown", () => {
+    lastUserActivityMs = Date.now();
+  }, { passive: true });
+
   function startHeartbeat() {
     stopHeartbeat();
-    heartbeatTimer = setInterval(pingSession, 4000);
+    heartbeatTimer = setInterval(() => {
+      const now = Date.now();
+      const idle = now - lastUserActivityMs > 60_000;
+      if (idle && now - lastHeartbeatMs < 15_000) return;
+      lastHeartbeatMs = now;
+      pingSession();
+    }, 4000);
   }
 
   function stopHeartbeat() {

@@ -412,7 +412,10 @@ impl eframe::App for TabKeysApp {
                 }
             }
         }
-        ctx.request_repaint_after(Duration::from_millis(500));
+        let has_flash = self.flash.is_some();
+        let ota_busy = matches!(*self.ota.lock().unwrap(), OtaState::Checking | OtaState::Downloading { .. } | OtaState::Installing);
+        let repaint_ms = if has_flash || ota_busy { 500 } else { 2000 };
+        ctx.request_repaint_after(Duration::from_millis(repaint_ms));
 
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = BG;

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.35] - 2026-12-31
+
 ### Added
 - **Optional Three.js 3D Keycap Showcase (`static/vendor/three.min.js`, `static/showcase3d.js`, `static/index.html`, `static/app.js`, `static/style.css`):** Added **Options → 3D Showcase** modal using offline-bundled Three.js `0.149.0` (MIT), lazy-loaded only when opened and paused completely when closed for zero battery/typing overhead. Drag to orbit, tap 3D keycaps to press them, and switch live between all 7 keycap styles.
 

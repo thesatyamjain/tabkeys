@@ -1744,7 +1744,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val APP_VERSION = "0.7.34"
+        private const val APP_VERSION = "0.7.35"
         private const val MAX_UPDATE_BYTES = 100L * 1024L * 1024L
         private const val DISCOVERY_PORT = 8766
         private const val DISCOVERY_MAGIC = "TABKEYS_DISCOVER_V1"

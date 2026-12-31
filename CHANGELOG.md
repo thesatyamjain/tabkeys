@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **Keyboard accessibility, Escape handling & themed scrollbars (`static/app.js`, `static/style.css`):** Added global `Escape` dismissal with focus restoration for **Switch PC App** and **3D Showcase** modals, `ArrowUp`/`ArrowDown`/`Home`/`End` keyboard navigation inside **Options**, extended `:focus-visible` outlines to textareas/links, and added subtle warm-graphite custom scrollbars (`scrollbar-width: thin`).
 - **Grouped & scrollable Options menu (`static/index.html`, `static/style.css`):** Organized **Options** into **Typing**, **Appearance**, and **Tools** sections with muted labels, added `max-height: min(76vh, 460px)` scroll containment for short/landscape screens, soft tinted value chips (`Keycap style`, `Brightness`), and subtle chevrons on modal openers (**3D Showcase**, **Guide**).
 
 ## [0.7.37] - 2026-12-31

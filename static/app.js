@@ -2204,9 +2204,34 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !optionsMenu.hidden) {
-      closeOptionsMenu();
-      btnMenu.focus();
+    if (e.key === "Escape") {
+      if (showcase3dModal && !showcase3dModal.hidden) {
+        closeShowcase3d();
+        btnMenu?.focus();
+        return;
+      }
+      if (appsModal && !appsModal.hidden) {
+        closeAppsModal();
+        stripBtnApps?.focus();
+        return;
+      }
+      if (!optionsMenu.hidden) {
+        closeOptionsMenu();
+        btnMenu.focus();
+      }
+      return;
+    }
+    if (!optionsMenu.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End")) {
+      const items = [...optionsMenu.querySelectorAll(".menu-item:not(:disabled)")];
+      if (!items.length) return;
+      e.preventDefault();
+      const idx = items.indexOf(document.activeElement);
+      const next =
+        e.key === "Home" ? 0
+        : e.key === "End" ? items.length - 1
+        : e.key === "ArrowDown" ? (idx + 1) % items.length
+        : (idx - 1 + items.length) % items.length;
+      items[next].focus();
     }
   });
 

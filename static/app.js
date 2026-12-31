@@ -6,7 +6,6 @@
   const HAPTIC_KEY = "tabkeys_haptic";
   const GLIDE_KEY = "tabkeys_glide";
   const SUGGEST_KEY = "tabkeys_suggest";
-  const AUTOPAIR_KEY = "tabkeys_autopair";
   const PHOTO_KEY = "tabkeys_photo";
   const VIBE_PROFILE_KEY = "tabkeys_vibe_profile";
 
@@ -16,7 +15,6 @@
     haptic: localStorage.getItem(HAPTIC_KEY) !== "0",
     glide: localStorage.getItem(GLIDE_KEY) !== "0",
     suggest: localStorage.getItem(SUGGEST_KEY) !== "0",
-    autoPair: localStorage.getItem(AUTOPAIR_KEY) !== "0",
     photo: localStorage.getItem(PHOTO_KEY) === "1",
     vibeProfile: localStorage.getItem(VIBE_PROFILE_KEY) || "cursor",
     caps: false,
@@ -63,7 +61,6 @@
   const btnTextBar = document.getElementById("btn-text-bar");
   const btnGlide = document.getElementById("btn-glide");
   const btnSuggest = document.getElementById("btn-suggest");
-  const btnAutopair = document.getElementById("btn-autopair");
   const btnPhoto = document.getElementById("btn-photo");
   const btnKbStyle = document.getElementById("btn-kb-style");
   const kbStyleLabel = document.getElementById("kb-style-label");
@@ -105,7 +102,6 @@
   const vibePromptInput = document.getElementById("vibe-prompt-input");
   const vibeNlBtn = document.getElementById("vibe-nl-btn");
   const vibeActionsEl = document.getElementById("vibe-actions");
-  const vibeSymbolsEl = document.getElementById("vibe-symbols");
   const vibePromptsEl = document.getElementById("vibe-prompts");
   const vibeNavEl = document.getElementById("vibe-nav");
   const trackpadSurface = document.getElementById("trackpad-surface");
@@ -2485,13 +2481,6 @@
     });
   }
 
-  setToggleState(btnAutopair, state.autoPair);
-  btnAutopair.addEventListener("click", () => {
-    state.autoPair = !state.autoPair;
-    localStorage.setItem(AUTOPAIR_KEY, state.autoPair ? "1" : "0");
-    setToggleState(btnAutopair, state.autoPair);
-  });
-
   setToggleState(btnFrow, state.showFrow);
   btnFrow.addEventListener("click", toggleFnRow);
 
@@ -3069,27 +3058,6 @@
     },
   };
 
-  const VIBE_SYMBOLS = [
-    { text: "{}", cursorBack: true },
-    { text: "[]", cursorBack: true },
-    { text: "()", cursorBack: true },
-    { text: '""', cursorBack: true },
-    { text: "''", cursorBack: true },
-    { text: "``", cursorBack: true },
-    { text: "=>" },
-    { text: "->" },
-    { text: "===" },
-    { text: "!=" },
-    { text: "&&" },
-    { text: "||" },
-    { text: "// " },
-    { text: ";" },
-    { text: "$" },
-    { text: "~" },
-    { text: "|" },
-    { text: "\\" },
-  ];
-
   function renderVibeProfile() {
     const profile = VIBE_PROFILES[state.vibeProfile] || VIBE_PROFILES.cursor;
     vibeProfilesEl.querySelectorAll(".vibe-prof-btn").forEach((b) => {
@@ -3194,27 +3162,6 @@
     syncAutoBtn();
 
     renderVibeProfile();
-
-    vibeSymbolsEl.replaceChildren();
-    for (const sym of VIBE_SYMBOLS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "key vibe-sym";
-      btn.textContent = sym.text.trim();
-      btn.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        btn.classList.add("is-down");
-        buzz();
-        sendInput({ type: "text", text: sym.text });
-        if (sym.cursorBack && state.autoPair) {
-          sendInput({ type: "key", code: "ArrowLeft", mods: [] });
-        }
-      });
-      const up = () => btn.classList.remove("is-down");
-      btn.addEventListener("pointerup", up);
-      btn.addEventListener("pointercancel", up);
-      vibeSymbolsEl.appendChild(btn);
-    }
 
     vibeNavEl.replaceChildren();
     const navDefs = [

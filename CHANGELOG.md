@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Removed
+- **Vibe symbol pairs & Smart pair cursor (`static/index.html`, `static/app.js`, `static/style.css`):** Removed the raw coding symbol row (`{} [] () "" '' ...`) from the **Vibe** tab and the **Smart pair cursor** toggle from **Options** so Vibe focuses purely on prompts, AI shortcuts, and navigation.
+
 ### Fixed
 - **Caps Lock LED & sub-legend contrast on custom keycap styles (`static/style.css`):** Scoped dish sheen `::before` with `:not(.key-caps)` so the glowing green **Caps Lock** LED is no longer overridden in custom themes; fixed `.key-sub` (`opt`/`cmd`) contrast on dark/colored modifiers (**Retro**, **Mecha**, **Card**); added subtle press-travel dish dimming, desktop hover lift, and `6px` row spacing so molded skirts breathe cleanly.
 

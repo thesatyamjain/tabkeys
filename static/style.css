@@ -1778,21 +1778,6 @@ button:focus-visible, input:focus-visible {
   font-size: clamp(8.5px, 0.9vw, 10px);
 }
 
-.vibe-symbols {
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: var(--gap);
-  flex-shrink: 0;
-  padding-bottom: 3px;
-}
-
-.vibe-sym {
-  min-height: 34px;
-  font-family: var(--font-mono);
-  font-size: clamp(11.5px, 1.35vw, 14.5px);
-  padding: 3px 2px;
-}
-
 .vibe-prompts {
   display: flex;
   gap: 6px;
@@ -1839,9 +1824,6 @@ button:focus-visible, input:focus-visible {
     min-height: 34px;
     padding: 3px 2px;
   }
-  .vibe-sym {
-    min-height: 30px;
-  }
   .vibe-nav {
     height: 36px;
   }
@@ -1858,9 +1840,6 @@ button:focus-visible, input:focus-visible {
 @media (max-width: 720px) {
   .vibe-actions {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .vibe-symbols {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .mode-btn {
     padding: 6px 7px;

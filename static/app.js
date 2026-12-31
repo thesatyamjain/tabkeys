@@ -680,8 +680,10 @@
 
   function handleModifierTap(mod) {
     const now = performance.now();
+    const dt = now - state.lastModTap[mod];
+    if (dt < 45) return; // ignore ghost touch bounce so Ctrl/Shift/Alt/Win never accidentally lock
     const current = state.mods[mod];
-    const isDouble = now - state.lastModTap[mod] < DOUBLE_TAP_MS;
+    const isDouble = dt < DOUBLE_TAP_MS;
     state.lastModTap[mod] = now;
 
     if (current === "off") {

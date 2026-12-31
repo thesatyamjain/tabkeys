@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Modifier ghost-bounce lock guard (`static/app.js`):** Added a `45 ms` debounce guard in `handleModifierTap()` so rapid WebView touch bounces never accidentally double-tap/lock `Ctrl`, `Shift`, `Alt`, or `Win`.
 - **Eliminated accidental letter repeats (`static/app.js`):** Disabled hold-to-repeat on letter/punctuation keys (matching Gboard/iPadOS touch keyboards) so lingering thumbs never produce `ffix`/`kkkeybord`/`aauto`/`rreal`. Only `Backspace`, `Delete`, `Space`, and Arrow keys repeat when held (`500 ms` delay / `65 ms` interval).
 
 ### Changed

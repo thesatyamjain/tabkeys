@@ -2562,23 +2562,73 @@ html[data-realism="photo"] .trackpad-surface {
 
 /* ---------- Custom Keycap Styles (Options -> Keycap style) ---------- */
 
-/* 1. Retro Colorblock (off-white tray, teal, royal blue, amber, crimson) */
+/* Shared sculpted PBT keycap geometry when a custom style is active */
+html[data-kb-style] #view-keys {
+  padding: 12px;
+  border-radius: 14px;
+  border-width: 2px;
+  border-style: solid;
+}
+html[data-kb-style] #view-keys .key {
+  border-radius: 7px;
+  border-width: 1px;
+  border-style: solid;
+  position: relative;
+  overflow: hidden;
+  transition: transform 70ms ease-out, box-shadow 70ms ease-out;
+}
+/* Sculpted cylindrical/spherical top dish sheen */
+html[data-kb-style] #view-keys .key::before {
+  content: "";
+  position: absolute;
+  inset: 2px 3px 5px 3px;
+  border-radius: 5px;
+  background: radial-gradient(ellipse 90% 70% at 50% 35%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.0) 68%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18), inset 0 -1px 2px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+/* Keep F/J homing bars crisp above the dish sheen */
+html[data-kb-style] #view-keys .key[data-code="F"]::after,
+html[data-kb-style] #view-keys .key[data-code="J"]::after {
+  opacity: 0.9;
+  z-index: 2;
+}
+html[data-kb-style] #view-keys .key.is-down {
+  transform: translateY(3px);
+}
+html[data-kb-style] #view-keys .key.key-half.is-down {
+  transform: translateY(2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-kb-style] #view-keys .key {
+    transition: none;
+  }
+}
+
+/* 1. Retro Colorblock — off-white bezel, chunky sculpted skirt, teal/blue/amber/crimson */
 html[data-kb-style="retro"] #view-keys {
-  background: linear-gradient(180deg, #eae9e2 0%, #dfddd4 100%);
-  border-color: #c8c6bc;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.16), 0 10px 24px rgba(0, 0, 0, 0.25);
+  background:
+    linear-gradient(180deg, #eae9e1 0%, #dedcd2 100%);
+  border-color: #c6c4b9;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.08),
+    0 12px 28px rgba(0, 0, 0, 0.28);
 }
 html[data-kb-style="retro"] #view-keys .key {
-  background: linear-gradient(180deg, #1d549d 0%, #15407b 100%);
-  color: #f4f7fb;
-  border-color: #0e2c57;
-  box-shadow: 0 3px 0 #0d274d, inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, #1e58a6 0%, #143d78 100%);
+  color: #f6f9fd;
+  border-color: #0d2b57;
+  box-shadow:
+    0 4px 0 #0c264c,
+    0 5px 7px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.22);
 }
 html[data-kb-style="retro"] #view-keys .key.is-down {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #0d274d;
+  box-shadow: 0 1px 0 #0c264c, inset 0 2px 3px rgba(0, 0, 0, 0.25);
 }
-html[data-kb-style="retro"] #view-keys .key-sub { color: rgba(244, 247, 251, 0.78); }
+html[data-kb-style="retro"] #view-keys .key-sub { color: rgba(246, 249, 253, 0.82); }
 html[data-kb-style="retro"] #view-keys :is(
   [data-code="F1"], [data-code="F2"], [data-code="F3"], [data-code="F4"],
   [data-code="Backquote"], [data-code="1"], [data-code="2"], [data-code="3"], [data-code="4"], [data-code="5"],
@@ -2586,9 +2636,13 @@ html[data-kb-style="retro"] #view-keys :is(
   [data-code="Minus"], [data-code="Equal"], [data-code="O"], [data-code="P"],
   [data-code="K"], [data-code="L"], [data-code="M"], [data-code="Space"], [data-code="PrintScreen"]
 ) {
-  background: linear-gradient(180deg, #2d7d96 0%, #206075 100%);
-  border-color: #164453;
-  box-shadow: 0 3px 0 #133b49, inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, #3288a3 0%, #1e5d73 100%);
+  border-color: #144050;
+  box-shadow:
+    0 4px 0 #123745,
+    0 5px 7px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.2);
 }
 html[data-kb-style="retro"] #view-keys :is(
   [data-code="Escape"], [data-code="Backspace"], [data-code="Backslash"], [data-code="Enter"], [data-code="ShiftRight"],
@@ -2596,10 +2650,14 @@ html[data-kb-style="retro"] #view-keys :is(
   [data-code="E"], [data-code="R"], [data-code="T"], [data-code="F"], [data-code="G"], [data-code="H"],
   [data-code="V"], [data-code="B"], [data-code="N"]
 ) {
-  background: linear-gradient(180deg, #f3a62e 0%, #d88318 100%);
-  color: #1c150b;
-  border-color: #9e5a08;
-  box-shadow: 0 3px 0 #8a4f07, inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, #f6ad36 0%, #d98216 100%);
+  color: #1e1508;
+  border-color: #9e5807;
+  box-shadow:
+    0 4px 0 #8a4c06,
+    0 5px 7px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -2px 3px rgba(138, 76, 6, 0.22);
 }
 html[data-kb-style="retro"] #view-keys :is(
   [data-code="F9"], [data-code="F10"], [data-code="F11"], [data-code="F12"], [data-code="Delete"],
@@ -2607,193 +2665,356 @@ html[data-kb-style="retro"] #view-keys :is(
   [data-code="A"], [data-code="S"], [data-code="D"], [data-code="J"],
   [data-code="ArrowLeft"], [data-code="ArrowUp"], [data-code="ArrowDown"], [data-code="ArrowRight"]
 ) {
-  background: linear-gradient(180deg, #e03c31 0%, #ba251b 100%);
-  color: #fff6f5;
-  border-color: #821710;
-  box-shadow: 0 3px 0 #70140e, inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, #e64135 0%, #b92318 100%);
+  color: #fff7f6;
+  border-color: #7d150e;
+  box-shadow:
+    0 4px 0 #6d120c,
+    0 5px 7px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.2);
+}
+/* Subtle recessed inner rim on Spacebar */
+html[data-kb-style="retro"] #view-keys [data-code="Space"]::before {
+  inset: 3px 8px 6px 8px;
 }
 
-/* 2. Mono Slate (anodized silver tray, crisp light gray caps, vermilion Esc & arrows) */
+/* 2. Mono Slate — anodized silver bezel, low-profile concave pebble caps, vermilion Esc & arrows */
 html[data-kb-style="mono"] #view-keys {
-  background: linear-gradient(180deg, #b8b8b4 0%, #9f9f9a 100%);
-  border-color: #878782;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.2), 0 10px 24px rgba(0, 0, 0, 0.28);
+  background:
+    linear-gradient(180deg, #c2c3bf 0%, #a5a6a2 100%);
+  border-color: #848580;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.16),
+    0 14px 30px rgba(0, 0, 0, 0.3);
 }
 html[data-kb-style="mono"] #view-keys .key {
-  background: linear-gradient(180deg, #f3f3f1 0%, #dfdfdc 100%);
-  color: #252523;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #f7f7f5 0%, #e1e1dd 100%);
+  color: #2c2c29;
   border-color: #c2c2bd;
-  box-shadow: 0 3px 0 #ababa6, inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 3px 0 #9f9f99,
+    0 4px 6px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 #ffffff,
+    inset 0 -2px 4px rgba(0, 0, 0, 0.08);
+}
+html[data-kb-style="mono"] #view-keys .key::before {
+  inset: 3px 4px 6px 4px;
+  border-radius: 7px;
+  background: radial-gradient(ellipse 85% 65% at 50% 45%, rgba(0, 0, 0, 0.04) 0%, rgba(255, 255, 255, 0.55) 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 html[data-kb-style="mono"] #view-keys .key-mod,
 html[data-kb-style="mono"] #view-keys .key-fn {
-  background: linear-gradient(180deg, #e7e7e4 0%, #d4d4cf 100%);
+  background: linear-gradient(180deg, #ecece9 0%, #d4d4cf 100%);
 }
-html[data-kb-style="mono"] #view-keys .key-sub { color: #64645f; }
+html[data-kb-style="mono"] #view-keys .key-sub { color: #676761; }
 html[data-kb-style="mono"] #view-keys :is(
   [data-code="Escape"], [data-code="ArrowLeft"], [data-code="ArrowUp"], [data-code="ArrowDown"], [data-code="ArrowRight"]
 ) {
-  background: linear-gradient(180deg, #ea5d2c 0%, #c94418 100%);
+  background: linear-gradient(180deg, #ef6230 0%, #c84214 100%);
   color: #fff8f5;
-  border-color: #8c2b0b;
-  box-shadow: 0 3px 0 #7b2509, inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  border-color: #8f2a08;
+  box-shadow:
+    0 3px 0 #752206,
+    0 4px 6px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.16);
+}
+html[data-kb-style="mono"] #view-keys :is(
+  [data-code="Escape"], [data-code="ArrowLeft"], [data-code="ArrowUp"], [data-code="ArrowDown"], [data-code="ArrowRight"]
+)::before {
+  background: radial-gradient(ellipse 85% 65% at 50% 40%, rgba(255, 255, 255, 0.18) 0%, transparent 72%);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2);
 }
 html[data-kb-style="mono"] #view-keys .key.is-down {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #8d8d88;
+  box-shadow: 0 1px 0 #8c8c86, inset 0 2px 3px rgba(0, 0, 0, 0.14);
 }
 
-/* 3. Mecha RX-93 (white frame & alphas, royal blue mods, yellow F5-F8/Caps/Space, red Enter/Win/arrows) */
+/* 3. Mecha RX-93 — white chassis & sculpted caps, royal blue mods, yellow accent row, shield Enter */
 html[data-kb-style="mecha"] #view-keys {
-  background: linear-gradient(180deg, #f1f3f7 0%, #dfe3ec 100%);
-  border-color: #c1c9d6;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.14), 0 10px 24px rgba(0, 0, 0, 0.24);
+  background:
+    linear-gradient(180deg, #f5f7fb 0%, #dfe4ee 100%);
+  border-color: #bcc5d4;
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    inset 0 -3px 6px rgba(31, 42, 68, 0.1),
+    0 12px 28px rgba(0, 0, 0, 0.26);
 }
 html[data-kb-style="mecha"] #view-keys .key {
-  background: linear-gradient(180deg, #ffffff 0%, #eaedf2 100%);
-  color: #1f2a44;
-  border-color: #c3c9d4;
-  box-shadow: 0 3px 0 #b0b7c4, inset 0 1px 0 #fff;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #ffffff 0%, #e7ebf2 100%);
+  color: #1f2b48;
+  border-color: #c2c9d6;
+  box-shadow:
+    0 4px 0 #aeb6c5,
+    0 5px 7px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 #ffffff,
+    inset 0 -2px 3px rgba(31, 43, 72, 0.08);
 }
-html[data-kb-style="mecha"] #view-keys .key-sub { color: #5c6882; }
+html[data-kb-style="mecha"] #view-keys .key-sub { color: #5b6885; }
 html[data-kb-style="mecha"] #view-keys :is(
   [data-code="Tab"], [data-code="ShiftLeft"], [data-code="ShiftRight"],
   [data-code="ControlLeft"], [data-code="AltLeft"], [data-code="AltRight"],
   [data-code="Backspace"], [data-code="Delete"], [data-code="FnToggle"]
 ) {
-  background: linear-gradient(180deg, #2d62c4 0%, #1f4898 100%);
-  color: #f4f7ff;
-  border-color: #14326e;
-  box-shadow: 0 3px 0 #122c60, inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, #3269cf 0%, #1d4696 100%);
+  color: #f4f8ff;
+  border-color: #14326d;
+  box-shadow:
+    0 4px 0 #112a5c,
+    0 5px 7px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.2);
 }
 html[data-kb-style="mecha"] #view-keys :is(
   [data-code="F5"], [data-code="F6"], [data-code="F7"], [data-code="F8"], [data-code="CapsLock"], [data-code="Space"]
 ) {
-  background: linear-gradient(180deg, #ffd43b 0%, #e6b215 100%);
-  color: #241d07;
-  border-color: #a87f07;
-  box-shadow: 0 3px 0 #8f6b05, inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, #ffda47 0%, #e4ad10 100%);
+  color: #241c06;
+  border-color: #a67c06;
+  box-shadow:
+    0 4px 0 #8a6704,
+    0 5px 7px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -2px 3px rgba(138, 103, 4, 0.22);
 }
 html[data-kb-style="mecha"] #view-keys :is(
   [data-code="Escape"], [data-code="Enter"], [data-code="MetaLeft"], [data-code="MetaRight"], [data-code="PrintScreen"],
   [data-code="ArrowLeft"], [data-code="ArrowUp"], [data-code="ArrowDown"], [data-code="ArrowRight"]
 ) {
-  background: linear-gradient(180deg, #e0392f 0%, #bc241b 100%);
+  background: linear-gradient(180deg, #e53f34 0%, #b92118 100%);
   color: #fff6f5;
-  border-color: #821710;
-  box-shadow: 0 3px 0 #6e130d, inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  border-color: #7d150f;
+  box-shadow:
+    0 4px 0 #69110c,
+    0 5px 7px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.2);
+}
+/* RX-93 shield stripe detail on Enter */
+html[data-kb-style="mecha"] #view-keys [data-code="Enter"] {
+  background:
+    linear-gradient(90deg, transparent 0%, transparent 18%, rgba(255, 255, 255, 0.22) 18%, rgba(255, 255, 255, 0.22) 22%, transparent 22%),
+    linear-gradient(180deg, transparent 0%, transparent 46%, rgba(255, 218, 71, 0.32) 46%, rgba(255, 218, 71, 0.32) 54%, transparent 54%),
+    linear-gradient(180deg, #e53f34 0%, #b92118 100%);
+}
+/* RX-93 Esc subtle glow highlight */
+html[data-kb-style="mecha"] #view-keys [data-code="Escape"] {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 240, 245, 0.45) 0%, rgba(236, 72, 153, 0.22) 38%, transparent 72%),
+    linear-gradient(180deg, #e53f34 0%, #b92118 100%);
 }
 html[data-kb-style="mecha"] #view-keys .key.is-down {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #9aa1ae;
+  box-shadow: 0 1px 0 #8d95a5, inset 0 2px 3px rgba(0, 0, 0, 0.16);
 }
 
-/* 4. Cyber Blue (blue alphas, yellow/white/red number row, white mods, crimson Enter/Alt/Esc) */
+/* 4. Cyber Blue — glossy rounded spherical SA caps, blueprint circuit Spacebar */
 html[data-kb-style="cyber"] #view-keys {
-  background: linear-gradient(180deg, #d3d5da 0%, #babec6 100%);
-  border-color: #9ea3ad;
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.18), 0 10px 24px rgba(0, 0, 0, 0.28);
+  background:
+    linear-gradient(180deg, #d7d9de 0%, #b9bdc6 100%);
+  border-color: #979ca8;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.14),
+    0 12px 28px rgba(0, 0, 0, 0.3);
 }
 html[data-kb-style="cyber"] #view-keys .key {
-  background: linear-gradient(180deg, #2d6ad0 0%, #1d4da3 100%);
+  border-radius: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #3575df 0%, #1c4ca1 100%);
   color: #f4f8ff;
-  border-color: #133673;
-  box-shadow: 0 3px 0 #102d61, inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  border-color: #133674;
+  box-shadow:
+    0 4px 0 #0f2c60,
+    0 6px 8px rgba(0, 0, 0, 0.26),
+    inset 0 2px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.22);
 }
-html[data-kb-style="cyber"] #view-keys .key-sub { color: rgba(244, 248, 255, 0.78); }
+html[data-kb-style="cyber"] #view-keys .key::before {
+  inset: 2px 4px 7px 4px;
+  border-radius: 8px;
+  background: radial-gradient(ellipse 80% 55% at 50% 25%, rgba(255, 255, 255, 0.35) 0%, transparent 65%);
+}
+html[data-kb-style="cyber"] #view-keys .key-sub { color: rgba(244, 248, 255, 0.84); }
+html[data-kb-style="cyber"] #view-keys [data-code="Space"] {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.14) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    linear-gradient(180deg, transparent 0%, transparent 45%, rgba(255, 255, 255, 0.28) 45%, rgba(255, 255, 255, 0.28) 51%, transparent 51%),
+    linear-gradient(180deg, #3575df 0%, #1c4ca1 100%);
+}
 html[data-kb-style="cyber"] #view-keys :is(
   [data-code="Tab"], [data-code="CapsLock"], [data-code="ShiftLeft"], [data-code="ShiftRight"], [data-code="Backspace"],
   [data-code="5"], [data-code="6"], [data-code="7"], [data-code="8"], [data-code="F5"], [data-code="F6"], [data-code="F7"], [data-code="F8"]
 ) {
-  background: linear-gradient(180deg, #fbfbfd 0%, #e4e6eb 100%);
-  color: #1d273b;
-  border-color: #bfc4cf;
-  box-shadow: 0 3px 0 #a8aebc, inset 0 1px 0 #fff;
+  background: linear-gradient(180deg, #ffffff 0%, #e1e4eb 100%);
+  color: #1c273d;
+  border-color: #bbc0cc;
+  box-shadow:
+    0 4px 0 #a3a9b8,
+    0 6px 8px rgba(0, 0, 0, 0.2),
+    inset 0 2px 1px #ffffff,
+    inset 0 -3px 4px rgba(28, 39, 61, 0.1);
 }
 html[data-kb-style="cyber"] #view-keys :is(
   [data-code="1"], [data-code="2"], [data-code="3"], [data-code="4"], [data-code="F1"], [data-code="F2"], [data-code="F3"], [data-code="F4"],
   [data-code="ControlLeft"], [data-code="FnToggle"], [data-code="Backquote"]
 ) {
-  background: linear-gradient(180deg, #ffd43b 0%, #e0ab12 100%);
+  background: linear-gradient(180deg, #ffda47 0%, #dda60d 100%);
   color: #211a05;
-  border-color: #a67e07;
-  box-shadow: 0 3px 0 #8a6805, inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  border-color: #a37b06;
+  box-shadow:
+    0 4px 0 #856304,
+    0 6px 8px rgba(0, 0, 0, 0.22),
+    inset 0 2px 1px rgba(255, 255, 255, 0.48),
+    inset 0 -3px 4px rgba(133, 99, 4, 0.22);
 }
 html[data-kb-style="cyber"] #view-keys :is(
   [data-code="Escape"], [data-code="Enter"], [data-code="AltLeft"], [data-code="AltRight"], [data-code="MetaLeft"], [data-code="MetaRight"],
   [data-code="9"], [data-code="0"], [data-code="Minus"], [data-code="Equal"], [data-code="Delete"],
   [data-code="F9"], [data-code="F10"], [data-code="F11"], [data-code="F12"]
 ) {
-  background: linear-gradient(180deg, #e53935 0%, #b91c1c 100%);
+  background: linear-gradient(180deg, #ec3f3b 0%, #b41818 100%);
   color: #fff6f6;
-  border-color: #7f1d1d;
-  box-shadow: 0 3px 0 #691414, inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  border-color: #7c1818;
+  box-shadow:
+    0 4px 0 #661212,
+    0 6px 8px rgba(0, 0, 0, 0.24),
+    inset 0 2px 1px rgba(255, 255, 255, 0.3),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.22);
 }
 html[data-kb-style="cyber"] #view-keys .key.is-down {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #102d61;
+  box-shadow: 0 1px 0 #0f2c60, inset 0 2px 3px rgba(0, 0, 0, 0.2);
 }
 
-/* 5. Matcha Cream (warm cream alphas, sage green modifiers) */
+/* 5. Matcha Cream — pillowy rounded MOA dome caps, cream alphas & sage green modifiers */
 html[data-kb-style="matcha"] #view-keys {
-  background: linear-gradient(180deg, #ece8df 0%, #dfd9cd 100%);
-  border-color: #c5bfb2;
+  background:
+    linear-gradient(180deg, #efeae1 0%, #dfd9cb 100%);
+  border-color: #c4bdb0;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.08),
+    0 12px 26px rgba(0, 0, 0, 0.22);
 }
 html[data-kb-style="matcha"] #view-keys .key {
-  background: linear-gradient(180deg, #fbf9f3 0%, #ece7da 100%);
-  color: #36402f;
-  border-color: #cec8b8;
-  box-shadow: 0 3px 0 #bbb3a0, inset 0 1px 0 #fff;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fdfbf5 0%, #ebe5d6 100%);
+  color: #36412e;
+  border-color: #cdc7b6;
+  box-shadow:
+    0 4px 0 #b8b09b,
+    0 5px 8px rgba(54, 65, 46, 0.14),
+    inset 0 2px 2px #ffffff,
+    inset 0 -3px 4px rgba(101, 124, 66, 0.08);
+}
+html[data-kb-style="matcha"] #view-keys .key::before {
+  inset: 3px 4px 6px 4px;
+  border-radius: 9px;
+  background: radial-gradient(ellipse 85% 65% at 50% 30%, rgba(255, 255, 255, 0.65) 0%, transparent 72%);
 }
 html[data-kb-style="matcha"] #view-keys .key-mod,
 html[data-kb-style="matcha"] #view-keys .key-fn {
-  background: linear-gradient(180deg, #a7be7e 0%, #86a05d 100%);
-  color: #1f2718;
-  border-color: #657c42;
-  box-shadow: 0 3px 0 #556838, inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, #acc482 0%, #839f59 100%);
+  color: #1f2817;
+  border-color: #637a40;
+  box-shadow:
+    0 4px 0 #526634,
+    0 5px 8px rgba(54, 65, 46, 0.18),
+    inset 0 2px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -3px 4px rgba(63, 88, 37, 0.18);
 }
-html[data-kb-style="matcha"] #view-keys .key-accent {
-  background: linear-gradient(180deg, #74964f 0%, #587837 100%);
-  color: #f7faf3;
-  border-color: #3f5825;
-  box-shadow: 0 3px 0 #354a1f, inset 0 1px 0 rgba(255, 255, 255, 0.25);
+html[data-kb-style="matcha"] #view-keys .key-accent,
+html[data-kb-style="matcha"] #view-keys [data-code="ShiftLeft"],
+html[data-kb-style="matcha"] #view-keys [data-code="ShiftRight"] {
+  background: linear-gradient(180deg, #e5c665 0%, #cfa538 100%);
+  color: #2b2209;
+  border-color: #9e7c21;
+  box-shadow:
+    0 4px 0 #82661a,
+    0 5px 8px rgba(54, 65, 46, 0.18),
+    inset 0 2px 1px rgba(255, 255, 255, 0.44);
 }
-html[data-kb-style="matcha"] #view-keys .key-sub { color: #56634b; }
+html[data-kb-style="matcha"] #view-keys .key-sub { color: #546249; }
 html[data-kb-style="matcha"] #view-keys .key.is-down {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #556838;
+  box-shadow: 0 1px 0 #526634, inset 0 2px 3px rgba(0, 0, 0, 0.12);
 }
 
-/* 6. Playing Card (cream alphas, deep-red legends, charcoal mods, crimson number row) */
+/* 6. Playing Card — antique ivory alphas, charcoal mods, harlequin Shift, checkerboard Spacebar */
 html[data-kb-style="card"] #view-keys {
-  background: linear-gradient(180deg, #ebe6db 0%, #dad3c5 100%);
-  border-color: #c2b9a8;
+  background:
+    linear-gradient(180deg, #ece6da 0%, #d8d0c0 100%);
+  border-color: #bdb3a0;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.12),
+    0 12px 26px rgba(0, 0, 0, 0.28);
 }
 html[data-kb-style="card"] #view-keys .key {
-  background: linear-gradient(180deg, #f7eed6 0%, #e4d6b5 100%);
-  color: #8f1d24;
-  border-color: #c7b896;
-  box-shadow: 0 3px 0 #b1a17d, inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  border-radius: 9px;
+  background: linear-gradient(180deg, #faf1da 0%, #e4d4b0 100%);
+  color: #8e1b22;
+  border-color: #c6b692;
+  box-shadow:
+    0 4px 0 #ae9d78,
+    0 5px 7px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -2px 3px rgba(142, 27, 34, 0.08);
 }
 html[data-kb-style="card"] #view-keys .key-mod,
 html[data-kb-style="card"] #view-keys .key-fn {
-  background: linear-gradient(180deg, #2d3036 0%, #1d2024 100%);
-  color: #f1e3c4;
-  border-color: #111316;
-  box-shadow: 0 3px 0 #0f1114, inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, #32363d 0%, #1c1f24 100%);
+  color: #f3e4c3;
+  border-color: #101216;
+  box-shadow:
+    0 4px 0 #0c0e11,
+    0 5px 7px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.35);
 }
 html[data-kb-style="card"] #view-keys :is(
   [data-code="Backquote"], [data-code="1"], [data-code="2"], [data-code="3"], [data-code="4"], [data-code="5"],
   [data-code="6"], [data-code="7"], [data-code="8"], [data-code="9"], [data-code="0"],
-  [data-code="Minus"], [data-code="Equal"], [data-code="Enter"], [data-code="ShiftLeft"], [data-code="ShiftRight"]
+  [data-code="Minus"], [data-code="Equal"], [data-code="Enter"], [data-code="ShiftRight"]
 ) {
-  background: linear-gradient(180deg, #c2333b 0%, #962027 100%);
+  background: linear-gradient(180deg, #c93740 0%, #921d24 100%);
   color: #fdf6e9;
-  border-color: #6b151a;
-  box-shadow: 0 3px 0 #5b1116, inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  border-color: #671419;
+  box-shadow:
+    0 4px 0 #551014,
+    0 5px 7px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.22);
 }
-html[data-kb-style="card"] #view-keys .key-sub { opacity: 0.78; }
+/* Harlequin diamond ShiftLeft */
+html[data-kb-style="card"] #view-keys [data-code="ShiftLeft"] {
+  background:
+    repeating-conic-gradient(#1f2228 0% 25%, #c2333b 0% 50%) 0 0 / 16px 16px;
+  color: #fdf6e9;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  border-color: #14161a;
+  box-shadow: 0 4px 0 #0c0e11, 0 5px 7px rgba(0, 0, 0, 0.28);
+}
+/* Checkerboard Spacebar */
+html[data-kb-style="card"] #view-keys [data-code="Space"] {
+  background:
+    repeating-conic-gradient(#1d2026 0% 25%, #f5ebd1 0% 50%) 0 0 / 18px 18px;
+  border-color: #181a1f;
+  box-shadow:
+    0 4px 0 #101216,
+    0 5px 8px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+html[data-kb-style="card"] #view-keys .key-sub { opacity: 0.8; }
 html[data-kb-style="card"] #view-keys .key.is-down {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #5b1116;
+  box-shadow: 0 1px 0 #551014, inset 0 2px 3px rgba(0, 0, 0, 0.2);
 }

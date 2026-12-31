@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Sculpted keycap geometry & novelty patterns (`static/style.css`):** Upgraded all 6 custom keycap themes (**Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, **Card**) with 3D cylindrical/spherical top dishes (`::before` sheen), 4px bottom skirts, reduced-motion-safe press travel, RX-93 **Enter** shield stripe & **Esc** glow, **Cyber** blueprint circuit **Spacebar**, **Matcha** golden-yellow `Shift`/`Enter`, and **Card** harlequin diamond `ShiftLeft` + checkerboard **Spacebar**.
+
 ## [0.7.34] - 2026-12-31
 
 ### Added

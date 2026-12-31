@@ -64,6 +64,35 @@ pub struct UpdateInfo {
     pub error: Option<String>,
 }
 
+fn friendly_net_error(e: &ureq::Error) -> String {
+    match e {
+        ureq::Error::Status(403, _) | ureq::Error::Status(429, _) => {
+            "GitHub rate limit reached. Try again in a few minutes.".into()
+        }
+        ureq::Error::Status(404, _) => "No published release found yet.".into(),
+        ureq::Error::Status(500..=599, _) => {
+            "GitHub is temporarily unavailable. Try again shortly.".into()
+        }
+        ureq::Error::Status(code, _) => {
+            format!("GitHub returned an error (HTTP {code}). Try again shortly.")
+        }
+        ureq::Error::Transport(t) => {
+            let s = t.to_string().to_ascii_lowercase();
+            if s.contains("dns") || s.contains("no such host") || s.contains("11001") {
+                "No internet connection. Check your Wi-Fi or DNS and try again.".into()
+            } else if s.contains("timed out") || s.contains("timeout") {
+                "Connection timed out. Check your internet and try again.".into()
+            } else if s.contains("tls") || s.contains("ssl") || s.contains("cert") {
+                "Secure connection to GitHub failed. Check your PC date & time.".into()
+            } else if s.contains("refused") || s.contains("unreachable") || s.contains("reset") {
+                "Couldn't reach GitHub. Check your connection or firewall.".into()
+            } else {
+                "Could not reach GitHub Releases. Try again shortly.".into()
+            }
+        }
+    }
+}
+
 pub fn check_for_update() -> UpdateInfo {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(8))
@@ -77,7 +106,7 @@ pub fn check_for_update() -> UpdateInfo {
     let body: GhRelease = match resp {
         Ok(r) => match r.into_json() {
             Ok(j) => j,
-            Err(e) => {
+            Err(_) => {
                 return UpdateInfo {
                     ok: false,
                     available: false,
@@ -85,7 +114,7 @@ pub fn check_for_update() -> UpdateInfo {
                     page_url: RELEASES_PAGE_URL.into(),
                     exe_url: None,
                     exe_digest: None,
-                    error: Some(format!("Invalid release JSON: {e}")),
+                    error: Some("Received an unexpected response from GitHub. Try again shortly.".into()),
                 }
             }
         },
@@ -97,7 +126,7 @@ pub fn check_for_update() -> UpdateInfo {
                 page_url: RELEASES_PAGE_URL.into(),
                 exe_url: None,
                 exe_digest: None,
-                error: Some(format!("Update check failed: {e}")),
+                error: Some(friendly_net_error(&e)),
             }
         }
     };
@@ -162,7 +191,7 @@ pub fn download_verified_asset<F: FnMut(u64, u64)>(
         .set("Accept", "application/octet-stream")
         .set("User-Agent", &format!("TabKeys-Rust/{APP_VERSION}"))
         .call()
-        .map_err(|e| format!("Download failed: {e}"))?;
+        .map_err(|e| friendly_net_error(&e))?;
 
     if !is_allowed_download_url(resp.get_url()) {
         return Err("Blocked redirect to untrusted host.".into());

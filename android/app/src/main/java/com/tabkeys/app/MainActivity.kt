@@ -991,8 +991,8 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     updating = false
                     if (!silent) {
-                        val msg = e.message ?: "offline"
-                        statusView.text = "Update check failed: $msg"
+                        val msg = friendlyNetError(e)
+                        statusView.text = msg
                         showScanFeedback(
                             success = false,
                             titleText = "Update Check Failed",
@@ -1004,6 +1004,23 @@ class MainActivity : Activity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun friendlyNetError(e: Exception): String {
+        val raw = e.message.orEmpty().lowercase()
+        return when {
+            e is java.net.UnknownHostException || "unable to resolve host" in raw ->
+                "No internet connection. Check your Wi-Fi or mobile data and try again."
+            e is java.net.SocketTimeoutException || "timed out" in raw ->
+                "Connection timed out. Check your internet and try again."
+            e is javax.net.ssl.SSLException ->
+                "Secure connection failed. Check your date & time and try again."
+            "http 403" in raw || "http 429" in raw ->
+                "GitHub rate limit reached. Try again in a few minutes."
+            e is java.net.ConnectException || "unreachable" in raw || "reset" in raw ->
+                "Couldn't reach GitHub. Check your connection and try again."
+            else -> "Could not reach GitHub Releases. Try again shortly."
         }
     }
 

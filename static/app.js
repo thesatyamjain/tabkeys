@@ -65,6 +65,8 @@
   const btnSuggest = document.getElementById("btn-suggest");
   const btnAutopair = document.getElementById("btn-autopair");
   const btnPhoto = document.getElementById("btn-photo");
+  const btnKbStyle = document.getElementById("btn-kb-style");
+  const kbStyleLabel = document.getElementById("kb-style-label");
   const btnFrow = document.getElementById("btn-frow");
   const btnBrightness = document.getElementById("btn-brightness");
   const brightnessLabel = document.getElementById("brightness-label");
@@ -2357,6 +2359,39 @@
     setToggleState(btnPhoto, state.photo);
     applyRealism();
   });
+
+  const KB_STYLE_KEY = "tabkeys_kb_style";
+  const KB_STYLES = [
+    { id: "default", label: "Default" },
+    { id: "retro", label: "Retro" },
+    { id: "mono", label: "Mono" },
+    { id: "mecha", label: "Mecha" },
+    { id: "cyber", label: "Cyber" },
+    { id: "matcha", label: "Matcha" },
+    { id: "card", label: "Card" },
+  ];
+  let kbStyleIdx = Math.max(
+    0,
+    KB_STYLES.findIndex((s) => s.id === (localStorage.getItem(KB_STYLE_KEY) || "default"))
+  );
+  function applyKbStyle() {
+    const preset = KB_STYLES[kbStyleIdx] || KB_STYLES[0];
+    if (preset.id === "default") {
+      delete document.documentElement.dataset.kbStyle;
+    } else {
+      document.documentElement.dataset.kbStyle = preset.id;
+    }
+    if (kbStyleLabel) kbStyleLabel.textContent = preset.label;
+  }
+  applyKbStyle();
+  if (btnKbStyle) {
+    btnKbStyle.addEventListener("click", () => {
+      buzz();
+      kbStyleIdx = (kbStyleIdx + 1) % KB_STYLES.length;
+      localStorage.setItem(KB_STYLE_KEY, KB_STYLES[kbStyleIdx].id);
+      applyKbStyle();
+    });
+  }
 
   setToggleState(btnAutopair, state.autoPair);
   btnAutopair.addEventListener("click", () => {

@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- **Keycap styles (`static/index.html`, `static/app.js`, `static/style.css`):** Added **Options → Keycap style** cycler persisted in `localStorage` with 6 pure-CSS themes: **Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, and **Card** (plus **Default**).
+
 ### Fixed
 - **Windows Update card button alignment (`rust/src/ui.rs`):** Centered the secondary/primary action buttons (`Later` + `Install Update`, `Close` + `Retry`, `Done`) horizontally inside the OTA overlay card instead of pushing them to the right edge.
+- **Human-readable OTA errors (`rust/src/updater.rs`, `MainActivity.kt`):** Mapped raw DNS/timeout/TLS/HTTP/JSON errors (like `Dns Failed ... os error 11001` with full GitHub URLs) to short, actionable messages on both Windows and Android.
 
 ## [0.7.33] - 2026-12-31
 

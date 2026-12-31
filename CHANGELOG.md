@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Photo-faithful keycap legends & novelties (`static/style.css`):** Added molded inner top-face rim bevels on all custom styles, **Retro** star-outline SVG novelties (`Esc`/`PrintScreen`/`Delete`) + top-left alpha legends + fixed `FnToggle` to blue, **Mecha (RX-93)** shield crest SVG on **Enter** + diagonal **Backspace** stripe, **Cyber** wide uppercase display legends + blueprint circuit **Spacebar** + hazard **Ctrl**, and **Card** serif legends + diamond corner pips on alpha keycaps.
+
 ## [0.7.35] - 2026-12-31
 
 ### Added

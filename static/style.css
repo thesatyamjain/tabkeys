@@ -2577,14 +2577,17 @@ html[data-kb-style] #view-keys .key {
   overflow: hidden;
   transition: transform 70ms ease-out, box-shadow 70ms ease-out;
 }
-/* Sculpted cylindrical/spherical top dish sheen */
+/* Sculpted cylindrical/spherical top dish with molded side-wall taper */
 html[data-kb-style] #view-keys .key::before {
   content: "";
   position: absolute;
-  inset: 2px 3px 5px 3px;
+  inset: 3px 5px 7px 5px;
   border-radius: 5px;
-  background: radial-gradient(ellipse 90% 70% at 50% 35%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.0) 68%);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18), inset 0 -1px 2px rgba(0, 0, 0, 0.12);
+  background: radial-gradient(ellipse 90% 70% at 50% 35%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.0) 70%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.14),
+    0 0 0 1px rgba(0, 0, 0, 0.12);
   pointer-events: none;
 }
 /* Keep F/J homing bars crisp above the dish sheen */
@@ -2646,7 +2649,7 @@ html[data-kb-style="retro"] #view-keys :is(
 }
 html[data-kb-style="retro"] #view-keys :is(
   [data-code="Escape"], [data-code="Backspace"], [data-code="Backslash"], [data-code="Enter"], [data-code="ShiftRight"],
-  [data-code="AltRight"], [data-code="MetaRight"], [data-code="FnToggle"],
+  [data-code="AltRight"], [data-code="MetaRight"],
   [data-code="E"], [data-code="R"], [data-code="T"], [data-code="F"], [data-code="G"], [data-code="H"],
   [data-code="V"], [data-code="B"], [data-code="N"]
 ) {
@@ -2674,9 +2677,36 @@ html[data-kb-style="retro"] #view-keys :is(
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
     inset 0 -2px 3px rgba(0, 0, 0, 0.2);
 }
-/* Subtle recessed inner rim on Spacebar */
+/* Subtle recessed inner rim on Spacebar & star novelties on Esc/Print/Del */
 html[data-kb-style="retro"] #view-keys [data-code="Space"]::before {
   inset: 3px 8px 6px 8px;
+}
+html[data-kb-style="retro"] #view-keys .key[data-alpha="1"] {
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 6px 0 0 8px;
+  font-size: 13px;
+}
+html[data-kb-style="retro"] #view-keys :is([data-code="Escape"], [data-code="PrintScreen"], [data-code="Delete"]) {
+  font-size: 0;
+  background-repeat: no-repeat;
+  background-position: center 44%, center;
+  background-size: 18px 18px, 100% 100%;
+}
+html[data-kb-style="retro"] #view-keys [data-code="Escape"] {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff8ee' stroke-width='2'%3E%3Cpath d='M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9L12 2.5z'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #f6ad36 0%, #d98216 100%);
+}
+html[data-kb-style="retro"] #view-keys [data-code="PrintScreen"] {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eef8fb' stroke-width='2'%3E%3Cpath d='M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9L12 2.5z'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #3288a3 0%, #1e5d73 100%);
+}
+html[data-kb-style="retro"] #view-keys [data-code="Delete"] {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff4f3' stroke-width='2'%3E%3Cpath d='M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9L12 2.5z'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #e64135 0%, #b92318 100%);
 }
 
 /* 2. Mono Slate — anodized silver bezel, low-profile concave pebble caps, vermilion Esc & arrows */
@@ -2794,12 +2824,20 @@ html[data-kb-style="mecha"] #view-keys :is(
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
     inset 0 -2px 3px rgba(0, 0, 0, 0.2);
 }
-/* RX-93 shield stripe detail on Enter */
+/* RX-93 shield crest SVG artwork on Enter & diagonal accent on Backspace */
 html[data-kb-style="mecha"] #view-keys [data-code="Enter"] {
-  background:
-    linear-gradient(90deg, transparent 0%, transparent 18%, rgba(255, 255, 255, 0.22) 18%, rgba(255, 255, 255, 0.22) 22%, transparent 22%),
-    linear-gradient(180deg, transparent 0%, transparent 46%, rgba(255, 218, 71, 0.32) 46%, rgba(255, 218, 71, 0.32) 54%, transparent 54%),
+  font-size: 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 40'%3E%3Crect x='14' y='6' width='68' height='26' rx='6' fill='none' stroke='%23ffffff' stroke-width='3'/%3E%3Cpath d='M48 11v16M36 19h24' stroke='%23ffda47' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='48' cy='19' r='4.5' fill='%23ffda47'/%3E%3C/svg%3E"),
     linear-gradient(180deg, #e53f34 0%, #b92118 100%);
+  background-repeat: no-repeat;
+  background-position: center 44%, center;
+  background-size: 72% auto, 100% 100%;
+}
+html[data-kb-style="mecha"] #view-keys [data-code="Backspace"] {
+  background-image:
+    linear-gradient(125deg, transparent 0%, transparent 40%, rgba(255, 255, 255, 0.22) 40%, rgba(255, 255, 255, 0.22) 46%, transparent 46%),
+    linear-gradient(180deg, #3269cf 0%, #1d4696 100%);
 }
 /* RX-93 Esc subtle glow highlight */
 html[data-kb-style="mecha"] #view-keys [data-code="Escape"] {
@@ -2824,7 +2862,8 @@ html[data-kb-style="cyber"] #view-keys {
 html[data-kb-style="cyber"] #view-keys .key {
   border-radius: 10px;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   background: linear-gradient(180deg, #3575df 0%, #1c4ca1 100%);
   color: #f4f8ff;
   border-color: #133674;
@@ -2841,16 +2880,17 @@ html[data-kb-style="cyber"] #view-keys .key::before {
 }
 html[data-kb-style="cyber"] #view-keys .key-sub { color: rgba(244, 248, 255, 0.84); }
 html[data-kb-style="cyber"] #view-keys [data-code="Space"] {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.14) 0px,
-      rgba(255, 255, 255, 0.14) 2px,
-      transparent 2px,
-      transparent 16px
-    ),
-    linear-gradient(180deg, transparent 0%, transparent 45%, rgba(255, 255, 255, 0.28) 45%, rgba(255, 255, 255, 0.28) 51%, transparent 51%),
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 40'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.52' stroke-width='1.5'%3E%3Cpath d='M8 20h48l10-8h34l10 8h20l10-8h34l10 8h48'/%3E%3Cpath d='M24 28h32M184 28h32M96 28h48'/%3E%3Ccircle cx='120' cy='20' r='7' stroke-width='2'/%3E%3Ccircle cx='120' cy='20' r='2.5' fill='%23ffffff' fill-opacity='0.65'/%3E%3C/g%3E%3C/svg%3E"),
     linear-gradient(180deg, #3575df 0%, #1c4ca1 100%);
+  background-repeat: no-repeat;
+  background-position: center 44%, center;
+  background-size: 92% auto, 100% 100%;
+}
+html[data-kb-style="cyber"] #view-keys [data-code="ControlLeft"] {
+  background-image:
+    repeating-linear-gradient(-45deg, transparent 0 8px, rgba(0, 0, 0, 0.14) 8px 14px),
+    linear-gradient(180deg, #ffda47 0%, #dda60d 100%);
 }
 html[data-kb-style="cyber"] #view-keys :is(
   [data-code="Tab"], [data-code="CapsLock"], [data-code="ShiftLeft"], [data-code="ShiftRight"], [data-code="Backspace"],
@@ -2961,6 +3001,8 @@ html[data-kb-style="card"] #view-keys {
 }
 html[data-kb-style="card"] #view-keys .key {
   border-radius: 9px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
   background: linear-gradient(180deg, #faf1da 0%, #e4d4b0 100%);
   color: #8e1b22;
   border-color: #c6b692;
@@ -2969,6 +3011,15 @@ html[data-kb-style="card"] #view-keys .key {
     0 5px 7px rgba(0, 0, 0, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.75),
     inset 0 -2px 3px rgba(142, 27, 34, 0.08);
+}
+/* Tiny playing-card diamond pip in bottom-right of alpha caps */
+html[data-kb-style="card"] #view-keys .key[data-alpha="1"] {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 1l4 5-4 5-4-5z' fill='%23a61e26'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #faf1da 0%, #e4d4b0 100%);
+  background-repeat: no-repeat;
+  background-position: right 6px bottom 7px, center;
+  background-size: 9px 9px, 100% 100%;
 }
 html[data-kb-style="card"] #view-keys .key-mod,
 html[data-kb-style="card"] #view-keys .key-fn {

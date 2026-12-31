@@ -38,6 +38,7 @@ pub struct AppContext {
     pub port: u16,
     pub received_dir: PathBuf,
     pub bt_info: std::sync::Mutex<Option<(String, u32)>>,
+    pub update_requested: AtomicBool,
 }
 
 impl AppContext {
@@ -48,6 +49,7 @@ impl AppContext {
             port,
             received_dir,
             bt_info: std::sync::Mutex::new(None),
+            update_requested: AtomicBool::new(false),
         }
     }
 }
@@ -916,6 +918,16 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                         let _ = send_json(&mut writer, 200, json!({"ok": true}), &[], close_after(body_consumed));
                     } else {
                         let _ = send_json(&mut writer, 404, json!({"ok": false, "error": "Window not found"}), &[], close_after(body_consumed));
+                    }
+                }
+                "/api/update-check" => {
+                    body_consumed = drain_small_body(&mut reader, &req.headers);
+                    let tok = extract_token(&req.headers);
+                    if !ctx.auth.is_valid_token(tok.as_deref(), true) {
+                        let _ = send_json(&mut writer, 401, json!({"ok": false, "error": "Pairing required"}), &[], close_after(body_consumed));
+                    } else {
+                        ctx.update_requested.store(true, Ordering::Relaxed);
+                        let _ = send_json(&mut writer, 200, json!({"ok": true}), &[], close_after(body_consumed));
                     }
                 }
                 "/api/unpair" => {

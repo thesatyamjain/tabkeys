@@ -329,6 +329,19 @@
     updateModStatus();
     connectSocket();
     startHeartbeat();
+    if (knownPcVersion) {
+      syncPeerVersion(knownPcVersion);
+    } else if (window.TabKeysNative) {
+      fetch("/api/health", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((info) => {
+          if (info && typeof info.version === "string" && info.version.trim()) {
+            knownPcVersion = info.version.trim();
+            syncPeerVersion(knownPcVersion);
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   let heartbeatTimer = null;
@@ -1896,6 +1909,41 @@
     });
   }
 
+  let peerSyncDone = false;
+  let knownPcVersion = "";
+
+  function cmpSemver(a, b) {
+    const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i += 1) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
+
+  function syncPeerVersion(pcVersion) {
+    if (peerSyncDone || !pcVersion) return;
+    if (!window.TabKeysNative || typeof window.TabKeysNative.getAppVersion !== "function") return;
+    let apkVersion = "";
+    try { apkVersion = window.TabKeysNative.getAppVersion(); } catch { return; }
+    if (!apkVersion) return;
+    const diff = cmpSemver(pcVersion, apkVersion);
+    if (diff === 0) return;
+    peerSyncDone = true;
+    if (diff > 0 && typeof window.TabKeysNative.triggerUpdateCheck === "function") {
+      try { window.TabKeysNative.triggerUpdateCheck(); } catch {}
+    } else if (diff < 0) {
+      const headers = { "Content-Type": "application/json" };
+      if (state.token) headers["X-TabKeys-Token"] = state.token;
+      fetch("/api/update-check", {
+        method: "POST",
+        headers,
+        credentials: "same-origin",
+        body: "{}",
+      }).catch(() => {});
+    }
+  }
+
   async function loadPairTarget() {
     if (!pairTarget) return;
     const host = location.hostname || "";
@@ -1913,6 +1961,9 @@
         const info = await res.json();
         if (info && typeof info.name === "string" && info.name.trim()) {
           pcName = info.name.trim();
+        }
+        if (info && typeof info.version === "string" && info.version.trim()) {
+          knownPcVersion = info.version.trim();
         }
       }
     } catch {}

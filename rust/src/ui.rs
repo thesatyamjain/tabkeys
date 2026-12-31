@@ -412,6 +412,10 @@ impl eframe::App for TabKeysApp {
                 }
             }
         }
+        if self.ctx.update_requested.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            self.show_from_tray(ctx);
+            self.start_update_check();
+        }
         let has_flash = self.flash.is_some();
         let ota_busy = matches!(*self.ota.lock().unwrap(), OtaState::Checking | OtaState::Downloading { .. } | OtaState::Installing);
         let repaint_ms = if has_flash || ota_busy { 500 } else { 2000 };

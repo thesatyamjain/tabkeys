@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Paired PC ↔ Tablet version sync (`rust/src/server.rs`, `rust/src/ui.rs`, `MainActivity.kt`, `static/app.js`):** When connected, compares `pcVersion` vs `apkVersion` once per session: if PC is newer, triggers Android's existing HTTPS + SHA-256 GitHub Releases updater; if tablet is newer, calls auth-protected `POST /api/update-check` so the PC pops open its **Update Available** dialog.
+
 ## [0.7.32] - 2026-12-31
 
 ### Added

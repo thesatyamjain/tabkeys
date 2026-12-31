@@ -90,7 +90,10 @@ class MainActivity : Activity() {
     private var pendingStatusView: TextView? = null
     private var retriedMainFrame = false
 
-    private class TabKeysBridge(private val view: View) {
+    private class TabKeysBridge(
+        private val view: View,
+        private val onUpdateTrigger: () -> Unit,
+    ) {
         @JavascriptInterface
         fun haptic() {
             view.post {
@@ -110,6 +113,14 @@ class MainActivity : Activity() {
                 lp.screenBrightness = safe
                 act.window.attributes = lp
             }
+        }
+
+        @JavascriptInterface
+        fun getAppVersion(): String = APP_VERSION
+
+        @JavascriptInterface
+        fun triggerUpdateCheck() {
+            view.post { onUpdateTrigger() }
         }
     }
 
@@ -143,7 +154,12 @@ class MainActivity : Activity() {
             }
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-            addJavascriptInterface(TabKeysBridge(this), "TabKeysNative")
+            addJavascriptInterface(
+                TabKeysBridge(this) {
+                    if (!updating) checkForUpdate(updateStatus, silent = false)
+                },
+                "TabKeysNative",
+            )
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(

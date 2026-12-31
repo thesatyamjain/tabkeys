@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **App icons in Switch PC App modal (`static/app.js`, `static/style.css`):** Added tinted `28×28` inline-SVG app icon badges (`makeAppIconBadge`) for browsers, IDEs/AI tools, terminals, Explorer, media, chat, docs, Settings, and design apps (with crisp monogram fallback for unknown apps), plus moved the active-window dot to the right edge.
+
 ### Removed
 - **Vibe symbol pairs & Smart pair cursor (`static/index.html`, `static/app.js`, `static/style.css`):** Removed the raw coding symbol row (`{} [] () "" '' ...`) from the **Vibe** tab and the **Smart pair cursor** toggle from **Options** so Vibe focuses purely on prompts, AI shortcuts, and navigation.
 

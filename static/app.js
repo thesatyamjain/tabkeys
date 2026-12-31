@@ -2245,17 +2245,59 @@
         appsList.appendChild(empty);
         return;
       }
-      for (const w of wins) {
+  const APP_ICON_DEFS = [
+    { re: /chrome|edge|firefox|brave|opera|arc/i, bg: "#1f3a5f", fg: "#7cc4ff", d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 0v18M3 12h18" },
+    { re: /antigravity|cursor|windsurf|visual studio|vscode|sublime|intellij|pycharm|webstorm|neovim/i, bg: "#2e2442", fg: "#c4b5fd", d: "M8 7l-4 5 4 5M16 7l4 5-4 5M13.5 5l-3 14" },
+    { re: /powershell|windows terminal|command prompt|cmd\.exe|bash|wsl|terminal/i, bg: "#1d2c28", fg: "#6ee7b7", d: "M4 6h16v12H4zM8 10l2.5 2L8 14M13 14h3" },
+    { re: /file explorer|windows explorer/i, bg: "#3b2f1c", fg: "#fcd34d", d: "M3 7h6l2 2h10v9H3z" },
+    { re: /claude|chatgpt|perplexity|gemini/i, bg: "#3f2419", fg: "#fdba74", d: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" },
+    { re: /spotify|vlc|media player|music|netflix|youtube/i, bg: "#193629", fg: "#4ade80", d: "M9 17V7l9-2v10M9 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm9-2a2 2 0 1 1-4 0 2 2 0 0 1 4 0z" },
+    { re: /discord|slack|telegram|whatsapp|teams|zoom/i, bg: "#1e2e4a", fg: "#93c5fd", d: "M4 5h16v11H9l-5 4z" },
+    { re: /notepad|word|docs|excel|sheets|powerpoint|pdf|acrobat/i, bg: "#2b2a27", fg: "#e5dfd3", d: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h4" },
+    { re: /settings|control panel/i, bg: "#292724", fg: "#d6cfc4", d: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 3v2M12 19v2M3 12h2M19 12h2" },
+    { re: /figma|photoshop|affinity|blender|canva/i, bg: "#3d2230", fg: "#f9a8d4", d: "M12 3l8 4.5v9L12 21l-8-4.5v-9z" },
+  ];
+
+  function makeAppIconBadge(title) {
+    const badge = document.createElement("span");
+    badge.className = "app-row-icon";
+    badge.setAttribute("aria-hidden", "true");
+    const match = APP_ICON_DEFS.find((def) => def.re.test(title || ""));
+    if (match) {
+      badge.style.background = match.bg;
+      badge.style.color = match.fg;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", "15");
+      svg.setAttribute("height", "15");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "1.8");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", match.d);
+      svg.appendChild(path);
+      badge.appendChild(svg);
+    } else {
+      const ch = (String(title || "?").trim().replace(/^[^a-zA-Z0-9]+/, "")[0] || "A").toUpperCase();
+      badge.textContent = ch;
+    }
+    return badge;
+  }
+
+  for (const w of wins) {
         const row = document.createElement("button");
         row.type = "button";
         row.className = "app-row" + (w.active ? " is-active" : "");
+        const icon = makeAppIconBadge(w.title);
         const dot = document.createElement("span");
         dot.className = "app-row-dot";
         dot.setAttribute("aria-hidden", "true");
         const title = document.createElement("span");
         title.className = "app-row-title";
         title.textContent = w.title;
-        row.append(dot, title);
+        row.append(icon, title, dot);
         row.addEventListener("click", async () => {
           buzz();
           try {

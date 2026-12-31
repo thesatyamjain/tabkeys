@@ -533,11 +533,26 @@ button:focus-visible, input:focus-visible {
   background: var(--accent-soft);
 }
 
+.app-row-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--cap-mod);
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .app-row-dot {
   width: 7px;
   height: 7px;
   border-radius: 999px;
   flex-shrink: 0;
+  margin-left: auto;
   background: var(--ink-dim);
   opacity: 0.45;
 }

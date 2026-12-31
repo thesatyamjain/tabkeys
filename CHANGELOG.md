@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.32] - 2026-12-31
 
 ### Added
 - **App-only display brightness & idle auto-dim (`MainActivity.kt`, `static/index.html`, `static/app.js`):** Added zero-permission `TabKeysNative.setBrightness()` (window-scoped only, never alters system brightness), a **Brightness** preset cycler in **Options** (**Comfort 35%** default, **Night 15%**, **Balanced 60%**, **System**), and automatic dim to **8%** after `45 s` idle (instant restore on next touch).

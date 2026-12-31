@@ -193,6 +193,7 @@
         <button type="button" class="macro-btn strip-btn" data-macro="MetaLeft+D" title="Show desktop (Win+D)">Desktop</button>
       </div>
       <div class="keys-strip-toggles" role="group" aria-label="Keyboard bar toggles">
+        <button id="strip-btn-apps" type="button" class="strip-btn strip-toggle" title="Switch open PC app">Apps</button>
         <button id="strip-btn-text" type="button" class="strip-btn strip-toggle" aria-pressed="false" title="Toggle text & dictation bar">Text</button>
       </div>
     </div>
@@ -296,6 +297,20 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <div id="apps-modal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="apps-title" hidden>
+    <div class="guide-card apps-card">
+      <div class="guide-head">
+        <h2 id="apps-title" class="guide-title">Switch PC App</h2>
+        <div class="apps-head-actions">
+          <button id="btn-apps-taskview" type="button" class="tool-btn">Task View</button>
+          <button id="btn-apps-refresh" type="button" class="tool-btn">Refresh</button>
+          <button id="btn-apps-close" type="button" class="tool-btn">Close</button>
+        </div>
+      </div>
+      <div id="apps-list" class="apps-list" role="list"></div>
+    </div>
   </div>
 
   <div id="welcome-modal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>

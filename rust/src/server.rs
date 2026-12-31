@@ -536,6 +536,94 @@ fn foreground_title_lower() -> Option<String> {
 }
 
 #[cfg(windows)]
+fn list_open_windows() -> Vec<(isize, String, bool)> {
+    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowTextW, IsWindowVisible,
+        GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+    };
+
+    struct Ctx {
+        fg: isize,
+        out: Vec<(isize, String, bool)>,
+    }
+
+    unsafe extern "system" fn enum_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let ctx = &mut *(lparam as *mut Ctx);
+        if ctx.out.len() >= 16 {
+            return 0;
+        }
+        if IsWindowVisible(hwnd) == 0 {
+            return 1;
+        }
+        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        if (ex & WS_EX_TOOLWINDOW) != 0 {
+            return 1;
+        }
+        let mut buf = [0u16; 256];
+        let len = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        if len <= 0 {
+            return 1;
+        }
+        let mut title = String::from_utf16_lossy(&buf[..len as usize]).trim().to_string();
+        if title.is_empty()
+            || title == "Program Manager"
+            || title == "Microsoft Text Input Application"
+            || title == "Windows Input Experience"
+        {
+            return 1;
+        }
+        if title.chars().count() > 80 {
+            title = title.chars().take(77).collect::<String>() + "...";
+        }
+        let raw = hwnd as isize;
+        ctx.out.push((raw, title, raw == ctx.fg));
+        1
+    }
+
+    let mut ctx = Ctx {
+        fg: unsafe { GetForegroundWindow() as isize },
+        out: Vec::new(),
+    };
+    unsafe {
+        EnumWindows(Some(enum_cb), &mut ctx as *mut Ctx as LPARAM);
+    }
+    ctx.out
+}
+
+#[cfg(not(windows))]
+fn list_open_windows() -> Vec<(isize, String, bool)> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+fn focus_window_by_hwnd(target: isize) -> bool {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+    };
+    // Only allow focusing windows currently in the enumerated top-level list.
+    if !list_open_windows().iter().any(|(h, _, _)| *h == target) {
+        return false;
+    }
+    let hwnd = target as HWND;
+    unsafe {
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        } else {
+            ShowWindow(hwnd, SW_SHOW);
+        }
+        SetForegroundWindow(hwnd);
+    }
+    true
+}
+
+#[cfg(not(windows))]
+fn focus_window_by_hwnd(_target: isize) -> bool {
+    false
+}
+
+#[cfg(windows)]
 fn active_vibe_bucket() -> &'static str {
     let Some(t) = foreground_title_lower() else {
         return "";
@@ -688,6 +776,20 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                     &[],
                     wants_close,
                 ),
+                "/api/windows" => {
+                    let tok = extract_token(&req.headers);
+                    if !ctx.auth.is_valid_token(tok.as_deref(), true) {
+                        send_json(&mut writer, 401, json!({"ok": false, "error": "Pairing required"}), &[], wants_close)
+                    } else {
+                        let list: Vec<_> = list_open_windows()
+                            .into_iter()
+                            .map(|(hwnd, title, active)| {
+                                json!({"hwnd": hwnd, "title": title, "active": active})
+                            })
+                            .collect();
+                        send_json(&mut writer, 200, json!({"ok": true, "windows": list}), &[], wants_close)
+                    }
+                }
                 "/api/session" => {
                     let tok = extract_token(&req.headers);
                     let paired = ctx.auth.is_valid_token(tok.as_deref(), false);
@@ -784,6 +886,36 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                         let _ = send_json(&mut writer, 200, json!({"ok": true, "token": tok}), &[("Set-Cookie", &cookie)], wants_close);
                     } else {
                         let _ = send_json(&mut writer, 401, json!({"ok": false, "error": "Incorrect PIN"}), &[], wants_close);
+                    }
+                }
+                "/api/focus" => {
+                    let tok = extract_token(&req.headers);
+                    if !ctx.auth.is_valid_token(tok.as_deref(), true) {
+                        drain_small_body(&mut reader, &req.headers);
+                        let _ = send_json(&mut writer, 401, json!({"ok": false, "error": "Pairing required"}), &[], true);
+                        break;
+                    }
+                    let Some(len) = content_length(&req.headers).filter(|&n| n > 0 && n <= 1024) else {
+                        let _ = send_json(&mut writer, 400, json!({"ok": false, "error": "Invalid body"}), &[], true);
+                        break;
+                    };
+                    let Some(raw) = read_exact_body(&mut reader, len as usize) else {
+                        let _ = send_json(&mut writer, 400, json!({"ok": false, "error": "Invalid body"}), &[], true);
+                        break;
+                    };
+                    body_consumed = true;
+                    let Ok(val) = serde_json::from_slice::<serde_json::Value>(&raw) else {
+                        let _ = send_json(&mut writer, 400, json!({"ok": false, "error": "Invalid JSON"}), &[], close_after(body_consumed));
+                        break;
+                    };
+                    let Some(hwnd) = val.get("hwnd").and_then(|v| v.as_i64()) else {
+                        let _ = send_json(&mut writer, 400, json!({"ok": false, "error": "Missing hwnd"}), &[], close_after(body_consumed));
+                        break;
+                    };
+                    if focus_window_by_hwnd(hwnd as isize) {
+                        let _ = send_json(&mut writer, 200, json!({"ok": true}), &[], close_after(body_consumed));
+                    } else {
+                        let _ = send_json(&mut writer, 404, json!({"ok": false, "error": "Window not found"}), &[], close_after(body_consumed));
                     }
                 }
                 "/api/unpair" => {

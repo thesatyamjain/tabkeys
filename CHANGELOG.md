@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Live PC App Switcher (`rust/src/server.rs`, `static/index.html`, `static/style.css`, `static/app.js`):** Added auth-protected `GET /api/windows` (up to 16 visible top-level windows) and `POST /api/focus` (validated against the live open-window list before restoring/focusing), plus an **`Apps`** button on the Touch Bar opening a themed switcher modal with active-window dot, **Refresh**, and **Task View** (`Win+Tab`).
+
 ### Fixed
 - **Windows PC Hide / close-to-tray button (`rust/src/tray.rs`, `rust/src/ui.rs`):** Added direct Win32 `ShowWindow(hwnd, SW_HIDE)` inside `TrayHandle::hide_main_window()` called from `hide_to_tray()` so hiding the frameless `WS_POPUP` window always removes it cleanly from the screen and taskbar.
 

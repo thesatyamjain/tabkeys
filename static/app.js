@@ -80,6 +80,12 @@
   const touchbarAppBtn = document.getElementById("touchbar-app");
   const touchbarMacrosEl = document.getElementById("touchbar-macros");
   const stripBtnText = document.getElementById("strip-btn-text");
+  const stripBtnApps = document.getElementById("strip-btn-apps");
+  const appsModal = document.getElementById("apps-modal");
+  const appsList = document.getElementById("apps-list");
+  const btnAppsTaskView = document.getElementById("btn-apps-taskview");
+  const btnAppsRefresh = document.getElementById("btn-apps-refresh");
+  const btnAppsClose = document.getElementById("btn-apps-close");
   const stripBtnFn = document.getElementById("strip-btn-fn");
   const glideBar = document.getElementById("glide-bar");
   const viewKeys = document.getElementById("view-keys");
@@ -2027,6 +2033,91 @@
     closeOptionsMenu();
     if (show) textInput.focus();
   });
+
+  function closeAppsModal() {
+    if (appsModal) appsModal.hidden = true;
+  }
+
+  async function loadOpenApps() {
+    if (!appsList) return;
+    appsList.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "apps-empty";
+    loading.textContent = "Loading open PC windows…";
+    appsList.appendChild(loading);
+    try {
+      const headers = {};
+      if (state.token) headers["X-TabKeys-Token"] = state.token;
+      const res = await fetch("/api/windows", { headers, credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) throw new Error("failed");
+      const data = await res.json();
+      const wins = Array.isArray(data.windows) ? data.windows : [];
+      appsList.replaceChildren();
+      if (!wins.length) {
+        const empty = document.createElement("p");
+        empty.className = "apps-empty";
+        empty.textContent = "No open PC apps detected. Try Task View.";
+        appsList.appendChild(empty);
+        return;
+      }
+      for (const w of wins) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "app-row" + (w.active ? " is-active" : "");
+        const dot = document.createElement("span");
+        dot.className = "app-row-dot";
+        dot.setAttribute("aria-hidden", "true");
+        const title = document.createElement("span");
+        title.className = "app-row-title";
+        title.textContent = w.title;
+        row.append(dot, title);
+        row.addEventListener("click", async () => {
+          buzz();
+          try {
+            const fh = { "Content-Type": "application/json" };
+            if (state.token) fh["X-TabKeys-Token"] = state.token;
+            await fetch("/api/focus", {
+              method: "POST",
+              headers: fh,
+              credentials: "same-origin",
+              body: JSON.stringify({ hwnd: w.hwnd }),
+            });
+          } catch {}
+          closeAppsModal();
+          setTimeout(pingSession, 250);
+        });
+        appsList.appendChild(row);
+      }
+    } catch {
+      appsList.replaceChildren();
+      const err = document.createElement("p");
+      err.className = "apps-empty";
+      err.textContent = "Could not load windows. Use Task View or Alt+Tab.";
+      appsList.appendChild(err);
+    }
+  }
+
+  if (stripBtnApps && appsModal) {
+    stripBtnApps.addEventListener("click", () => {
+      buzz();
+      appsModal.hidden = false;
+      loadOpenApps();
+    });
+  }
+  if (btnAppsClose) btnAppsClose.addEventListener("click", closeAppsModal);
+  if (btnAppsRefresh) btnAppsRefresh.addEventListener("click", () => { buzz(); loadOpenApps(); });
+  if (btnAppsTaskView) {
+    btnAppsTaskView.addEventListener("click", () => {
+      buzz();
+      sendInput({ type: "key", code: "Tab", mods: ["win"] });
+      closeAppsModal();
+    });
+  }
+  if (appsModal) {
+    appsModal.addEventListener("click", (e) => {
+      if (e.target === appsModal) closeAppsModal();
+    });
+  }
 
   if (stripBtnText) {
     stripBtnText.addEventListener("click", () => {

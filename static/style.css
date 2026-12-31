@@ -487,6 +487,92 @@ button:focus-visible, input:focus-visible {
   gap: 8px;
 }
 
+/* Open PC App Switcher modal */
+.apps-card {
+  max-width: 480px;
+}
+
+.apps-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 60vh;
+}
+
+.app-row {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 150ms ease-out;
+}
+
+.app-row.is-active {
+  border-color: var(--accent-border, var(--accent));
+  background: var(--accent-soft);
+}
+
+.app-row-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--ink-dim);
+  opacity: 0.45;
+}
+
+.app-row.is-active .app-row-dot {
+  background: var(--ok);
+  opacity: 1;
+}
+
+.app-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apps-empty {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+@media (hover: hover) {
+  .app-row:hover {
+    background: var(--cap-mod);
+    border-color: var(--border-hi, #4a453d);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-row:not(:disabled):active {
+    transform: scale(0.96);
+  }
+}
+
 .pair-error {
   margin: 0;
   font-size: 13px;

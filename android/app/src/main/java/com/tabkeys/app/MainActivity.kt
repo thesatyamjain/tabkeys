@@ -92,21 +92,22 @@ class MainActivity : Activity() {
 
     private class TabKeysBridge(private val view: View) {
         @JavascriptInterface
-        fun setBrightness(level: Float) {
-            runOnUiThread {
-                val lp = window.attributes
-                lp.screenBrightness = if (level >= 0.99f) -1f else level.coerceIn(0.05f, 1.0f)
-                window.attributes = lp
-            }
-        }
-
-        @JavascriptInterface
         fun haptic() {
             view.post {
                 view.performHapticFeedback(
                     HapticFeedbackConstants.KEYBOARD_TAP,
                     HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING or HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
                 )
+            }
+        }
+
+        @JavascriptInterface
+        fun setBrightness(level: Float) {
+            val safe = if (level < 0f) -1f else level.coerceIn(0.05f, 1.0f)
+            view.post {
+                val lp = window.attributes
+                lp.screenBrightness = safe
+                window.attributes = lp
             }
         }
     }
@@ -1141,9 +1142,6 @@ class MainActivity : Activity() {
     private fun showConnect(message: String? = null) {
         webView.visibility = View.GONE
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val lp = window.attributes
-        lp.screenBrightness = -1f
-        window.attributes = lp
         connectPanel.visibility = View.VISIBLE
         if (message != null) {
             errorText.text = message

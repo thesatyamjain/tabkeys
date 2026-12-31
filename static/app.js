@@ -66,34 +66,8 @@
   const btnAutopair = document.getElementById("btn-autopair");
   const btnPhoto = document.getElementById("btn-photo");
   const btnFrow = document.getElementById("btn-frow");
-  const brightnessSlider = document.getElementById("brightness-slider");
-  const brightnessVal = document.getElementById("brightness-val");
-  const screenDimmer = document.getElementById("screen-dimmer");
-  const BRIGHTNESS_KEY = "tabkeys_brightness";
-
-  function applyBrightness(pct) {
-    const clamped = Math.max(10, Math.min(100, Number(pct) || 100));
-    if (brightnessSlider) brightnessSlider.value = String(clamped);
-    if (brightnessVal) brightnessVal.textContent = clamped >= 100 ? "Auto" : `${clamped}%`;
-    if (window.TabKeysNative && typeof window.TabKeysNative.setBrightness === "function") {
-      try {
-        window.TabKeysNative.setBrightness(clamped / 100);
-      } catch {}
-      if (screenDimmer) screenDimmer.style.opacity = "0";
-    } else if (screenDimmer) {
-      screenDimmer.style.opacity = clamped >= 100 ? "0" : String(((100 - clamped) / 100) * 0.78);
-    }
-  }
-
-  applyBrightness(localStorage.getItem(BRIGHTNESS_KEY) || "100");
-  if (brightnessSlider) {
-    brightnessSlider.addEventListener("input", () => {
-      const v = Number(brightnessSlider.value) || 100;
-      localStorage.setItem(BRIGHTNESS_KEY, String(v));
-      applyBrightness(v);
-    });
-  }
-
+  const btnBrightness = document.getElementById("btn-brightness");
+  const brightnessLabel = document.getElementById("brightness-label");
   const btnHaptic = document.getElementById("btn-haptic");
   const btnUnlock = document.getElementById("btn-unlock");
   const btnGuide = document.getElementById("btn-guide");
@@ -464,18 +438,66 @@
     }
   }
 
+  const BRIGHTNESS_KEY = "tabkeys_brightness";
+  const BRIGHTNESS_PRESETS = [
+    { id: "comfort", label: "Comfort", value: 0.35 },
+    { id: "night", label: "Night", value: 0.15 },
+    { id: "balanced", label: "Balanced", value: 0.6 },
+    { id: "system", label: "System", value: -1 },
+  ];
+  let brightnessIdx = Math.max(
+    0,
+    BRIGHTNESS_PRESETS.findIndex((p) => p.id === (localStorage.getItem(BRIGHTNESS_KEY) || "comfort"))
+  );
+  let screenDimmed = false;
+
+  function applyAppBrightness(value) {
+    if (window.TabKeysNative && typeof window.TabKeysNative.setBrightness === "function") {
+      try {
+        window.TabKeysNative.setBrightness(value);
+      } catch {}
+    }
+  }
+
+  function syncBrightnessUi() {
+    const preset = BRIGHTNESS_PRESETS[brightnessIdx];
+    if (brightnessLabel) brightnessLabel.textContent = preset.label;
+    if (!screenDimmed) applyAppBrightness(preset.value);
+  }
+
+  syncBrightnessUi();
+  if (btnBrightness) {
+    btnBrightness.addEventListener("click", () => {
+      buzz();
+      brightnessIdx = (brightnessIdx + 1) % BRIGHTNESS_PRESETS.length;
+      localStorage.setItem(BRIGHTNESS_KEY, BRIGHTNESS_PRESETS[brightnessIdx].id);
+      screenDimmed = false;
+      syncBrightnessUi();
+    });
+  }
+
   let lastUserActivityMs = Date.now();
   let lastHeartbeatMs = 0;
 
   document.addEventListener("pointerdown", () => {
     lastUserActivityMs = Date.now();
+    if (screenDimmed) {
+      screenDimmed = false;
+      applyAppBrightness(BRIGHTNESS_PRESETS[brightnessIdx].value);
+    }
   }, { passive: true });
 
   function startHeartbeat() {
     stopHeartbeat();
     heartbeatTimer = setInterval(() => {
       const now = Date.now();
-      const idle = now - lastUserActivityMs > 60_000;
+      const idleMs = now - lastUserActivityMs;
+      // Auto-dim to 8% after 45s untouched to save battery, screen, and eyes.
+      if (!deck.hidden && !document.hidden && idleMs > 45_000 && !screenDimmed) {
+        screenDimmed = true;
+        applyAppBrightness(0.08);
+      }
+      const idle = idleMs > 60_000;
       if (idle && now - lastHeartbeatMs < 15_000) return;
       lastHeartbeatMs = now;
       pingSession();

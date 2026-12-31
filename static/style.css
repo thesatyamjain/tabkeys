@@ -822,6 +822,13 @@ button:focus-visible, input:focus-visible {
   }
 }
 
+.menu-val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-text, var(--accent));
+}
+
 .menu-switch {
   width: 28px;
   height: 16px;
@@ -859,44 +866,6 @@ button:focus-visible, input:focus-visible {
   height: 1px;
   background: var(--border);
   margin: 4px 6px;
-}
-
-.menu-brightness {
-  padding: 6px 10px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.menu-brightness-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.menu-brightness-val {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.menu-brightness-slider {
-  width: 100%;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.screen-dimmer {
-  position: fixed;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 9999;
 }
 
 @media (prefers-reduced-motion: reduce) {

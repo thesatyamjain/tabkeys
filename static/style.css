@@ -2577,13 +2577,15 @@ html[data-kb-style] #view-keys .key {
   overflow: hidden;
   transition: transform 70ms ease-out, box-shadow 70ms ease-out;
 }
-/* Sculpted cylindrical/spherical top dish with molded side-wall taper */
+/* Sculpted cylindrical/spherical top dish with molded side-wall taper & subtle PBT grain */
 html[data-kb-style] #view-keys .key::before {
   content: "";
   position: absolute;
   inset: 3px 5px 7px 5px;
   border-radius: 5px;
-  background: radial-gradient(ellipse 90% 70% at 50% 35%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.0) 70%);
+  background-image:
+    radial-gradient(ellipse 90% 70% at 50% 35%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.0) 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.28),
     inset 0 -1px 2px rgba(0, 0, 0, 0.14),
@@ -2709,9 +2711,10 @@ html[data-kb-style="retro"] #view-keys [data-code="Delete"] {
     linear-gradient(180deg, #e64135 0%, #b92318 100%);
 }
 
-/* 2. Mono Slate — anodized silver bezel, low-profile concave pebble caps, vermilion Esc & arrows */
+/* 2. Mono Slate — brushed anodized bezel, low-profile concave pebble caps, dye-sub ink */
 html[data-kb-style="mono"] #view-keys {
   background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, rgba(0, 0, 0, 0.025) 1px 3px),
     linear-gradient(180deg, #c2c3bf 0%, #a5a6a2 100%);
   border-color: #848580;
   box-shadow:
@@ -2720,7 +2723,8 @@ html[data-kb-style="mono"] #view-keys {
     0 14px 30px rgba(0, 0, 0, 0.3);
 }
 html[data-kb-style="mono"] #view-keys .key {
-  border-radius: 9px;
+  border-radius: 10px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
   background: linear-gradient(180deg, #f7f7f5 0%, #e1e1dd 100%);
   color: #2c2c29;
   border-color: #c2c2bd;
@@ -2732,9 +2736,11 @@ html[data-kb-style="mono"] #view-keys .key {
 }
 html[data-kb-style="mono"] #view-keys .key::before {
   inset: 3px 4px 6px 4px;
-  border-radius: 7px;
-  background: radial-gradient(ellipse 85% 65% at 50% 45%, rgba(0, 0, 0, 0.04) 0%, rgba(255, 255, 255, 0.55) 100%);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 0 rgba(255, 255, 255, 0.75);
+  border-radius: 8px;
+  background-image:
+    radial-gradient(ellipse 85% 65% at 50% 45%, rgba(0, 0, 0, 0.045) 0%, rgba(255, 255, 255, 0.55) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.09), 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 html[data-kb-style="mono"] #view-keys .key-mod,
 html[data-kb-style="mono"] #view-keys .key-fn {
@@ -2860,10 +2866,11 @@ html[data-kb-style="cyber"] #view-keys {
     0 12px 28px rgba(0, 0, 0, 0.3);
 }
 html[data-kb-style="cyber"] #view-keys .key {
-  border-radius: 10px;
+  border-radius: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
   background: linear-gradient(180deg, #3575df 0%, #1c4ca1 100%);
   color: #f4f8ff;
   border-color: #133674;
@@ -2874,9 +2881,9 @@ html[data-kb-style="cyber"] #view-keys .key {
     inset 0 -3px 4px rgba(0, 0, 0, 0.22);
 }
 html[data-kb-style="cyber"] #view-keys .key::before {
-  inset: 2px 4px 7px 4px;
-  border-radius: 8px;
-  background: radial-gradient(ellipse 80% 55% at 50% 25%, rgba(255, 255, 255, 0.35) 0%, transparent 65%);
+  inset: 4px 6px 9px 6px;
+  border-radius: 9px;
+  background: radial-gradient(ellipse 80% 55% at 50% 25%, rgba(255, 255, 255, 0.38) 0%, transparent 65%);
 }
 html[data-kb-style="cyber"] #view-keys .key-sub { color: rgba(244, 248, 255, 0.84); }
 html[data-kb-style="cyber"] #view-keys [data-code="Space"] {
@@ -2947,7 +2954,7 @@ html[data-kb-style="matcha"] #view-keys {
     0 12px 26px rgba(0, 0, 0, 0.22);
 }
 html[data-kb-style="matcha"] #view-keys .key {
-  border-radius: 11px;
+  border-radius: 13px;
   background: linear-gradient(180deg, #fdfbf5 0%, #ebe5d6 100%);
   color: #36412e;
   border-color: #cdc7b6;
@@ -2958,9 +2965,11 @@ html[data-kb-style="matcha"] #view-keys .key {
     inset 0 -3px 4px rgba(101, 124, 66, 0.08);
 }
 html[data-kb-style="matcha"] #view-keys .key::before {
-  inset: 3px 4px 6px 4px;
-  border-radius: 9px;
-  background: radial-gradient(ellipse 85% 65% at 50% 30%, rgba(255, 255, 255, 0.65) 0%, transparent 72%);
+  inset: 4px 5px 8px 5px;
+  border-radius: 10px;
+  background-image:
+    radial-gradient(ellipse 85% 65% at 50% 30%, rgba(255, 255, 255, 0.65) 0%, transparent 72%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
 }
 html[data-kb-style="matcha"] #view-keys .key-mod,
 html[data-kb-style="matcha"] #view-keys .key-fn {
@@ -3012,8 +3021,12 @@ html[data-kb-style="card"] #view-keys .key {
     inset 0 1px 0 rgba(255, 255, 255, 0.75),
     inset 0 -2px 3px rgba(142, 27, 34, 0.08);
 }
-/* Tiny playing-card diamond pip in bottom-right of alpha caps */
+/* Top-left serif engrave & bottom-right crimson diamond pip so legends never overlap */
 html[data-kb-style="card"] #view-keys .key[data-alpha="1"] {
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 6px 0 0 8px;
+  font-size: 13px;
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 1l4 5-4 5-4-5z' fill='%23a61e26'/%3E%3C/svg%3E"),
     linear-gradient(180deg, #faf1da 0%, #e4d4b0 100%);

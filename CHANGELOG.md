@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Optional Three.js 3D Keycap Showcase (`static/vendor/three.min.js`, `static/showcase3d.js`, `static/index.html`, `static/app.js`, `static/style.css`):** Added **Options → 3D Showcase** modal using offline-bundled Three.js `0.149.0` (MIT), lazy-loaded only when opened and paused completely when closed for zero battery/typing overhead. Drag to orbit, tap 3D keycaps to press them, and switch live between all 7 keycap styles.
+
 ### Changed
 - **Sculpted keycap geometry & novelty patterns (`static/style.css`):** Upgraded all 6 custom keycap themes (**Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, **Card**) with 3D cylindrical/spherical top dishes (`::before` sheen), 4px bottom skirts, reduced-motion-safe press travel, RX-93 **Enter** shield stripe & **Esc** glow, **Cyber** blueprint circuit **Spacebar**, **Matcha** golden-yellow `Shift`/`Enter`, and **Card** harlequin diamond `ShiftLeft` + checkerboard **Spacebar**.
 

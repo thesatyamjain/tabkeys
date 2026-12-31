@@ -3018,3 +3018,34 @@ html[data-kb-style="card"] #view-keys .key-sub { opacity: 0.8; }
 html[data-kb-style="card"] #view-keys .key.is-down {
   box-shadow: 0 1px 0 #551014, inset 0 2px 3px rgba(0, 0, 0, 0.2);
 }
+
+/* ---------- 3D Showcase Modal (lazy-loaded Three.js) ---------- */
+.showcase-3d-card {
+  width: min(760px, 94vw);
+  max-width: 94vw;
+  padding: 14px;
+}
+.showcase-3d-canvas {
+  width: 100%;
+  height: min(56vh, 420px);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border, #33312d);
+  background: #161513;
+  display: grid;
+  place-items: center;
+  color: var(--muted, #a79f93);
+  font-size: 13px;
+}
+.showcase-3d-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  justify-content: center;
+}
+.showcase-3d-styles .tool-btn.is-active {
+  background: var(--accent, #e05a2b);
+  border-color: var(--accent, #e05a2b);
+  color: #fff8f5;
+}

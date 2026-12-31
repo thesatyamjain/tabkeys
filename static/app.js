@@ -2390,6 +2390,88 @@
       kbStyleIdx = (kbStyleIdx + 1) % KB_STYLES.length;
       localStorage.setItem(KB_STYLE_KEY, KB_STYLES[kbStyleIdx].id);
       applyKbStyle();
+      if (window.TabKeys3D) window.TabKeys3D.setStyle(KB_STYLES[kbStyleIdx].id);
+    });
+  }
+
+  // Lazy-loaded Three.js 3D Showcase (zero bundle/battery cost until opened)
+  const btnShowcase3d = document.getElementById("btn-showcase-3d");
+  const showcase3dModal = document.getElementById("showcase-3d-modal");
+  const showcase3dCanvas = document.getElementById("showcase-3d-canvas");
+  const showcase3dStyles = document.getElementById("showcase-3d-styles");
+  const btnShowcase3dClose = document.getElementById("btn-showcase-3d-close");
+  let showcase3dLoading = null;
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) {
+        resolve();
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error(`Failed to load ${src}`));
+      document.head.appendChild(s);
+    });
+  }
+
+  function renderShowcaseStyleChips() {
+    if (!showcase3dStyles) return;
+    showcase3dStyles.replaceChildren();
+    const cur = KB_STYLES[kbStyleIdx]?.id || "default";
+    for (let i = 0; i < KB_STYLES.length; i += 1) {
+      const s = KB_STYLES[i];
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "tool-btn" + (s.id === cur ? " is-active" : "");
+      chip.textContent = s.label;
+      chip.addEventListener("click", () => {
+        buzz();
+        kbStyleIdx = i;
+        localStorage.setItem(KB_STYLE_KEY, s.id);
+        applyKbStyle();
+        if (window.TabKeys3D) window.TabKeys3D.setStyle(s.id);
+        renderShowcaseStyleChips();
+      });
+      showcase3dStyles.appendChild(chip);
+    }
+  }
+
+  function closeShowcase3d() {
+    if (showcase3dModal) showcase3dModal.hidden = true;
+    if (window.TabKeys3D) window.TabKeys3D.close();
+  }
+
+  if (btnShowcase3d && showcase3dModal && showcase3dCanvas) {
+    btnShowcase3d.addEventListener("click", async () => {
+      buzz();
+      closeOptionsMenu();
+      showcase3dModal.hidden = false;
+      renderShowcaseStyleChips();
+      if (!window.TabKeys3D) {
+        showcase3dCanvas.textContent = "Loading 3D Showcase…";
+        try {
+          if (!showcase3dLoading) {
+            showcase3dLoading = loadScriptOnce("/vendor/three.min.js")
+              .then(() => loadScriptOnce("/showcase3d.js"));
+          }
+          await showcase3dLoading;
+        } catch {
+          showcase3dLoading = null;
+          showcase3dCanvas.textContent = "Could not load Three.js 3D showcase.";
+          return;
+        }
+      }
+      if (window.TabKeys3D) {
+        window.TabKeys3D.open(showcase3dCanvas, KB_STYLES[kbStyleIdx]?.id || "default");
+      }
+    });
+  }
+  if (btnShowcase3dClose) btnShowcase3dClose.addEventListener("click", closeShowcase3d);
+  if (showcase3dModal) {
+    showcase3dModal.addEventListener("click", (e) => {
+      if (e.target === showcase3dModal) closeShowcase3d();
     });
   }
 

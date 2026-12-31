@@ -134,6 +134,9 @@
               <span>Keycap style</span>
               <span id="kb-style-label" class="menu-val">Default</span>
             </button>
+            <button id="btn-showcase-3d" type="button" class="menu-item" role="menuitem" title="Open interactive Three.js 3D keycap preview">
+              <span>3D Showcase</span>
+            </button>
             <button id="btn-frow" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
               <span>Fn row</span>
               <span class="menu-switch" aria-hidden="true"></span>
@@ -318,6 +321,17 @@
         </div>
       </div>
       <div id="apps-list" class="apps-list" role="list"></div>
+    </div>
+  </div>
+
+  <div id="showcase-3d-modal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="showcase-3d-title" hidden>
+    <div class="guide-card showcase-3d-card">
+      <div class="guide-head">
+        <h2 id="showcase-3d-title" class="guide-title">3D Keycap Showcase</h2>
+        <button id="btn-showcase-3d-close" type="button" class="tool-btn">Close</button>
+      </div>
+      <div id="showcase-3d-canvas" class="showcase-3d-canvas" aria-label="Drag to rotate, tap keys to press"></div>
+      <div id="showcase-3d-styles" class="showcase-3d-styles" role="group" aria-label="Keycap styles"></div>
     </div>
   </div>
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.37] - 2026-12-31
+
 ### Added
 - **Real Windows app icons in Switch PC App (`rust/src/server.rs`, `static/app.js`, `static/style.css`):** Added auth-protected `GET /api/window-icon?hwnd=<id>` extracting real `32×32` `HICON` bitmaps via `WM_GETICON` / `GetClassLongPtrW` / `ExtractIconExW` + `DrawIconEx` as lightweight `4.1 KB` uncompressed `image/bmp` responses (zero new dependencies, cached 120s), with automatic fallback to the tinted SVG/initial badge if an icon is unavailable.
 - **App icons in Switch PC App modal (`static/app.js`, `static/style.css`):** Added tinted `28×28` inline-SVG app icon badges (`makeAppIconBadge`) for browsers, IDEs/AI tools, terminals, Explorer, media, chat, docs, Settings, and design apps (with crisp monogram fallback for unknown apps), plus moved the active-window dot to the right edge.

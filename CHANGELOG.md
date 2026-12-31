@@ -5,6 +5,9 @@
 ### Added
 - **Paired PC ↔ Tablet version sync (`rust/src/server.rs`, `rust/src/ui.rs`, `MainActivity.kt`, `static/app.js`):** When connected, compares `pcVersion` vs `apkVersion` once per session: if PC is newer, triggers Android's existing HTTPS + SHA-256 GitHub Releases updater; if tablet is newer, calls auth-protected `POST /api/update-check` so the PC pops open its **Update Available** dialog.
 
+### Fixed
+- **PC App Switcher (`rust/src/server.rs`, `static/app.js`):** Added Win32 `AttachThreadInput` + `BringWindowToTop` + `VK_MENU` fallback in `focus_window_by_hwnd()` so switching apps actually steals focus from Windows' tray foreground lock; skipped cloaked (`DWMWA_CLOAKED`) and owned popup windows in `list_open_windows()` (raised cap to 24); surfaced error status when `/api/focus` fails.
+
 ## [0.7.32] - 2026-12-31
 
 ### Added

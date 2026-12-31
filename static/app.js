@@ -2190,13 +2190,16 @@
           try {
             const fh = { "Content-Type": "application/json" };
             if (state.token) fh["X-TabKeys-Token"] = state.token;
-            await fetch("/api/focus", {
+            const fr = await fetch("/api/focus", {
               method: "POST",
               headers: fh,
               credentials: "same-origin",
               body: JSON.stringify({ hwnd: w.hwnd }),
             });
-          } catch {}
+            if (!fr.ok) setStatus("Could not switch window", "error");
+          } catch {
+            setStatus("Could not switch window", "error");
+          }
           closeAppsModal();
           setTimeout(pingSession, 250);
         });

@@ -540,9 +540,10 @@ fn foreground_title_lower() -> Option<String> {
 #[cfg(windows)]
 fn list_open_windows() -> Vec<(isize, String, bool)> {
     use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowTextW, IsWindowVisible,
-        GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+        EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowTextW,
+        IsWindowVisible, GWL_EXSTYLE, GW_OWNER, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
 
     struct Ctx {
@@ -552,14 +553,27 @@ fn list_open_windows() -> Vec<(isize, String, bool)> {
 
     unsafe extern "system" fn enum_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let ctx = &mut *(lparam as *mut Ctx);
-        if ctx.out.len() >= 16 {
+        if ctx.out.len() >= 24 {
             return 0;
         }
         if IsWindowVisible(hwnd) == 0 {
             return 1;
         }
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        if (ex & WS_EX_TOOLWINDOW) != 0 {
+        if (ex & WS_EX_TOOLWINDOW) != 0 && (ex & WS_EX_APPWINDOW) == 0 {
+            return 1;
+        }
+        if GetWindow(hwnd, GW_OWNER) != std::ptr::null_mut() && (ex & WS_EX_APPWINDOW) == 0 {
+            return 1;
+        }
+        let mut cloaked: u32 = 0;
+        let hr = DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED as u32,
+            &mut cloaked as *mut u32 as *mut _,
+            std::mem::size_of::<u32>() as u32,
+        );
+        if hr == 0 && cloaked != 0 {
             return 1;
         }
         let mut buf = [0u16; 256];
@@ -601,8 +615,13 @@ fn list_open_windows() -> Vec<(isize, String, bool)> {
 #[cfg(windows)]
 fn focus_window_by_hwnd(target: isize) -> bool {
     use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        keybd_event, KEYEVENTF_KEYUP, VK_MENU,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+        SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
     };
     // Only allow focusing windows currently in the enumerated top-level list.
     if !list_open_windows().iter().any(|(h, _, _)| *h == target) {
@@ -615,9 +634,37 @@ fn focus_window_by_hwnd(target: isize) -> bool {
         } else {
             ShowWindow(hwnd, SW_SHOW);
         }
+        // Tray host usually lacks foreground lock; attach thread input so Win10/11 allows switching.
+        let cur_tid = GetCurrentThreadId();
+        let fg_hwnd = GetForegroundWindow();
+        let fg_tid = if !fg_hwnd.is_null() {
+            GetWindowThreadProcessId(fg_hwnd, std::ptr::null_mut())
+        } else {
+            0
+        };
+        let tgt_tid = GetWindowThreadProcessId(hwnd, std::ptr::null_mut());
+        let att_fg = fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(cur_tid, fg_tid, 1) != 0;
+        let att_tgt = tgt_tid != 0 && tgt_tid != cur_tid && tgt_tid != fg_tid
+            && AttachThreadInput(cur_tid, tgt_tid, 1) != 0;
+
+        BringWindowToTop(hwnd);
         SetForegroundWindow(hwnd);
+
+        if GetForegroundWindow() != hwnd {
+            keybd_event(VK_MENU as u8, 0, 0, 0);
+            keybd_event(VK_MENU as u8, 0, KEYEVENTF_KEYUP, 0);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+        }
+
+        if att_tgt {
+            AttachThreadInput(cur_tid, tgt_tid, 0);
+        }
+        if att_fg {
+            AttachThreadInput(cur_tid, fg_tid, 0);
+        }
+        GetForegroundWindow() == hwnd
     }
-    true
 }
 
 #[cfg(not(windows))]

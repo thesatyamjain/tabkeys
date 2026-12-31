@@ -39,8 +39,11 @@
     MetaRight: "win",
   };
 
-  const REPEAT_DELAY_MS = 520;
+  const REPEAT_DELAY_MS = 500;
   const REPEAT_INTERVAL_MS = 65;
+  const REPEATABLE_KEYS = new Set([
+    "Backspace", "Delete", "Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+  ]);
   const DOUBLE_TAP_MS = 360;
 
   // Elements
@@ -1532,19 +1535,6 @@
         };
         pendingTaps.set(e.pointerId, entry);
         activeGlide = entry;
-        entry.repeatDelay = setTimeout(() => {
-          entry.repeatDelay = null;
-          if (entry.released || !pendingTaps.has(e.pointerId) || entry.gliding) return;
-          pendingTaps.delete(e.pointerId);
-          entry.repeating = true;
-          fireKey(def.code);
-          entry.repeatTimer = setInterval(() => {
-            if (entry.released) return;
-            fireKey(def.code);
-          }, REPEAT_INTERVAL_MS);
-          repeatTimer = entry.repeatTimer;
-        }, REPEAT_DELAY_MS);
-        repeatDelay = entry.repeatDelay;
         return;
       }
 
@@ -1553,7 +1543,7 @@
       } catch {}
 
       fireKey(def.code);
-      if (def.code !== "CapsLock") {
+      if (REPEATABLE_KEYS.has(def.code)) {
         repeatDelay = setTimeout(() => {
           repeatTimer = setInterval(() => fireKey(def.code), REPEAT_INTERVAL_MS);
         }, REPEAT_DELAY_MS);

@@ -1514,8 +1514,10 @@
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       btn.classList.add("is-down");
-      buzz();
-      playKeyClick(def.code);
+      queueMicrotask(() => {
+        buzz();
+        playKeyClick(def.code);
+      });
 
       if (def.fnToggle) {
         flushPendingTaps();
@@ -1548,14 +1550,19 @@
       }
 
       if (def.alpha && state.glide && !hasNonShiftMod()) {
-        const rect = viewKeys.getBoundingClientRect();
+        const rect = getCachedViewRect();
+        let startRect = keyRectCache.get(btn);
+        if (!startRect) {
+          startRect = btn.getBoundingClientRect();
+          keyRectCache.set(btn, startRect);
+        }
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
         const entry = {
           pointerId: e.pointerId,
           startCode: def.code,
           startEl: btn,
-          startRect: btn.getBoundingClientRect(),
+          startRect,
           startX: e.clientX,
           startY: e.clientY,
           rect,

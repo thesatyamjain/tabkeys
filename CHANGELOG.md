@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.34] - 2026-12-31
+
 ### Added
 - **Keycap styles (`static/index.html`, `static/app.js`, `static/style.css`):** Added **Options → Keycap style** cycler persisted in `localStorage` with 6 pure-CSS themes: **Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, and **Card** (plus **Default**).
 

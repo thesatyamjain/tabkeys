@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Tactile key-click sound & instant press actuation (`static/index.html`, `static/app.js`, `static/style.css`):** Added zero-dependency Web Audio synthesized switch click (`playKeyClick`, deeper thock for `Space`/`Enter`/`Backspace`) toggled via **Options → Typing → Key sound** (on by default), and made `.key.is-down` snap down instantly (`transition: none; translateY(3px) scale(0.985)`) with crisp spring-back on release.
+
 ## [0.7.38] - 2026-12-31
 
 ### Fixed

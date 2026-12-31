@@ -2687,10 +2687,12 @@ html[data-kb-style] #view-keys .key[data-code="J"]::after {
   z-index: 2;
 }
 html[data-kb-style] #view-keys .key.is-down {
-  transform: translateY(3px);
+  transition: none;
+  transform: translateY(3px) scale(0.985);
 }
 html[data-kb-style] #view-keys .key.key-half.is-down {
-  transform: translateY(2px);
+  transition: none;
+  transform: translateY(2px) scale(0.985);
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-kb-style] #view-keys .key {

@@ -4,6 +4,7 @@
   const TOKEN_KEY = "tabkeys_token";
   const FROW_KEY = "tabkeys_show_frow";
   const HAPTIC_KEY = "tabkeys_haptic";
+  const SOUND_KEY = "tabkeys_sound";
   const GLIDE_KEY = "tabkeys_glide";
   const SUGGEST_KEY = "tabkeys_suggest";
   const PHOTO_KEY = "tabkeys_photo";
@@ -13,6 +14,7 @@
     token: sessionStorage.getItem(TOKEN_KEY) || "",
     showFrow: localStorage.getItem(FROW_KEY) !== "0",
     haptic: localStorage.getItem(HAPTIC_KEY) !== "0",
+    sound: localStorage.getItem(SOUND_KEY) !== "0",
     glide: localStorage.getItem(GLIDE_KEY) !== "0",
     suggest: localStorage.getItem(SUGGEST_KEY) !== "0",
     photo: localStorage.getItem(PHOTO_KEY) === "1",
@@ -71,6 +73,7 @@
   const btnBrightness = document.getElementById("btn-brightness");
   const brightnessLabel = document.getElementById("brightness-label");
   const btnHaptic = document.getElementById("btn-haptic");
+  const btnSound = document.getElementById("btn-sound");
   const btnUnlock = document.getElementById("btn-unlock");
   const btnGuide = document.getElementById("btn-guide");
   const welcomeModal = document.getElementById("welcome-modal");
@@ -289,6 +292,31 @@
     [k("1", "Numpad1", { cls: "key-num" }), k("2", "Numpad2", { cls: "key-num" }), k("3", "Numpad3", { cls: "key-num" }), k("Tab", "Tab", { cls: "key-mod" })],
     [k("0", "Numpad0", { w: 2, cls: "key-num" }), k(".", "NumpadDecimal", { cls: "key-num" }), k("Enter", "NumpadEnter", { cls: "key-accent" })],
   ];
+
+  let audioCtx = null;
+  function playKeyClick(code) {
+    if (!state.sound) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const isBig = code === "Space" || code === "Enter" || code === "Backspace";
+      // Short filtered noise burst + subtle low thock mimics a tactile mechanical switch
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(isBig ? 150 : 240, now);
+      osc.frequency.exponentialRampToValueAtTime(isBig ? 65 : 95, now + 0.022);
+      gain.gain.setValueAtTime(isBig ? 0.14 : 0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.03);
+    } catch {}
+  }
 
   function buzz() {
     if (!state.haptic) return;
@@ -1487,6 +1515,7 @@
       e.preventDefault();
       btn.classList.add("is-down");
       buzz();
+      playKeyClick(def.code);
 
       if (def.fnToggle) {
         flushPendingTaps();
@@ -2566,6 +2595,16 @@
     setToggleState(btnHaptic, state.haptic);
     if (state.haptic) buzz();
   });
+
+  if (btnSound) {
+    setToggleState(btnSound, state.sound);
+    btnSound.addEventListener("click", () => {
+      state.sound = !state.sound;
+      localStorage.setItem(SOUND_KEY, state.sound ? "1" : "0");
+      setToggleState(btnSound, state.sound);
+      if (state.sound) playKeyClick("Space");
+    });
+  }
 
   btnUnlock.addEventListener("click", () => {
     buzz();

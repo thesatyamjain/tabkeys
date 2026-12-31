@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **Cleaner Touch Bar & keyboard typography (`static/index.html`, `static/app.js`, `static/style.css`):**
+  - Removed the duplicate **`Fn row`** button from the Touch Bar (the keyboard's bottom-left **`fn`** key and **Options → Fn row** remain).
+  - Made Touch Bar buttons with inline SVG icons clean **icon-only** buttons (`34px` square, `aria-label` + `title` preserved).
+  - Switched `#view-keys .key` to the bundled offline **`Cascadia Mono`** (`var(--font-mono)`) so keycap legends look crisp and consistent on Android instead of falling back to system Roboto.
+
 ## [0.7.31] - 2026-12-30
 
 ### Fixed

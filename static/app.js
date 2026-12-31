@@ -2435,17 +2435,17 @@
     for (const [label, macro, tip] of TOUCHBAR_PROFILES[key]) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "macro-btn strip-btn";
-      b.dataset.macro = macro;
-      b.title = tip;
       const iconName = TOUCHBAR_ICONS[label];
+      b.className = "macro-btn strip-btn" + (iconName ? " strip-btn-icon" : "");
+      b.dataset.macro = macro;
+      b.title = tip || label;
+      b.setAttribute("aria-label", label);
       if (iconName) {
-        const svg = makeIconSvg(iconName, 13);
+        const svg = makeIconSvg(iconName, 15);
         if (svg) b.appendChild(svg);
+      } else {
+        b.textContent = label;
       }
-      const span = document.createElement("span");
-      span.textContent = label;
-      b.appendChild(span);
       b.addEventListener("click", () => fireMacro(macro));
       touchbarMacrosEl.appendChild(b);
     }

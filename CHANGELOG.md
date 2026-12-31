@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.39] - 2026-12-31
+
 ### Fixed
 - **Typing lag on Android WebView (`static/style.css`, `static/app.js`):** Replaced CPU-heavy `feTurbulence` SVG noise filters across 60+ custom keycaps with lightweight `6×6` micro-dot SVG grain; switched `.is-down::before` dimming from `filter: brightness(...)` to GPU-cheap `opacity`; cached `viewKeys`/`btn` rects inside `pointerdown` to eliminate forced layout thrash on every alpha tap; moved `buzz()` + `playKeyClick()` into `queueMicrotask()` so input frames dispatch immediately.
 

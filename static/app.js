@@ -66,6 +66,34 @@
   const btnAutopair = document.getElementById("btn-autopair");
   const btnPhoto = document.getElementById("btn-photo");
   const btnFrow = document.getElementById("btn-frow");
+  const brightnessSlider = document.getElementById("brightness-slider");
+  const brightnessVal = document.getElementById("brightness-val");
+  const screenDimmer = document.getElementById("screen-dimmer");
+  const BRIGHTNESS_KEY = "tabkeys_brightness";
+
+  function applyBrightness(pct) {
+    const clamped = Math.max(10, Math.min(100, Number(pct) || 100));
+    if (brightnessSlider) brightnessSlider.value = String(clamped);
+    if (brightnessVal) brightnessVal.textContent = clamped >= 100 ? "Auto" : `${clamped}%`;
+    if (window.TabKeysNative && typeof window.TabKeysNative.setBrightness === "function") {
+      try {
+        window.TabKeysNative.setBrightness(clamped / 100);
+      } catch {}
+      if (screenDimmer) screenDimmer.style.opacity = "0";
+    } else if (screenDimmer) {
+      screenDimmer.style.opacity = clamped >= 100 ? "0" : String(((100 - clamped) / 100) * 0.78);
+    }
+  }
+
+  applyBrightness(localStorage.getItem(BRIGHTNESS_KEY) || "100");
+  if (brightnessSlider) {
+    brightnessSlider.addEventListener("input", () => {
+      const v = Number(brightnessSlider.value) || 100;
+      localStorage.setItem(BRIGHTNESS_KEY, String(v));
+      applyBrightness(v);
+    });
+  }
+
   const btnHaptic = document.getElementById("btn-haptic");
   const btnUnlock = document.getElementById("btn-unlock");
   const btnGuide = document.getElementById("btn-guide");

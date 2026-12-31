@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Tablet screen brightness control (`MainActivity.kt`, `static/index.html`, `static/style.css`, `static/app.js`):** Added a **Brightness** slider (`10%`–`100%` / `Auto`, persisted in `localStorage["tabkeys_brightness"]`) inside **Options** so it stays accessible from every tab without cluttering the Touch Bar. Uses real Android hardware backlight dimming via `TabKeysNative.setBrightness()` (reset to system auto on Connect screen) with a zero-cost browser dimmer overlay fallback.
 - **Live PC App Switcher (`rust/src/server.rs`, `static/index.html`, `static/style.css`, `static/app.js`):** Added auth-protected `GET /api/windows` (up to 16 visible top-level windows) and `POST /api/focus` (validated against the live open-window list before restoring/focusing), plus an **`Apps`** button on the Touch Bar opening a themed switcher modal with active-window dot, **Refresh**, and **Task View** (`Win+Tab`).
 
 ### Fixed

@@ -138,6 +138,13 @@
               <span>Vibration</span>
               <span class="menu-switch" aria-hidden="true"></span>
             </button>
+            <div class="menu-brightness" role="group" aria-label="Screen brightness">
+              <div class="menu-brightness-head">
+                <label for="brightness-slider">Brightness</label>
+                <span id="brightness-val" class="menu-brightness-val">Auto</span>
+              </div>
+              <input id="brightness-slider" class="menu-brightness-slider" type="range" min="10" max="100" step="5" value="100">
+            </div>
             <div class="menu-sep" role="separator"></div>
             <button id="btn-unlock" type="button" class="menu-item" role="menuitem" title="Release stuck modifier keys">
               <span>Unlock stuck keys</span>
@@ -406,6 +413,7 @@
     </div>
   </div>
 
+  <div id="screen-dimmer" class="screen-dimmer" aria-hidden="true"></div>
   <script src="/words.js" defer></script>
   <script src="/glide.js" defer></script>
   <script src="/app.js" defer></script>

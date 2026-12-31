@@ -109,6 +109,7 @@ impl TabKeysApp {
     }
 
     fn hide_to_tray(&self, ctx: &egui::Context) {
+        self.tray.hide_main_window();
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
     }
 

@@ -22,6 +22,18 @@ impl TrayHandle {
         self.main_hwnd.store(raw, std::sync::atomic::Ordering::SeqCst);
     }
 
+    pub fn hide_main_window(&self) {
+        let raw = self.main_hwnd.load(std::sync::atomic::Ordering::SeqCst);
+        if raw != 0 {
+            unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(
+                    raw as windows_sys::Win32::Foundation::HWND,
+                    windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE,
+                );
+            }
+        }
+    }
+
     pub fn set_tooltip(&self, tip: &str) {
         let raw = self.hwnd.load(std::sync::atomic::Ordering::SeqCst);
         if raw == 0 {
@@ -273,6 +285,7 @@ pub struct TrayHandle {
 #[cfg(not(windows))]
 impl TrayHandle {
     pub fn set_main_hwnd(&self, _raw: isize) {}
+    pub fn hide_main_window(&self) {}
     pub fn set_tooltip(&self, _tip: &str) {}
     pub fn stop(&self) {}
 }

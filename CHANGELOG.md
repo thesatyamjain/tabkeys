@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Windows PC Hide / close-to-tray button (`rust/src/tray.rs`, `rust/src/ui.rs`):** Added direct Win32 `ShowWindow(hwnd, SW_HIDE)` inside `TrayHandle::hide_main_window()` called from `hide_to_tray()` so hiding the frameless `WS_POPUP` window always removes it cleanly from the screen and taskbar.
+
 ### Changed
 - **Cleaner Touch Bar & keyboard typography (`static/index.html`, `static/app.js`, `static/style.css`):**
   - Removed the duplicate **`Fn row`** button from the Touch Bar (the keyboard's bottom-left **`fn`** key and **Options → Fn row** remain).

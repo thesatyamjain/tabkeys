@@ -110,10 +110,7 @@
             </svg>
           </button>
           <div id="options-menu" class="options-menu" role="menu" aria-label="Keyboard options" hidden>
-            <button id="btn-text-bar" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="false" aria-checked="false">
-              <span>Text bar</span>
-              <span class="menu-switch" aria-hidden="true"></span>
-            </button>
+            <div class="menu-group-label" role="presentation">Typing</div>
             <button id="btn-glide" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
               <span>Glide typing</span>
               <span class="menu-switch" aria-hidden="true"></span>
@@ -122,35 +119,44 @@
               <span>Suggestions</span>
               <span class="menu-switch" aria-hidden="true"></span>
             </button>
-            <button id="btn-photo" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="false" aria-checked="false">
-              <span>Photorealistic UI</span>
+            <button id="btn-text-bar" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="false" aria-checked="false">
+              <span>Text bar</span>
               <span class="menu-switch" aria-hidden="true"></span>
-            </button>
-            <button id="btn-kb-style" type="button" class="menu-item" role="menuitem" title="Cycle keycap color style">
-              <span>Keycap style</span>
-              <span id="kb-style-label" class="menu-val">Default</span>
-            </button>
-            <button id="btn-showcase-3d" type="button" class="menu-item" role="menuitem" title="Open interactive Three.js 3D keycap preview">
-              <span>3D Showcase</span>
             </button>
             <button id="btn-frow" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
               <span>Fn row</span>
               <span class="menu-switch" aria-hidden="true"></span>
-            </button>
-            <button id="btn-brightness" type="button" class="menu-item" role="menuitem" title="App screen brightness (eye & battery saver)">
-              <span>Brightness</span>
-              <span id="brightness-label" class="menu-val">Comfort</span>
             </button>
             <button id="btn-haptic" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="true" aria-checked="true">
               <span>Vibration</span>
               <span class="menu-switch" aria-hidden="true"></span>
             </button>
             <div class="menu-sep" role="separator"></div>
+            <div class="menu-group-label" role="presentation">Appearance</div>
+            <button id="btn-kb-style" type="button" class="menu-item" role="menuitem" title="Cycle keycap color style">
+              <span>Keycap style</span>
+              <span id="kb-style-label" class="menu-val">Default</span>
+            </button>
+            <button id="btn-photo" type="button" class="menu-item" role="menuitemcheckbox" aria-pressed="false" aria-checked="false">
+              <span>Photorealistic UI</span>
+              <span class="menu-switch" aria-hidden="true"></span>
+            </button>
+            <button id="btn-brightness" type="button" class="menu-item" role="menuitem" title="App screen brightness (eye & battery saver)">
+              <span>Brightness</span>
+              <span id="brightness-label" class="menu-val">Comfort</span>
+            </button>
+            <button id="btn-showcase-3d" type="button" class="menu-item" role="menuitem" title="Open interactive Three.js 3D keycap preview">
+              <span>3D Showcase</span>
+              <span class="menu-chev" aria-hidden="true"></span>
+            </button>
+            <div class="menu-sep" role="separator"></div>
+            <div class="menu-group-label" role="presentation">Tools</div>
             <button id="btn-unlock" type="button" class="menu-item" role="menuitem" title="Release stuck modifier keys">
               <span>Unlock stuck keys</span>
             </button>
             <button id="btn-guide" type="button" class="menu-item" role="menuitem" title="Open complete TabKeys guide">
               <span>Guide</span>
+              <span class="menu-chev" aria-hidden="true"></span>
             </button>
           </div>
         </div>

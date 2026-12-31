@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Grouped & scrollable Options menu (`static/index.html`, `static/style.css`):** Organized **Options** into **Typing**, **Appearance**, and **Tools** sections with muted labels, added `max-height: min(76vh, 460px)` scroll containment for short/landscape screens, soft tinted value chips (`Keycap style`, `Brightness`), and subtle chevrons on modal openers (**3D Showcase**, **Guide**).
+
 ## [0.7.37] - 2026-12-31
 
 ### Added

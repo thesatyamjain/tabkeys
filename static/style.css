@@ -822,12 +822,15 @@ button:focus-visible, input:focus-visible {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  min-width: 196px;
+  min-width: 224px;
+  max-height: min(76vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface-raised);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 5px;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -838,6 +841,15 @@ button:focus-visible, input:focus-visible {
   display: none;
 }
 
+.menu-group-label {
+  padding: 5px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-dim);
+  opacity: 0.72;
+  user-select: none;
+}
+
 .menu-item {
   appearance: none;
   border: 0;
@@ -846,8 +858,8 @@ button:focus-visible, input:focus-visible {
   font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
-  padding: 9px 10px;
-  border-radius: 6px;
+  padding: 8px 10px;
+  border-radius: 7px;
   cursor: pointer;
   touch-action: manipulation;
   display: flex;
@@ -855,6 +867,7 @@ button:focus-visible, input:focus-visible {
   justify-content: space-between;
   gap: 14px;
   text-align: left;
+  transition: background-color 110ms ease-out;
 }
 
 .menu-item:active {
@@ -871,7 +884,20 @@ button:focus-visible, input:focus-visible {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft, rgba(224, 90, 43, 0.14));
   color: var(--accent-text, var(--accent));
+}
+
+.menu-chev {
+  width: 6px;
+  height: 6px;
+  border-right: 1.7px solid var(--ink-dim);
+  border-top: 1.7px solid var(--ink-dim);
+  transform: rotate(45deg);
+  margin-right: 3px;
+  opacity: 0.65;
 }
 
 .menu-switch {

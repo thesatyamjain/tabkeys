@@ -2577,8 +2577,12 @@ html[data-kb-style] #view-keys .key {
   overflow: hidden;
   transition: transform 70ms ease-out, box-shadow 70ms ease-out;
 }
-/* Sculpted cylindrical/spherical top dish with molded side-wall taper & subtle PBT grain */
-html[data-kb-style] #view-keys .key::before {
+/* Recessed plate spacing so molded keycap skirts breathe inside the bezel */
+html[data-kb-style] #view-keys .kb-row {
+  gap: 6px;
+}
+/* Sculpted cylindrical/spherical top dish (skip .key-caps so Caps Lock LED stays intact) */
+html[data-kb-style] #view-keys .key:not(.key-caps)::before {
   content: "";
   position: absolute;
   inset: 3px 5px 7px 5px;
@@ -2591,6 +2595,16 @@ html[data-kb-style] #view-keys .key::before {
     inset 0 -1px 2px rgba(0, 0, 0, 0.14),
     0 0 0 1px rgba(0, 0, 0, 0.12);
   pointer-events: none;
+  transition: opacity 70ms ease-out, filter 70ms ease-out;
+}
+/* Subtle desk-lamp dimming when key travels downward */
+html[data-kb-style] #view-keys .key:not(.key-caps).is-down::before {
+  filter: brightness(0.88);
+}
+@media (hover: hover) {
+  html[data-kb-style] #view-keys .key:not(.key-caps):not(.is-down):hover::before {
+    filter: brightness(1.06);
+  }
 }
 /* Keep F/J homing bars crisp above the dish sheen */
 html[data-kb-style] #view-keys .key[data-code="F"]::after,
@@ -2632,6 +2646,9 @@ html[data-kb-style="retro"] #view-keys .key {
 }
 html[data-kb-style="retro"] #view-keys .key.is-down {
   box-shadow: 0 1px 0 #0c264c, inset 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+html[data-kb-style="retro"] #view-keys :is([data-code="AltRight"], [data-code="MetaRight"]) .key-sub {
+  color: rgba(29, 20, 8, 0.72);
 }
 html[data-kb-style="retro"] #view-keys .key-sub { color: rgba(246, 249, 253, 0.82); }
 html[data-kb-style="retro"] #view-keys :is(
@@ -2734,7 +2751,7 @@ html[data-kb-style="mono"] #view-keys .key {
     inset 0 1px 0 #ffffff,
     inset 0 -2px 4px rgba(0, 0, 0, 0.08);
 }
-html[data-kb-style="mono"] #view-keys .key::before {
+html[data-kb-style="mono"] #view-keys .key:not(.key-caps)::before {
   inset: 3px 4px 6px 4px;
   border-radius: 8px;
   background-image:
@@ -2791,6 +2808,9 @@ html[data-kb-style="mecha"] #view-keys .key {
     inset 0 -2px 3px rgba(31, 43, 72, 0.08);
 }
 html[data-kb-style="mecha"] #view-keys .key-sub { color: #5b6885; }
+html[data-kb-style="mecha"] #view-keys :is([data-code="AltLeft"], [data-code="AltRight"], [data-code="MetaLeft"], [data-code="MetaRight"]) .key-sub {
+  color: rgba(248, 250, 255, 0.82);
+}
 html[data-kb-style="mecha"] #view-keys :is(
   [data-code="Tab"], [data-code="ShiftLeft"], [data-code="ShiftRight"],
   [data-code="ControlLeft"], [data-code="AltLeft"], [data-code="AltRight"],
@@ -2880,7 +2900,7 @@ html[data-kb-style="cyber"] #view-keys .key {
     inset 0 2px 1px rgba(255, 255, 255, 0.34),
     inset 0 -3px 4px rgba(0, 0, 0, 0.22);
 }
-html[data-kb-style="cyber"] #view-keys .key::before {
+html[data-kb-style="cyber"] #view-keys .key:not(.key-caps)::before {
   inset: 4px 6px 9px 6px;
   border-radius: 9px;
   background: radial-gradient(ellipse 80% 55% at 50% 25%, rgba(255, 255, 255, 0.38) 0%, transparent 65%);
@@ -2964,7 +2984,7 @@ html[data-kb-style="matcha"] #view-keys .key {
     inset 0 2px 2px #ffffff,
     inset 0 -3px 4px rgba(101, 124, 66, 0.08);
 }
-html[data-kb-style="matcha"] #view-keys .key::before {
+html[data-kb-style="matcha"] #view-keys .key:not(.key-caps)::before {
   inset: 4px 5px 8px 5px;
   border-radius: 10px;
   background-image:
@@ -3079,6 +3099,7 @@ html[data-kb-style="card"] #view-keys [data-code="Space"] {
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 html[data-kb-style="card"] #view-keys .key-sub { opacity: 0.8; }
+html[data-kb-style="card"] #view-keys .key-mod .key-sub { color: rgba(243, 228, 195, 0.78); }
 html[data-kb-style="card"] #view-keys .key.is-down {
   box-shadow: 0 1px 0 #551014, inset 0 2px 3px rgba(0, 0, 0, 0.2);
 }

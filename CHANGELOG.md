@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Caps Lock LED & sub-legend contrast on custom keycap styles (`static/style.css`):** Scoped dish sheen `::before` with `:not(.key-caps)` so the glowing green **Caps Lock** LED is no longer overridden in custom themes; fixed `.key-sub` (`opt`/`cmd`) contrast on dark/colored modifiers (**Retro**, **Mecha**, **Card**); added subtle press-travel dish dimming, desktop hover lift, and `6px` row spacing so molded skirts breathe cleanly.
+
 ## [0.7.36] - 2026-12-31
 
 ### Fixed

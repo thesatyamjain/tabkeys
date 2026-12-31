@@ -41,8 +41,8 @@
     MetaRight: "win",
   };
 
-  const REPEAT_DELAY_MS = 340;
-  const REPEAT_INTERVAL_MS = 48;
+  const REPEAT_DELAY_MS = 520;
+  const REPEAT_INTERVAL_MS = 65;
   const DOUBLE_TAP_MS = 360;
 
   // Elements
@@ -1061,6 +1061,11 @@
       return;
     }
 
+    const lastTap = state._lastTap || { code: "", at: 0 };
+    const now = performance.now();
+    if (lastTap.code === code && now - lastTap.at < 40) return;
+    state._lastTap = { code, at: now };
+
     sendInput({ type: "key", code, mods });
     if (mods.length) {
       for (const m of mods) {
@@ -1533,11 +1538,14 @@
         activeGlide = entry;
         entry.repeatDelay = setTimeout(() => {
           entry.repeatDelay = null;
-          if (!pendingTaps.has(e.pointerId) || entry.gliding) return;
+          if (entry.released || !pendingTaps.has(e.pointerId) || entry.gliding) return;
           pendingTaps.delete(e.pointerId);
           entry.repeating = true;
           fireKey(def.code);
-          entry.repeatTimer = setInterval(() => fireKey(def.code), REPEAT_INTERVAL_MS);
+          entry.repeatTimer = setInterval(() => {
+            if (entry.released) return;
+            fireKey(def.code);
+          }, REPEAT_INTERVAL_MS);
           repeatTimer = entry.repeatTimer;
         }, REPEAT_DELAY_MS);
         repeatDelay = entry.repeatDelay;
@@ -1560,6 +1568,7 @@
       clearRepeat();
       const pid = e?.pointerId;
       const entry = pendingTaps.get(pid) || (activeGlide && activeGlide.pointerId === pid ? activeGlide : null);
+      if (entry) entry.released = true;
       if (entry?.repeatDelay) {
         clearTimeout(entry.repeatDelay);
         entry.repeatDelay = null;
@@ -1616,7 +1625,7 @@
 
   function findNearestKeyInGrid(x, y) {
     let best = null;
-    let bestDist = 20;
+    let bestDist = 10;
     const keys = viewKeys.querySelectorAll(".key[data-code]:not(.key-gap)");
     for (const el of keys) {
       let r = keyRectCache.get(el);
@@ -1637,8 +1646,9 @@
   }
 
   function setupGlideListeners() {
-    // Eliminate dead gaps between keys by snapping gap taps to the closest key within 20px.
+    // Snap narrow dead-gap taps to the closest key within 10px (never during an active glide).
     viewKeys.addEventListener("pointerdown", (e) => {
+      if (activeGlide) return;
       if (e.target !== viewKeys && !e.target.classList?.contains("kb-row")) return;
       const nearest = findNearestKeyInGrid(e.clientX, e.clientY);
       if (!nearest) return;
@@ -2785,6 +2795,11 @@
     const parts = macro.split("+");
     const code = parts.pop();
     const mods = parts.map((p) => MOD_BY_CODE[p]).filter(Boolean);
+    const lastTap = state._lastTap || { code: "", at: 0 };
+    const now = performance.now();
+    if (lastTap.code === code && now - lastTap.at < 40) return;
+    state._lastTap = { code, at: now };
+
     sendInput({ type: "key", code, mods });
   }
 

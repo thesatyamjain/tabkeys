@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Keyboard accidental double/triple key repeats (`static/app.js`):** Raised `REPEAT_DELAY_MS` from `340 ms` → `520 ms` and `REPEAT_INTERVAL_MS` from `48 ms` → `65 ms` so slightly lingering thumbs stop auto-repeating; added a `40 ms` same-key bounce guard in `fireKey()` (safe for fast double letters); marked `entry.released = true` on `pointerup`/`pointercancel` so queued repeat timers never fire post-release; tightened gap-snap radius from `20px` → `10px` and skipped gap-snap during an active glide.
+
 ### Changed
 - **Keycap material grain, profile shapes & engrave placement (`static/style.css`):** Added frosted PBT micro-grain noise texture (`feTurbulence` SVG) inside custom keycap dishes, brushed anodized aluminum grain on **Mono** tray, distinct profile radii (**Retro** Cherry chamfer, **Mono** low-profile `10px`, **Cyber** spherical SA `12px`, **Matcha** pillowy MOA `13px`), dye-sub/double-shot `text-shadow` ink depth, and non-overlapping top-left serif engrave + bottom-right diamond pip on **Card** alpha keys.
 - **Photo-faithful keycap legends & novelties (`static/style.css`):** Added molded inner top-face rim bevels on all custom styles, **Retro** star-outline SVG novelties (`Esc`/`PrintScreen`/`Delete`) + top-left alpha legends + fixed `FnToggle` to blue, **Mecha (RX-93)** shield crest SVG on **Enter** + diagonal **Backspace** stripe, **Cyber** wide uppercase display legends + blueprint circuit **Spacebar** + hazard **Ctrl**, and **Card** serif legends + diamond corner pips on alpha keycaps.

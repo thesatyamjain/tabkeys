@@ -11,8 +11,8 @@ android {
         applicationId = "com.tabkeys.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 76
-        versionName = "0.7.42"
+        versionCode = 77
+        versionName = "0.7.43"
     }
 
     val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()

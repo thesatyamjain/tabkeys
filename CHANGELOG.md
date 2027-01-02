@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.43] - 2027-01-02
+
 ### Changed
 - **Mechanical switch keycap physics (`static/style.css`, `static/showcase3d.js`, `static/app.js`):**
   - *CSS 2.5D (`static/style.css`):* Instant bottom-out down-stroke on `.is-down`/`:active`, GPU-only damped spring rebound (`95ms cubic-bezier(0.22, 1.32, 0.38, 1)` standard, `80ms` grounded wide stabilized keys, `2px` half-height arrows/Fn), disabled under `prefers-reduced-motion: reduce`.

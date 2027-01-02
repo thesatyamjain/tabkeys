@@ -15,16 +15,16 @@ Turn any Android tablet or phone screen into a low-latency wireless keyboard, tr
 
 ---
 
-## Downloads (`v0.7.42`)
+## Downloads (`v0.7.43`)
 
 Download from **[GitHub Releases](https://github.com/thesatyamjain/tabkeys/releases/latest)**:
 
 | Asset | Size | Description |
 |---|---|---|
-| **`TabKeys-Setup-v0.7.42.exe`** | `4.05 MB` | **Recommended Windows installer** — native single-binary Rust host (`eframe`/`egui`), frameless window, direct Win32 tray, auto-start, silent SHA-256 OTA updates |
-| **`TabKeys-v0.7.42.exe`** | `4.81 MB` | Portable native Rust Windows app (zero install, zero Python/WebView2) |
-| **`TabKeys-v0.7.42.apk`** | `2.09 MB` | Signed release Android APK (adaptive icon, QR scanner, offline cached web UI, **Bluetooth HID Lock Screen**, Native Keyboard & RFCOMM, in-app OTA) |
-| **`TabKeys-legacy-python-v0.7.42.exe`** | `12.70 MB` | Legacy portable Python fallback host (stdlib + Tkinter) |
+| **`TabKeys-Setup-v0.7.43.exe`** | `4.05 MB` | **Recommended Windows installer** — native single-binary Rust host (`eframe`/`egui`), frameless window, direct Win32 tray, auto-start, silent SHA-256 OTA updates |
+| **`TabKeys-v0.7.43.exe`** | `4.81 MB` | Portable native Rust Windows app (zero install, zero Python/WebView2) |
+| **`TabKeys-v0.7.43.apk`** | `2.09 MB` | Signed release Android APK (adaptive icon, QR scanner, offline cached web UI, **Bluetooth HID Lock Screen**, Native Keyboard & RFCOMM, in-app OTA) |
+| **`TabKeys-legacy-python-v0.7.43.exe`** | `12.70 MB` | Legacy portable Python fallback host (stdlib + Tkinter) |
 
 ---
 

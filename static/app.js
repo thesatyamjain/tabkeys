@@ -293,28 +293,91 @@
     [k("0", "Numpad0", { w: 2, cls: "key-num" }), k(".", "NumpadDecimal", { cls: "key-num" }), k("Enter", "NumpadEnter", { cls: "key-accent" })],
   ];
 
-  let audioCtx = null;
-  function playKeyClick(code) {
-    if (!state.sound) return;
+  const MOD_SOUND_CODES = new Set([
+    "Enter", "NumpadEnter", "Backspace", "Tab", "CapsLock", "Escape", "Delete", "FnToggle",
+  ]);
+  function keySoundKind(code) {
+    if (code === "space" || code === "Space") return "space";
+    if (code === "mod" || MOD_BY_CODE[code] || MOD_SOUND_CODES.has(code)) return "mod";
+    return "alpha";
+  }
+
+  function getAudioCtx() {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  let audioCtx = null;
+  function playKeyClick(kindOrCode) {
+    if (!state.sound) return;
     try {
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const isBig = code === "Space" || code === "Enter" || code === "Backspace";
-      // Short filtered noise burst + subtle low thock mimics a tactile mechanical switch
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const kind = keySoundKind(kindOrCode);
+      const jitter = kind === "alpha" ? 0.96 + Math.random() * 0.08 : 1;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(isBig ? 150 : 240, now);
-      osc.frequency.exponentialRampToValueAtTime(isBig ? 65 : 95, now + 0.022);
-      gain.gain.setValueAtTime(isBig ? 0.14 : 0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+      if (kind === "space") {
+        // Deeper hollow stabilizer thock
+        osc.frequency.setValueAtTime(118, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.032);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.042);
+      } else if (kind === "mod") {
+        // Firmer deeper thud for modifiers and wide action keys
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(74, now + 0.025);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.034);
+      } else {
+        // Crisp tactile switch down-stroke with organic ±4% pitch variance
+        osc.frequency.setValueAtTime(245 * jitter, now);
+        osc.frequency.exponentialRampToValueAtTime(96 * jitter, now + 0.02);
+        gain.gain.setValueAtTime(0.095, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.028);
+      }
+    } catch {}
+  }
+
+  function playKeyRelease(kindOrCode) {
+    if (!state.sound) return;
+    try {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const kind = keySoundKind(kindOrCode);
+      const jitter = kind === "alpha" ? 0.96 + Math.random() * 0.08 : 1;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      const f0 = kind === "space" ? 210 : kind === "mod" ? 280 : 390 * jitter;
+      const f1 = kind === "space" ? 145 : kind === "mod" ? 190 : 250 * jitter;
+      const vol = kind === "space" ? 0.036 : kind === "mod" ? 0.032 : 0.028;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.011);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.012);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.03);
+      osc.stop(now + 0.014);
     } catch {}
   }
 
@@ -1531,12 +1594,13 @@
       btn.classList.remove("is-down");
     };
 
+    const soundKind = keySoundKind(def.code);
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       btn.classList.add("is-down");
       queueMicrotask(() => {
         buzz();
-        playKeyClick(def.code);
+        playKeyClick(soundKind);
       });
 
       if (def.fnToggle) {
@@ -1609,7 +1673,9 @@
     });
 
     const releaseBtn = (e) => {
+      const wasDown = btn.classList.contains("is-down");
       clearRepeat();
+      if (wasDown) queueMicrotask(() => playKeyRelease(soundKind));
       const pid = e?.pointerId;
       const entry = pendingTaps.get(pid) || (activeGlide && activeGlide.pointerId === pid ? activeGlide : null);
       if (entry) entry.released = true;
@@ -1814,8 +1880,15 @@
       if (!code) return;
       flushPendingTaps();
       nearest.classList.add("is-down");
-      buzz();
-      setTimeout(() => nearest.classList.remove("is-down"), 85);
+      const nearKind = keySoundKind(code);
+      queueMicrotask(() => {
+        buzz();
+        playKeyClick(nearKind);
+      });
+      setTimeout(() => {
+        nearest.classList.remove("is-down");
+        queueMicrotask(() => playKeyRelease(nearKind));
+      }, 85);
       const mod = MOD_BY_CODE[code];
       if (mod) {
         handleModifierTap(mod);
@@ -2763,7 +2836,7 @@
     const ok = window.TabKeys3D.mountLive(live3dLayer, KB_STYLES[kbStyleIdx]?.id || "default", (code) => {
       queueMicrotask(() => {
         buzz();
-        playKeyClick(code);
+        playKeyClick(keySoundKind(code));
       });
       if (code === "FnToggle") {
         toggleFnRow();
@@ -2814,7 +2887,7 @@
       state.sound = !state.sound;
       localStorage.setItem(SOUND_KEY, state.sound ? "1" : "0");
       setToggleState(btnSound, state.sound);
-      if (state.sound) playKeyClick("Space");
+      if (state.sound) playKeyClick("space");
     });
   }
 
@@ -3411,16 +3484,25 @@
       sub.className = "key-sub";
       sub.textContent = act.sub;
       btn.append(main, sub);
+      const actKind = keySoundKind(act.code);
       btn.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         btn.classList.add("is-down");
-        buzz();
+        queueMicrotask(() => {
+          buzz();
+          playKeyClick(actKind);
+        });
         sendInput({ type: "key", code: act.code, mods: act.mods });
         releaseArmedMods();
       });
-      const up = () => btn.classList.remove("is-down");
+      const up = () => {
+        const wasDown = btn.classList.contains("is-down");
+        btn.classList.remove("is-down");
+        if (wasDown) queueMicrotask(() => playKeyRelease(actKind));
+      };
       btn.addEventListener("pointerup", up);
       btn.addEventListener("pointercancel", up);
+      btn.addEventListener("lostpointercapture", up);
       vibeActionsEl.appendChild(btn);
     }
 

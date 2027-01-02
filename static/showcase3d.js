@@ -1358,7 +1358,7 @@
         }
         k.mesh.geometry = geo;
         k.restY = 0.06;
-        k.mesh.position.y = k.restY - k.press * 0.18;
+        k.mesh.position.y = k.restY - k.pos * k.maxTravel;
       }
     }
 
@@ -1553,7 +1553,14 @@
       shadowPlane.position.set(cx, 0.046, cz + 0.02);
       board.add(shadowPlane);
 
-      const rec = { id, code, wu, role, row, w, d, mesh, sideMat, topMat, restY: 0.06, press: 0 };
+      const isStab = wu >= 1.75 || id === "SPACE" || id === "RET" || id === "BKSP" || id === "LSH" || id === "RSH";
+      const isHalfH = id === "UP" || id === "DOWN";
+      const maxTravel = isHalfH ? 0.11 : (isStab ? 0.17 : 0.18);
+      const rec = {
+        id, code, wu, role, row, w, d, mesh, sideMat, topMat,
+        restY: 0.06, pos: 0, vel: 0, target: 0,
+        isStab, maxTravel, tiltX: 0, tiltZ: 0,
+      };
       mesh.userData.keyRec = rec;
       keys.push(rec);
       meshes.push(mesh);
@@ -1616,16 +1623,34 @@
     const ray = new THREE.Raycaster();
     const ptr = new THREE.Vector2();
 
-    const pickKey = (clientX, clientY) => {
+    const pickHit = (clientX, clientY) => {
       const rect = renderer.domElement.getBoundingClientRect();
       ptr.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       ptr.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       ray.setFromCamera(ptr, camera);
       const hit = ray.intersectObjects(meshes, false)[0];
-      return hit ? hit.object.userData.keyRec : null;
+      return hit ? { rec: hit.object.userData.keyRec, point: hit.point } : null;
     };
 
-    const renderFrame = () => {
+    const setKeyTilt = (rec, point) => {
+      if (!rec || rec.isStab || !point) {
+        if (rec) { rec.tiltX = 0; rec.tiltZ = 0; }
+        return;
+      }
+      const local = rec.mesh.worldToLocal(point.clone());
+      const nx = Math.max(-1, Math.min(1, local.x / (rec.w * 0.5 || 1)));
+      const nz = Math.max(-1, Math.min(1, local.z / (rec.d * 0.5 || 1)));
+      // Subtle physical micro-tilt (~2.5 deg max) toward the off-center press point
+      rec.tiltX = nz * 0.045;
+      rec.tiltZ = -nx * 0.045;
+    };
+
+    let lastTime = 0;
+    let activeLiveKey = null;
+
+    const renderFrame = (now) => {
+      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.032) : (1 / 60);
+      lastTime = now || 0;
       let dirty = false;
       if (Math.abs(rotX - board.rotation.x) > 0.001 || Math.abs(rotY - board.rotation.y) > 0.001) {
         board.rotation.x += (rotX - board.rotation.x) * 0.16;
@@ -1633,14 +1658,46 @@
         dirty = true;
       }
       for (const k of keys) {
-        if (k.press > 0.01) {
-          k.press *= 0.8;
-          k.mesh.position.y = k.restY - k.press * 0.18;
-          dirty = true;
-        } else if (k.press !== 0) {
-          k.press = 0;
-          k.mesh.position.y = k.restY;
-          dirty = true;
+        const settled = Math.abs(k.pos - k.target) < 0.001 && Math.abs(k.vel) < 0.005;
+        if (!settled) {
+          // Stiff, crisp bottom-out; slightly underdamped spring rebound (zeta ~0.78) on release
+          const pressing = k.target > k.pos;
+          const omega = pressing ? 46 : 28;
+          const zeta = pressing ? 0.95 : 0.78;
+          const acc = omega * omega * (k.target - k.pos) - 2 * zeta * omega * k.vel;
+          k.vel += acc * dt;
+          k.pos += k.vel * dt;
+          // Clamp travel so keys never clip through switch plate or overshoot excessively
+          if (k.pos > 1.0) {
+            k.pos = 1.0;
+            if (k.vel > 0) k.vel = 0;
+          } else if (k.pos < -0.08) {
+            k.pos = -0.08;
+            if (k.vel < 0) k.vel = 0;
+          }
+          if (Math.abs(k.pos - k.target) < 0.001 && Math.abs(k.vel) < 0.005) {
+            k.pos = k.target;
+            k.vel = 0;
+            if (k.target === 0) {
+              k.tiltX = 0;
+              k.tiltZ = 0;
+            }
+          } else {
+            dirty = true;
+          }
+          k.mesh.position.y = k.restY - k.pos * k.maxTravel;
+          k.mesh.rotation.x = k.tiltX * k.pos;
+          k.mesh.rotation.z = k.tiltZ * k.pos;
+        } else if (k.pos !== k.target || k.vel !== 0) {
+          k.pos = k.target;
+          k.vel = 0;
+          if (k.target === 0) {
+            k.tiltX = 0;
+            k.tiltZ = 0;
+          }
+          k.mesh.position.y = k.restY - k.pos * k.maxTravel;
+          k.mesh.rotation.x = k.tiltX * k.pos;
+          k.mesh.rotation.z = k.tiltZ * k.pos;
         }
       }
       camera.lookAt(0, 0, 0);
@@ -1650,6 +1707,7 @@
       } else {
         inst.running = false;
         inst.raf = 0;
+        lastTime = 0;
       }
     };
 
@@ -1657,6 +1715,7 @@
       if (!inst.active) return;
       if (!inst.running) {
         inst.running = true;
+        lastTime = 0;
         inst.raf = requestAnimationFrame(renderFrame);
       }
     };
@@ -1665,14 +1724,28 @@
     el.style.touchAction = "none";
 
     if (opts.live) {
+      const releaseLiveKey = () => {
+        if (!activeLiveKey) return;
+        activeLiveKey.target = 0;
+        activeLiveKey = null;
+        inst.requestRender();
+      };
       el.addEventListener("pointerdown", (e) => {
         e.preventDefault();
-        const rec = pickKey(e.clientX, e.clientY);
-        if (!rec) return;
-        rec.press = 1;
+        const hit = pickHit(e.clientX, e.clientY);
+        if (!hit) return;
+        if (activeLiveKey && activeLiveKey !== hit.rec) {
+          activeLiveKey.target = 0;
+        }
+        activeLiveKey = hit.rec;
+        setKeyTilt(hit.rec, hit.point);
+        hit.rec.target = 1;
         inst.requestRender();
-        if (inst.onKey) inst.onKey(rec.code);
+        if (inst.onKey) inst.onKey(hit.rec.code);
       });
+      window.addEventListener("pointerup", releaseLiveKey);
+      window.addEventListener("pointercancel", releaseLiveKey);
+      window.addEventListener("blur", releaseLiveKey);
     } else {
       el.addEventListener("pointerdown", (e) => {
         dragging = true;
@@ -1693,9 +1766,12 @@
       });
       window.addEventListener("pointerup", (e) => {
         if (dragging && !moved && inst.active) {
-          const rec = pickKey(e.clientX, e.clientY);
-          if (rec) {
-            rec.press = 1;
+          const hit = pickHit(e.clientX, e.clientY);
+          if (hit) {
+            setKeyTilt(hit.rec, hit.point);
+            hit.rec.pos = Math.min(1, Math.max(hit.rec.pos, 0.02));
+            hit.rec.vel = 9.5;
+            hit.rec.target = 0;
             inst.requestRender();
           }
         }

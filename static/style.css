@@ -1589,7 +1589,7 @@ a:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 2px;
-  transition: transform 40ms var(--ease);
+  transition: transform 95ms cubic-bezier(0.22, 1.32, 0.38, 1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1624,7 +1624,8 @@ a:focus-visible,
 }
 
 .key.is-down {
-  transform: translateY(1px);
+  transition: none;
+  transform: translateY(2px);
   box-shadow: 0 1px 0 var(--cap-lip), inset 0 1px 0 var(--cap-shine);
   background: var(--cap-down);
 }
@@ -3019,7 +3020,13 @@ html[data-kb-style] #view-keys .key {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: transform 65ms ease-out;
+  transition: transform 95ms cubic-bezier(0.22, 1.32, 0.38, 1);
+}
+/* Grounded damped rebound for wide stabilized keys (no wobbly overshoot) */
+html[data-kb-style] #view-keys .key:is(
+  [data-code="Space"], [data-code="Enter"], [data-code="ShiftLeft"], [data-code="ShiftRight"], [data-code="Backspace"]
+) {
+  transition: transform 80ms cubic-bezier(0.2, 1, 0.35, 1);
 }
 /* Crisp flat matte double-shot PBT dish & top-edge bevel (skip .key-caps so Caps Lock LED stays intact) */
 html[data-kb-style] #view-keys .key:not(.key-caps)::before {
@@ -3058,13 +3065,21 @@ html[data-kb-style] #view-keys .key[data-code="J"]::after {
   opacity: 0.92;
   z-index: 2;
 }
-html[data-kb-style] #view-keys .key.is-down {
+html[data-kb-style] #view-keys .key.is-down,
+html[data-kb-style] #view-keys .key:active {
   transition: none;
   transform: translateY(3px) scale(0.988);
 }
-html[data-kb-style] #view-keys .key.key-half.is-down {
+html[data-kb-style] #view-keys .key:is(
+  [data-code="Space"], [data-code="Enter"], [data-code="ShiftLeft"], [data-code="ShiftRight"], [data-code="Backspace"]
+):is(.is-down, :active) {
   transition: none;
-  transform: translateY(2px) scale(0.988);
+  transform: translateY(3px) scale(0.996);
+}
+html[data-kb-style] #view-keys .key.key-half:is(.is-down, :active),
+html[data-kb-style] #view-keys .kb-row.is-fn .key:is(.is-down, :active) {
+  transition: none;
+  transform: translateY(2px) scale(0.992);
 }
 /* Ensure secondary legends stay legible inside sculpted dishes */
 html[data-kb-style] #view-keys .key-sub {
@@ -3073,8 +3088,10 @@ html[data-kb-style] #view-keys .key-sub {
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-kb-style] #view-keys .key,
-  html[data-kb-style] .tk-knob {
-    transition: none;
+  html[data-kb-style] #view-keys .key:not(.key-caps)::before,
+  html[data-kb-style] .tk-knob,
+  .key {
+    transition: none !important;
   }
 }
 

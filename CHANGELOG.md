@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Changed
+- **Mechanical switch keycap physics (`static/style.css`, `static/showcase3d.js`, `static/app.js`):**
+  - *CSS 2.5D (`static/style.css`):* Instant bottom-out down-stroke on `.is-down`/`:active`, GPU-only damped spring rebound (`95ms cubic-bezier(0.22, 1.32, 0.38, 1)` standard, `80ms` grounded wide stabilized keys, `2px` half-height arrows/Fn), disabled under `prefers-reduced-motion: reduce`.
+  - *Three.js 3D (`static/showcase3d.js`):* Per-key damped spring-mass physics (`pos`/`vel`/`target`, stiff bottom-out `ω=46, ζ=0.95`, rebound `ω=28, ζ=0.78`, clamped `dt` & `[-0.08, 1.0]` travel), ~2.5° off-center micro-tilt on non-stabilized keys, stops rAF at rest (`0%` idle GPU).
+  - *Tactile & audio (`static/app.js`):* Differentiated Web Audio down-strokes (`space` hollow thock, `mod` firm thud, `alpha` crisp click with ±4% pitch jitter) + quiet `playKeyRelease` top-out tick (~12ms decay), deferred via `queueMicrotask()` and gated by `state.sound`; added `lostpointercapture` cleanup on Vibe buttons.
 - **Matte double-shot PBT keycap polish (`static/style.css`, `static/showcase3d.js`):** Flattened pillowy dish sheen, sharpened top-edge bevels and lower skirts, and deepened legend contrast across default + all 6 themes (`retro`, `mono`, `mecha`, `cyber`, `matcha`, `card`) in both CSS 2.5D and live Three.js 3D modes (PBR `roughness` `0.62–0.80`, `metalness` `0.01`, drier top dish than side skirts, tighter micro-grain bump scale `0.013`/`0.009`). Refined Mono recessed aluminum trough and Mecha blueprint hairline seam; verified across 14 headless `1280×720` screenshots with `0` console errors.
 - **Higher-resolution PC app icons (`rust/src/server.rs`):** Upgraded `window_icon_png()` from `32×32` `WM_GETICON`-first to `64×64` using `PrivateExtractIconsW` from the process executable first (falling back to `ExtractIconExW`, `WM_GETICON`, and class icons) for crisp icons on high-DPI tablets/phones in both **Switch PC App** and the Touch Bar taskbar.
 

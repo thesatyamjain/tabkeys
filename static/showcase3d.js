@@ -1,4 +1,4 @@
-/* TabKeys 3D Showcase — lazy-loaded Three.js viewer (zero overhead when closed) */
+/* TabKeys 3D Keycaps & Showcase — lazy-loaded Three.js (zero cost when off/closed) */
 (() => {
   "use strict";
 
@@ -28,13 +28,13 @@
         "`": 0x26748f, "1": 0x26748f, "2": 0x26748f, "3": 0x26748f, "4": 0x26748f, "5": 0x26748f,
         "6": 0x26748f, "7": 0x26748f, "8": 0x26748f, "9": 0x26748f, "0": 0x26748f, "-": 0x26748f, "=": 0x26748f,
         BKSP: 0xeb9b28, "\\": 0xeb9b28, RET: 0xeb9b28, RSH: 0xeb9b28,
-        RALT: 0xeb9b28, RWIN: 0xeb9b28, FN: 0xeb9b28,
+        RALT: 0xeb9b28, RWIN: 0xeb9b28,
         W: 0xd93025, Y: 0xd93025, U: 0xd93025, I: 0xd93025, A: 0xd93025, S: 0xd93025, D: 0xd93025, J: 0xd93025,
         E: 0xeb9b28, R: 0xeb9b28, T: 0xeb9b28, F: 0xeb9b28, G: 0xeb9b28, H: 0xeb9b28, V: 0xeb9b28, B: 0xeb9b28, N: 0xeb9b28,
         O: 0x26748f, P: 0x26748f, K: 0x26748f, L: 0x26748f, M: 0x26748f, SPACE: 0x26748f,
         LEFT: 0xd93025, UP: 0xd93025, DOWN: 0xd93025, RIGHT: 0xd93025,
       },
-      darkText: ["ESC", "BKSP", "\\", "RET", "RSH", "RALT", "RWIN", "FN", "E", "R", "T", "F", "G", "H", "V", "B", "N"],
+      darkText: ["ESC", "BKSP", "\\", "RET", "RSH", "RALT", "RWIN", "E", "R", "T", "F", "G", "H", "V", "B", "N"],
     },
     mono: {
       name: "Mono",
@@ -109,32 +109,48 @@
     },
   };
 
-  // Compact 6-row layout mirroring TabKeys' keyboard
+  // [id, widthUnits, role, realCode]
   const LAYOUT = [
-    [["ESC", 1.2, "fn"], ["F1", 1, "fn"], ["F2", 1, "fn"], ["F3", 1, "fn"], ["F4", 1, "fn"], ["F5", 1, "fn"], ["F6", 1, "fn"], ["F7", 1, "fn"], ["F8", 1, "fn"], ["F9", 1, "fn"], ["F10", 1, "fn"], ["F11", 1, "fn"], ["F12", 1, "fn"], ["PRINT", 0.9, "fn"], ["DEL", 0.9, "fn"]],
-    [["`", 1], ["1", 1], ["2", 1], ["3", 1], ["4", 1], ["5", 1], ["6", 1], ["7", 1], ["8", 1], ["9", 1], ["0", 1], ["-", 1], ["=", 1], ["BKSP", 2, "mod"]],
-    [["TAB", 1.5, "mod"], ["Q", 1], ["W", 1], ["E", 1], ["R", 1], ["T", 1], ["Y", 1], ["U", 1], ["I", 1], ["O", 1], ["P", 1], ["[", 1], ["]", 1], ["\\", 1.5]],
-    [["CAPS", 1.75, "mod"], ["A", 1], ["S", 1], ["D", 1], ["F", 1], ["G", 1], ["H", 1], ["J", 1], ["K", 1], ["L", 1], [";", 1], ["'", 1], ["RET", 2.25, "accent"]],
-    [["LSH", 2.25, "mod"], ["Z", 1], ["X", 1], ["C", 1], ["V", 1], ["B", 1], ["N", 1], ["M", 1], [",", 1], [".", 1], ["/", 1], ["RSH", 2.75, "mod"]],
-    [["FN", 1, "mod"], ["CTRL", 1, "mod"], ["ALT", 1, "mod"], ["WIN", 1.25, "mod"], ["SPACE", 5.5, "base"], ["RWIN", 1.25, "mod"], ["RALT", 1, "mod"], ["LEFT", 1, "mod"], ["UP", 1, "mod"], ["RIGHT", 1, "mod"]],
+    [["ESC", 1.2, "fn", "Escape"], ["F1", 1, "fn", "F1"], ["F2", 1, "fn", "F2"], ["F3", 1, "fn", "F3"], ["F4", 1, "fn", "F4"], ["F5", 1, "fn", "F5"], ["F6", 1, "fn", "F6"], ["F7", 1, "fn", "F7"], ["F8", 1, "fn", "F8"], ["F9", 1, "fn", "F9"], ["F10", 1, "fn", "F10"], ["F11", 1, "fn", "F11"], ["F12", 1, "fn", "F12"], ["PRINT", 0.9, "fn", "PrintScreen"], ["DEL", 0.9, "fn", "Delete"]],
+    [["`", 1, "base", "Backquote"], ["1", 1, "base", "1"], ["2", 1, "base", "2"], ["3", 1, "base", "3"], ["4", 1, "base", "4"], ["5", 1, "base", "5"], ["6", 1, "base", "6"], ["7", 1, "base", "7"], ["8", 1, "base", "8"], ["9", 1, "base", "9"], ["0", 1, "base", "0"], ["-", 1, "base", "Minus"], ["=", 1, "base", "Equal"], ["BKSP", 2, "mod", "Backspace"]],
+    [["TAB", 1.5, "mod", "Tab"], ["Q", 1, "base", "Q"], ["W", 1, "base", "W"], ["E", 1, "base", "E"], ["R", 1, "base", "R"], ["T", 1, "base", "T"], ["Y", 1, "base", "Y"], ["U", 1, "base", "U"], ["I", 1, "base", "I"], ["O", 1, "base", "O"], ["P", 1, "base", "P"], ["[", 1, "base", "BracketLeft"], ["]", 1, "base", "BracketRight"], ["\\", 1.5, "base", "Backslash"]],
+    [["CAPS", 1.75, "mod", "CapsLock"], ["A", 1, "base", "A"], ["S", 1, "base", "S"], ["D", 1, "base", "D"], ["F", 1, "base", "F"], ["G", 1, "base", "G"], ["H", 1, "base", "H"], ["J", 1, "base", "J"], ["K", 1, "base", "K"], ["L", 1, "base", "L"], [";", 1, "base", "Semicolon"], ["'", 1, "base", "Quote"], ["RET", 2.25, "accent", "Enter"]],
+    [["LSH", 2.25, "mod", "ShiftLeft"], ["Z", 1, "base", "Z"], ["X", 1, "base", "X"], ["C", 1, "base", "C"], ["V", 1, "base", "V"], ["B", 1, "base", "B"], ["N", 1, "base", "N"], ["M", 1, "base", "M"], [",", 1, "base", "Comma"], [".", 1, "base", "Period"], ["/", 1, "base", "Slash"], ["RSH", 2.75, "mod", "ShiftRight"]],
+    [["FN", 1, "mod", "FnToggle"], ["CTRL", 1, "mod", "ControlLeft"], ["ALT", 1, "mod", "AltLeft"], ["WIN", 1.25, "mod", "MetaLeft"], ["SPACE", 5.5, "base", "Space"], ["RWIN", 1.25, "mod", "MetaRight"], ["RALT", 1, "mod", "AltRight"], ["LEFT", 1, "mod", "ArrowLeft"], ["UP", 1, "mod", "ArrowDown"], ["RIGHT", 1, "mod", "ArrowRight"]],
   ];
 
   const LABELS = {
     ESC: "esc", BKSP: "del", TAB: "tab", CAPS: "caps", RET: "return",
     LSH: "shift", RSH: "shift", FN: "fn", CTRL: "ctrl", ALT: "alt",
     WIN: "win", RWIN: "win", RALT: "alt", SPACE: "", PRINT: "prt",
-    DEL: "del", LEFT: "←", UP: "↑↓", RIGHT: "→",
+    DEL: "del", LEFT: "←", UP: "↓", RIGHT: "→",
   };
 
   let state = null;
+  let liveState = null;
 
-  function makeLegendTexture(text, bgHex, fgHex, isChecker, isHarlequin) {
+  // Sculpted trapezoidal PBT keycap geometry (top face tapered inward)
+  function makeKeycapGeo(w, h, d, taper) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const pos = geo.attributes.position;
+    const t = taper || 0.14;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > 0) {
+        pos.setX(i, pos.getX(i) * (1 - t * (Math.min(1.4, 1 / w))));
+        pos.setZ(i, pos.getZ(i) * (1 - t));
+      }
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function makeLegendTexture(text, bgHex, fgHex, styleId, id) {
     const c = document.createElement("canvas");
     c.width = 128;
     c.height = 128;
     const ctx = c.getContext("2d");
     const bgStr = "#" + bgHex.toString(16).padStart(6, "0");
-    if (isChecker) {
+    if (styleId === "card" && id === "SPACE") {
       for (let r = 0; r < 2; r++) {
         for (let col = 0; col < 8; col++) {
           ctx.fillStyle = (r + col) % 2 === 0 ? "#1d2026" : "#f4e8c9";
@@ -143,7 +159,7 @@
       }
       return new THREE.CanvasTexture(c);
     }
-    if (isHarlequin) {
+    if (styleId === "card" && id === "LSH") {
       for (let r = 0; r < 4; r++) {
         for (let col = 0; col < 4; col++) {
           ctx.fillStyle = (r + col) % 2 === 0 ? "#1f2228" : "#c2333b";
@@ -153,16 +169,17 @@
     } else {
       ctx.fillStyle = bgStr;
       ctx.fillRect(0, 0, 128, 128);
-      // subtle concave dish shading
       const g = ctx.createRadialGradient(64, 52, 8, 64, 64, 68);
-      g.addColorStop(0, "rgba(255,255,255,0.16)");
-      g.addColorStop(1, "rgba(0,0,0,0.12)");
+      g.addColorStop(0, "rgba(255,255,255,0.18)");
+      g.addColorStop(1, "rgba(0,0,0,0.14)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 128, 128);
     }
     if (text) {
       ctx.fillStyle = "#" + fgHex.toString(16).padStart(6, "0");
-      ctx.font = text.length > 2 ? "700 28px monospace" : "700 44px monospace";
+      ctx.font = styleId === "card"
+        ? (text.length > 2 ? "700 28px Georgia, serif" : "700 44px Georgia, serif")
+        : (text.length > 2 ? "700 28px monospace" : "700 46px monospace");
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(text, 64, 66);
@@ -172,49 +189,51 @@
     return tex;
   }
 
-  function applyPalette(styleId) {
-    if (!state) return;
+  function applyPaletteTo(inst, styleId) {
+    if (!inst) return;
     const p = PALETTES[styleId] || PALETTES.default;
-    state.scene.background = new THREE.Color(p.bg);
-    state.caseMesh.material.color.setHex(p.caseColor);
-    for (const k of state.keys) {
+    inst.scene.background = new THREE.Color(p.bg);
+    inst.caseMesh.material.color.setHex(p.caseColor);
+    for (const k of inst.keys) {
       const role = k.role === "fn" ? p.fn : k.role === "mod" ? p.mod : k.role === "accent" ? p.accent : p.base;
       const color = p.keys[k.id] != null ? p.keys[k.id] : role[0];
       const forceDark = p.darkText && p.darkText.includes(k.id);
-      const fg = forceDark ? 0x1e1810 : (p.keys[k.id] != null ? (color === 0x1b529c || color === 0x26748f || color === 0xd93025 || color === 0xe45727 || color === 0xdc3228 || color === 0xdc2e2a || color === 0xb82b34 || color === 0x1f2228 ? 0xf8fafc : role[1]) : role[1]);
+      const isDarkBg = color === 0x1b529c || color === 0x26748f || color === 0xd93025 || color === 0xe45727 || color === 0xdc3228 || color === 0xdc2e2a || color === 0xb82b34 || color === 0x1f2228 || color === 0x265cc2 || color === 0x2762c9;
+      const fg = forceDark ? 0x1e1810 : (p.keys[k.id] != null ? (isDarkBg ? 0xf8fafc : role[1]) : role[1]);
       k.sideMat.color.setHex(color);
-      const checker = styleId === "card" && k.id === "SPACE";
-      const harleq = styleId === "card" && k.id === "LSH";
       if (k.topMat.map) k.topMat.map.dispose();
-      k.topMat.map = makeLegendTexture(k.label, color, fg, checker, harleq);
+      k.topMat.map = makeLegendTexture(k.label, color, fg, styleId, k.id);
       k.topMat.needsUpdate = true;
     }
+    if (inst.requestRender) inst.requestRender();
   }
 
-  function init(container, initialStyle) {
+  function buildScene(container, initialStyle, opts) {
     if (typeof THREE === "undefined") {
       container.textContent = "3D engine unavailable.";
-      return false;
+      return null;
     }
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
     } catch {
       container.textContent = "WebGL is not supported on this device.";
-      return false;
+      return null;
     }
+    const w0 = container.clientWidth || 640;
+    const h0 = container.clientHeight || 360;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(container.clientWidth || 640, container.clientHeight || 360);
+    renderer.setSize(w0, h0);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.replaceChildren(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, (container.clientWidth || 640) / (container.clientHeight || 360), 0.1, 100);
-    camera.position.set(0, 12, 16);
+    const camera = new THREE.PerspectiveCamera(opts.live ? 26 : 34, w0 / h0, 0.1, 100);
+    camera.position.set(0, opts.live ? 16.5 : 12, opts.live ? 7.2 : 16);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    const keyLight = new THREE.DirectionalLight(0xfff8ef, 0.9);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const keyLight = new THREE.DirectionalLight(0xfff8ef, 0.92);
     keyLight.position.set(8, 16, 10);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 1024;
@@ -247,12 +266,12 @@
       const scale = totalW / rowSum;
       let cursorX = -totalW / 2;
       const z = startZ + r * 1.0;
-      for (const [id, wu, role = "base"] of row) {
+      for (const [id, wu, role, code] of row) {
         const w = wu * scale - gap;
-        const h = r === 0 ? 0.52 : 0.48;
+        const h = r === 0 ? 0.54 : 0.5;
         const d = 0.92;
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const sideMat = new THREE.MeshStandardMaterial({ color: 0x35322e, roughness: 0.45, metalness: 0.05 });
+        const geo = makeKeycapGeo(w, h, d, 0.14);
+        const sideMat = new THREE.MeshStandardMaterial({ color: 0x35322e, roughness: 0.46, metalness: 0.05 });
         const topMat = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.04 });
         const mesh = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
         mesh.position.set(cursorX + (wu * scale) / 2, 0.32, z);
@@ -260,7 +279,7 @@
         mesh.receiveShadow = true;
         board.add(mesh);
         const label = LABELS[id] !== undefined ? LABELS[id] : id;
-        const rec = { id, label, role, mesh, sideMat, topMat, restY: 0.32, press: 0 };
+        const rec = { id, code, label, role, mesh, sideMat, topMat, restY: 0.32, press: 0 };
         mesh.userData.keyRec = rec;
         keys.push(rec);
         meshes.push(mesh);
@@ -268,8 +287,24 @@
       }
     }
 
-    let rotX = 0.36;
-    let rotY = -0.18;
+    const fitCamera = () => {
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 360;
+      camera.aspect = w / h;
+      if (opts.live) {
+        const fovRad = (camera.fov * Math.PI) / 180;
+        const distW = ((totalW + 1.2) / 2) / (Math.tan(fovRad / 2) * camera.aspect);
+        const distH = ((totalD + 1.8) / 2) / Math.tan(fovRad / 2);
+        const dist = Math.max(distW, distH) * 1.02;
+        camera.position.set(0, dist * 0.92, dist * 0.38);
+      }
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+
+    const inst = { renderer, scene, camera, board, caseMesh, keys, meshes, raf: 0, running: false, active: false };
+    let rotX = opts.live ? 0.08 : 0.36;
+    let rotY = opts.live ? 0 : -0.18;
     let dragging = false;
     let moved = false;
     let lastX = 0;
@@ -277,95 +312,143 @@
     const ray = new THREE.Raycaster();
     const ptr = new THREE.Vector2();
 
-    const onDown = (e) => {
-      dragging = true;
-      moved = false;
-      lastX = e.clientX;
-      lastY = e.clientY;
+    const pickKey = (clientX, clientY) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      ptr.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      ptr.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      ray.setFromCamera(ptr, camera);
+      const hit = ray.intersectObjects(meshes, false)[0];
+      return hit ? hit.object.userData.keyRec : null;
     };
-    const onMove = (e) => {
-      if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      if (Math.hypot(dx, dy) > 2) moved = true;
-      rotY += dx * 0.008;
-      rotX = Math.max(-0.25, Math.min(1.15, rotX + dy * 0.008));
-      lastX = e.clientX;
-      lastY = e.clientY;
-    };
-    const onUp = (e) => {
-      if (dragging && !moved) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        ptr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        ptr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        ray.setFromCamera(ptr, camera);
-        const hit = ray.intersectObjects(meshes, false)[0];
-        if (hit && hit.object.userData.keyRec) {
-          hit.object.userData.keyRec.press = 1;
-        }
+
+    const renderFrame = () => {
+      let dirty = false;
+      if (Math.abs(rotX - board.rotation.x) > 0.001 || Math.abs(rotY - board.rotation.y) > 0.001) {
+        board.rotation.x += (rotX - board.rotation.x) * 0.16;
+        board.rotation.y += (rotY - board.rotation.y) * 0.16;
+        dirty = true;
       }
-      dragging = false;
-    };
-    const onResize = () => {
-      const w = container.clientWidth || 640;
-      const h = container.clientHeight || 360;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-
-    const el = renderer.domElement;
-    el.style.touchAction = "none";
-    el.addEventListener("pointerdown", onDown);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("resize", onResize);
-
-    state = { renderer, scene, camera, board, caseMesh, keys, raf: 0, running: false, onResize, onMove, onUp };
-    applyPalette(initialStyle || "default");
-
-    const tick = () => {
-      if (!state || !state.running) return;
-      board.rotation.x += (rotX - board.rotation.x) * 0.14;
-      board.rotation.y += (rotY - board.rotation.y) * 0.14;
       for (const k of keys) {
         if (k.press > 0.01) {
-          k.press *= 0.82;
-          k.mesh.position.y = k.restY - k.press * 0.18;
+          k.press *= 0.8;
+          k.mesh.position.y = k.restY - k.press * 0.22;
+          dirty = true;
         } else if (k.press !== 0) {
           k.press = 0;
           k.mesh.position.y = k.restY;
+          dirty = true;
         }
       }
       camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
-      state.raf = requestAnimationFrame(tick);
+      if (dirty && inst.active) {
+        inst.raf = requestAnimationFrame(renderFrame);
+      } else {
+        inst.running = false;
+        inst.raf = 0;
+      }
     };
-    state.tick = tick;
-    return true;
+
+    inst.requestRender = () => {
+      if (!inst.active) return;
+      if (!inst.running) {
+        inst.running = true;
+        inst.raf = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    const el = renderer.domElement;
+    el.style.touchAction = "none";
+
+    if (opts.live) {
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const rec = pickKey(e.clientX, e.clientY);
+        if (!rec) return;
+        rec.press = 1;
+        inst.requestRender();
+        if (opts.onKey) opts.onKey(rec.code);
+      });
+    } else {
+      el.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        moved = false;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging || !inst.active) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        if (Math.hypot(dx, dy) > 2) moved = true;
+        rotY += dx * 0.008;
+        rotX = Math.max(-0.25, Math.min(1.15, rotX + dy * 0.008));
+        lastX = e.clientX;
+        lastY = e.clientY;
+        inst.requestRender();
+      });
+      window.addEventListener("pointerup", (e) => {
+        if (dragging && !moved && inst.active) {
+          const rec = pickKey(e.clientX, e.clientY);
+          if (rec) {
+            rec.press = 1;
+            inst.requestRender();
+          }
+        }
+        dragging = false;
+      });
+    }
+
+    inst.onResize = () => {
+      fitCamera();
+      inst.requestRender();
+    };
+    window.addEventListener("resize", inst.onResize);
+    fitCamera();
+    applyPaletteTo(inst, initialStyle || "default");
+    return inst;
   }
 
   window.TabKeys3D = {
     open(container, styleId) {
       if (!state) {
-        if (!init(container, styleId)) return;
+        state = buildScene(container, styleId, { live: false });
+        if (!state) return;
       } else {
-        applyPalette(styleId || "default");
-        state.onResize();
+        applyPaletteTo(state, styleId || "default");
       }
-      if (!state.running) {
-        state.running = true;
-        state.tick();
-      }
+      state.active = true;
+      state.onResize();
     },
     setStyle(styleId) {
-      if (state) applyPalette(styleId || "default");
+      if (state) applyPaletteTo(state, styleId || "default");
+      if (liveState) applyPaletteTo(liveState, styleId || "default");
     },
     close() {
       if (state) {
+        state.active = false;
         state.running = false;
         if (state.raf) cancelAnimationFrame(state.raf);
         state.raf = 0;
+      }
+    },
+    mountLive(container, styleId, onKey) {
+      if (!liveState) {
+        liveState = buildScene(container, styleId, { live: true, onKey });
+        if (!liveState) return false;
+      } else {
+        applyPaletteTo(liveState, styleId || "default");
+      }
+      liveState.active = true;
+      liveState.onResize();
+      return true;
+    },
+    unmountLive() {
+      if (liveState) {
+        liveState.active = false;
+        liveState.running = false;
+        if (liveState.raf) cancelAnimationFrame(liveState.raf);
+        liveState.raf = 0;
       }
     },
   };

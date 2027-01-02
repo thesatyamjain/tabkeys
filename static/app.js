@@ -2592,6 +2592,84 @@
     });
   }
 
+  // Optional live Three.js 3D keycaps mode inside #view-keys (demand-driven rendering, 0% idle GPU)
+  const LIVE_3D_KEY = "tabkeys_live_3d";
+  const btnLive3d = document.getElementById("btn-live-3d");
+  let live3dOn = localStorage.getItem(LIVE_3D_KEY) === "1";
+  let live3dLayer = null;
+
+  async function applyLive3d() {
+    setToggleState(btnLive3d, live3dOn);
+    if (!live3dOn) {
+      viewKeys.classList.remove("is-3d");
+      if (live3dLayer) live3dLayer.hidden = true;
+      if (window.TabKeys3D) window.TabKeys3D.unmountLive();
+      return;
+    }
+    if (!live3dLayer) {
+      live3dLayer = document.createElement("div");
+      live3dLayer.id = "keys-3d-layer";
+      live3dLayer.className = "keys-3d-layer";
+      viewKeys.appendChild(live3dLayer);
+    }
+    live3dLayer.hidden = false;
+    viewKeys.classList.add("is-3d");
+    if (!window.TabKeys3D) {
+      live3dLayer.textContent = "Loading 3D Keycaps…";
+      try {
+        if (!showcase3dLoading) {
+          showcase3dLoading = loadScriptOnce("/vendor/three.min.js")
+            .then(() => loadScriptOnce("/showcase3d.js"));
+        }
+        await showcase3dLoading;
+      } catch {
+        showcase3dLoading = null;
+        live3dOn = false;
+        localStorage.setItem(LIVE_3D_KEY, "0");
+        setToggleState(btnLive3d, false);
+        viewKeys.classList.remove("is-3d");
+        live3dLayer.hidden = true;
+        setStatus("3D Keycaps unavailable on this device", "error");
+        return;
+      }
+    }
+    const ok = window.TabKeys3D.mountLive(live3dLayer, KB_STYLES[kbStyleIdx]?.id || "default", (code) => {
+      queueMicrotask(() => {
+        buzz();
+        playKeyClick(code);
+      });
+      if (code === "FnToggle") {
+        toggleFnRow();
+        return;
+      }
+      const mod = MOD_BY_CODE[code];
+      if (mod) {
+        handleModifierTap(mod);
+        return;
+      }
+      fireKey(code);
+    });
+    if (!ok) {
+      live3dOn = false;
+      localStorage.setItem(LIVE_3D_KEY, "0");
+      setToggleState(btnLive3d, false);
+      viewKeys.classList.remove("is-3d");
+      live3dLayer.hidden = true;
+    }
+  }
+
+  if (btnLive3d) {
+    setToggleState(btnLive3d, live3dOn);
+    if (live3dOn) applyLive3d();
+    btnLive3d.addEventListener("click", () => {
+      buzz();
+      live3dOn = !live3dOn;
+      localStorage.setItem(LIVE_3D_KEY, live3dOn ? "1" : "0");
+      closeOptionsMenu();
+      applyLive3d();
+    });
+  }
+
   setToggleState(btnFrow, state.showFrow);
   btnFrow.addEventListener("click", toggleFnRow);
 

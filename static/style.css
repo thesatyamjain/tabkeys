@@ -3210,3 +3210,26 @@ html[data-kb-style="card"] #view-keys .key.is-down {
   border-color: var(--accent, #e05a2b);
   color: #fff8f5;
 }
+
+/* Optional live Three.js 3D keycaps layer inside #view-keys */
+#view-keys.is-3d {
+  position: relative;
+}
+#view-keys.is-3d .kb-row {
+  visibility: hidden;
+  pointer-events: none;
+}
+.keys-3d-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--ink-dim);
+  font-size: 13px;
+  z-index: 6;
+}
+.keys-3d-layer[hidden] {
+  display: none;
+}

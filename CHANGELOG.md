@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Studio-grade CSS 2.5D & Three.js 3D keycaps (`static/style.css`, `static/showcase3d.js`):** Rebuilt **Three.js 3D Keycaps** with beveled tapered rounded-rect `BufferGeometry`, genuine concave dishes, R1–R4 row profiles, recessed 4-wall chassis frames, PBR micro-grain bump maps, stacked `UP`+`DOWN` arrows, `sRGBEncoding` + `ACESFilmicToneMapping` (`0.90`), OLED+knobs (**Mono**), RX-93 badge + blueprint mat (**Mecha**), and high-res Canvas2D novelty artwork. Upgraded all 6 pure-CSS themes (**Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, **Card**) with recessed switch-plate cavities, fixed cross-theme skirt color bleed, alternating ♥/♠/♦/♣ suit pips (**Card**), crisp number-row `.key-sub` contrast, bold checkerboard **Spacebar** + diagonal harlequin **`ShiftLeft`**, star/shield/wing/circuit/leaf SVG novelties, brushed aluminum + OLED + knobs (**Mono**), and blueprint mat (**Mecha**). Visually verified across all 7 styles in both CSS and 3D WebGL modes at 1280×720 (`0` console errors).
+
 ### Fixed
 - **Keycap dish glare, legend insets & Card contrast (`static/style.css`):** Replaced bright radial hotspot blobs on custom keycap dishes with soft flat-matte linear shading across all 6 themes (**Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, **Card**); pulled **Retro** and **Card** top-left alpha legends (`9px 0 0 11px`) and **Card** diamond pips (`right 9px bottom 11px`) cleanly inside the molded rim; fixed faint `.key-sub` punctuation legends on **Card** and `opt`/`cmd` on **Cyber**; hid frosted `::before` box on **Card** checkerboard **Spacebar** & harlequin **`ShiftLeft`**.
 

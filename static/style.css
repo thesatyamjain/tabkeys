@@ -3203,8 +3203,8 @@ html[data-kb-style="mono"] #view-keys .tk-hw-rail {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 10px 8px;
+  gap: 14px;
+  padding: 6px 12px 8px;
   margin-bottom: 4px;
   border-radius: 10px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(0, 0, 0, 0.06) 100%);
@@ -3240,6 +3240,13 @@ html[data-kb-style="mono"] .tk-oled > :last-child {
   border-radius: 4px;
   background: rgba(24, 20, 16, 0.88);
   letter-spacing: 0.04em;
+}
+html[data-kb-style="mono"] .tk-knobs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 0 2px;
 }
 html[data-kb-style="mono"] .tk-knob {
   appearance: none;
@@ -3287,7 +3294,7 @@ html[data-kb-style="mono"] .tk-knob::after {
   pointer-events: none;
 }
 html[data-kb-style="mono"] .tk-knob:active {
-  transform: scale(0.94) rotate(-14deg);
+  transform: rotate(var(--knob-angle, 0deg)) scale(0.92);
 }
 html[data-kb-style="mono"] #view-keys .kb-row {
   background: linear-gradient(180deg, rgba(50, 52, 48, 0.34) 0%, rgba(50, 52, 48, 0.16) 100%);

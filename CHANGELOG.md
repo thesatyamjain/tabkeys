@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.40] - 2027-01-02
+
 ### Added
 - **Live PC taskbar inside Touch Bar (`static/index.html`, `static/app.js`, `static/style.css`):** Added a compact `#touchbar-taskbar` strip inside the Touch Bar showing up to 8 open Windows apps with real `HICON` icons (reusing `makeAppIconBadge` and `POST /api/focus`), active underline pill, DOM-diffed updates synced to the existing adaptive heartbeat (zero extra timers), and one-tap app switching.
 

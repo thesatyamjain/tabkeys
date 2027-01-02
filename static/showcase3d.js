@@ -7,10 +7,10 @@
       name: "Default",
       bg: 0x161513,
       caseColor: 0x262320,
-      caseRough: 0.50,
-      caseMetal: 0.25,
+      caseRough: 0.54,
+      caseMetal: 0.24,
       plateColor: 0x11100e,
-      capRough: 0.54,
+      capRough: 0.72,
       profile: "cherry",
       base: [0x3c3833, 0xf2ede4],
       mod: [0x302d29, 0xd8d1c7],
@@ -22,10 +22,10 @@
       name: "Retro",
       bg: 0x9ecae6,
       caseColor: 0xe6e4dc,
-      caseRough: 0.56,
-      caseMetal: 0.06,
+      caseRough: 0.62,
+      caseMetal: 0.04,
       plateColor: 0x1c2026,
-      capRough: 0.68,
+      capRough: 0.78,
       profile: "cherry",
       base: [0x1c519a, 0xf7fafe],
       mod: [0x1c519a, 0xf7fafe],
@@ -54,14 +54,14 @@
       caseRough: 0.34,
       caseMetal: 0.56,
       plateColor: 0x20201e,
-      capRough: 0.66,
+      capRough: 0.78,
       profile: "pebble",
-      base: [0xeeede9, 0x2e2f2b],
-      mod: [0xe3e2de, 0x2e2f2b],
-      fn: [0xe3e2de, 0x2e2f2b],
-      accent: [0xe05222, 0xfff8f5],
+      base: [0xeeede9, 0x252622],
+      mod: [0xe1e0db, 0x252622],
+      fn: [0xe1e0db, 0x252622],
+      accent: [0xdc4a1d, 0xfff8f5],
       keys: {
-        ESC: 0xe05222, LEFT: 0xe05222, UP: 0xe05222, DOWN: 0xe05222, RIGHT: 0xe05222,
+        ESC: 0xdc4a1d, LEFT: 0xdc4a1d, UP: 0xdc4a1d, DOWN: 0xdc4a1d, RIGHT: 0xdc4a1d,
       },
       darkText: [],
     },
@@ -69,10 +69,10 @@
       name: "Mecha",
       bg: 0xc9d9ec,
       caseColor: 0xf1f3f8,
-      caseRough: 0.44,
-      caseMetal: 0.08,
+      caseRough: 0.48,
+      caseMetal: 0.06,
       plateColor: 0x2a3140,
-      capRough: 0.50,
+      capRough: 0.68,
       profile: "cherry",
       base: [0xfbfcfe, 0x1d2945],
       mod: [0x245cc2, 0xf6f9ff],
@@ -92,10 +92,10 @@
       name: "Cyber",
       bg: 0xdce1e8,
       caseColor: 0xc4c9d2,
-      caseRough: 0.38,
-      caseMetal: 0.42,
+      caseRough: 0.42,
+      caseMetal: 0.38,
       plateColor: 0x181e28,
-      capRough: 0.36,
+      capRough: 0.62,
       profile: "cherry",
       base: [0x1f5ec7, 0xf5f9ff],
       mod: [0xf5f7fb, 0x1a263c],
@@ -118,10 +118,10 @@
       name: "Matcha",
       bg: 0x333a2e,
       caseColor: 0xece5d8,
-      caseRough: 0.56,
-      caseMetal: 0.04,
+      caseRough: 0.62,
+      caseMetal: 0.03,
       plateColor: 0x3a3e30,
-      capRough: 0.66,
+      capRough: 0.80,
       profile: "moa",
       base: [0xf4efe3, 0x2c3622],
       mod: [0x89a65e, 0x1b2412],
@@ -136,14 +136,14 @@
       name: "Card",
       bg: 0x211b17,
       caseColor: 0xeae2d3,
-      caseRough: 0.54,
-      caseMetal: 0.06,
+      caseRough: 0.60,
+      caseMetal: 0.04,
       plateColor: 0x1b1714,
-      capRough: 0.56,
+      capRough: 0.74,
       profile: "cherry",
-      base: [0xebddc0, 0x1f1914],
-      mod: [0x1c1f24, 0xf2e3c2],
-      fn: [0x1c1f24, 0xf2e3c2],
+      base: [0xebddc0, 0x1a1511],
+      mod: [0x1c1f24, 0xf5e8cb],
+      fn: [0x1c1f24, 0xf5e8cb],
       accent: [0xb0232b, 0xfdf5e6],
       keys: {
         "`": 0xb0232b, "1": 0xb0232b, "2": 0xb0232b, "3": 0xb0232b, "4": 0xb0232b, "5": 0xb0232b,
@@ -236,7 +236,7 @@
       return (seed - 1) / 2147483646;
     };
     for (let i = 0; i < d.length; i += 4) {
-      const v = Math.floor(118 + (rand() - 0.5) * 34);
+      const v = Math.floor(118 + (rand() - 0.5) * 44);
       d[i] = v;
       d[i + 1] = v;
       d[i + 2] = v;
@@ -827,20 +827,20 @@
     ctx.fillStyle = bgStr;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle concave dish shading + crisp top bevel highlight
+    // Crisp matte PBT dish shading + sharper top-edge chamfer highlight (avoid pillowy wash)
     if (styleId !== "mecha" || id !== "ESC") {
-      const dish = ctx.createRadialGradient(W * 0.5, H * 0.46, Math.min(W, H) * 0.1, W * 0.5, H * 0.5, Math.max(W, H) * 0.58);
-      dish.addColorStop(0, "rgba(0,0,0,0.08)");
-      dish.addColorStop(0.65, "rgba(255,255,255,0.02)");
-      dish.addColorStop(1, "rgba(255,255,255,0.14)");
+      const dish = ctx.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.14, W * 0.5, H * 0.5, Math.max(W, H) * 0.58);
+      dish.addColorStop(0, "rgba(0,0,0,0.055)");
+      dish.addColorStop(0.68, "rgba(0,0,0,0.01)");
+      dish.addColorStop(1, "rgba(255,255,255,0.085)");
       ctx.fillStyle = dish;
       ctx.fillRect(0, 0, W, H);
 
       const rim = ctx.createLinearGradient(0, 0, 0, H);
-      rim.addColorStop(0, "rgba(255,255,255,0.18)");
-      rim.addColorStop(0.14, "rgba(255,255,255,0)");
-      rim.addColorStop(0.86, "rgba(0,0,0,0)");
-      rim.addColorStop(1, "rgba(0,0,0,0.16)");
+      rim.addColorStop(0, "rgba(255,255,255,0.16)");
+      rim.addColorStop(0.09, "rgba(255,255,255,0)");
+      rim.addColorStop(0.90, "rgba(0,0,0,0)");
+      rim.addColorStop(1, "rgba(0,0,0,0.18)");
       ctx.fillStyle = rim;
       ctx.fillRect(0, 0, W, H);
     }
@@ -1365,7 +1365,7 @@
     // Update each keycap's color, PBT roughness & crisp Canvas2D legend texture
     const darkIds = new Set(p.darkText || []);
     const darkBgColors = new Set([
-      0x1c519a, 0x24738e, 0xd63024, 0xe05222, 0xcf2924, 0xd92727,
+      0x1c519a, 0x24738e, 0xd63024, 0xe05222, 0xdc4a1d, 0xcf2924, 0xd92727,
       0xb5262e, 0xb0232b, 0x1a1d22, 0x1c1f24, 0x1f2228, 0x22252b, 0x245cc2, 0x1f5ec7, 0x222638,
     ]);
 
@@ -1383,7 +1383,10 @@
 
       k.sideMat.color.setHex(bg);
       k.sideMat.roughness = p.capRough;
-      k.topMat.roughness = Math.max(0.28, p.capRough - 0.08);
+      k.sideMat.metalness = 0.01;
+      // Top finger dish reads slightly drier/more matte than beveled skirt walls
+      k.topMat.roughness = Math.min(0.92, p.capRough + 0.03);
+      k.topMat.metalness = 0.01;
       if (k.topMat.map) k.topMat.map.dispose();
       k.topMat.map = makeLegendTexture(k.id, k.wu, bg, fg, styleId);
       k.topMat.needsUpdate = true;
@@ -1525,17 +1528,17 @@
     const addKeyMesh = (id, code, wu, role, row, w, d, cx, cz) => {
       const sideMat = new THREE.MeshStandardMaterial({
         color: 0x35322e,
-        roughness: 0.56,
-        metalness: 0.04,
+        roughness: 0.72,
+        metalness: 0.01,
         bumpMap: bump,
-        bumpScale: 0.008,
+        bumpScale: 0.013,
       });
       const topMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        roughness: 0.48,
-        metalness: 0.03,
+        roughness: 0.76,
+        metalness: 0.01,
         bumpMap: bump,
-        bumpScale: 0.005,
+        bumpScale: 0.009,
       });
       // Placeholder geometry; applyPaletteTo fills exact profile geometry right after
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), [sideMat, topMat]);

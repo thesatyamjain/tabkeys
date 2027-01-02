@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **Matte double-shot PBT keycap polish (`static/style.css`, `static/showcase3d.js`):** Flattened pillowy dish sheen, sharpened top-edge bevels and lower skirts, and deepened legend contrast across default + all 6 themes (`retro`, `mono`, `mecha`, `cyber`, `matcha`, `card`) in both CSS 2.5D and live Three.js 3D modes (PBR `roughness` `0.62–0.80`, `metalness` `0.01`, drier top dish than side skirts, tighter micro-grain bump scale `0.013`/`0.009`). Refined Mono recessed aluminum trough and Mecha blueprint hairline seam; verified across 14 headless `1280×720` screenshots with `0` console errors.
 - **Higher-resolution PC app icons (`rust/src/server.rs`):** Upgraded `window_icon_png()` from `32×32` `WM_GETICON`-first to `64×64` using `PrivateExtractIconsW` from the process executable first (falling back to `ExtractIconExW`, `WM_GETICON`, and class icons) for crisp icons on high-DPI tablets/phones in both **Switch PC App** and the Touch Bar taskbar.
 
 ### Fixed

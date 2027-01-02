@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Removed
+- **Redundant 3D Showcase modal (`static/index.html`, `static/app.js`, `static/style.css`):** Removed the preview-only **3D Showcase** modal now that live typing **3D Keycaps** mode is available directly inside `#view-keys`.
+
 ### Added
 - **Live Three.js 3D Keycaps mode (`static/showcase3d.js`, `static/index.html`, `static/app.js`, `static/style.css`):** Added **Options → Appearance → 3D Keycaps** toggle (default OFF, persisted in `localStorage`) that renders sculpted trapezoidal 3D PBT keycaps right inside `#view-keys` using the offline-bundled Three.js engine. Supports direct multi-touch raycast typing, real keycap travel + spring-back, key-click sound/haptic, live sync across all 7 styles, and demand-driven rendering (`0%` idle GPU/battery drain).
 

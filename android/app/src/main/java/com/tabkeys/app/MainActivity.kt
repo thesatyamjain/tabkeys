@@ -124,19 +124,40 @@ class MainActivity : Activity() {
         }
     }
 
+    private val isLightTheme: Boolean
+        get() = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_NO
+
+    private val cBg: String get() = if (isLightTheme) "#E4E0D7" else "#1C1B19"
+    private val cSurface: String get() = if (isLightTheme) "#DAD5CA" else "#23211E"
+    private val cSurfaceRaised: String get() = if (isLightTheme) "#EFEAE1" else "#292724"
+    private val cBorder: String get() = if (isLightTheme) "#C2BBB0" else "#444039"
+    private val cInk: String get() = if (isLightTheme) "#1F1D1A" else "#F2EEE8"
+    private val cInkDim: String get() = if (isLightTheme) "#5D574E" else "#A8A196"
+    private val cAccent: String get() = if (isLightTheme) "#C94A1F" else "#E05A2B"
+    private val cAccentInk: String get() = "#FFFAF5"
+    private val cDanger: String get() = if (isLightTheme) "#B42D20" else "#F06D5E"
+    private val cOk: String get() = if (isLightTheme) "#1F7A38" else "#4CD964"
+    private val cRipple: String get() = if (isLightTheme) "#1F000000" else "#28FFFFFF"
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#1C1B19")
-        window.navigationBarColor = Color.parseColor("#1C1B19")
+        window.statusBarColor = Color.parseColor(cBg)
+        window.navigationBarColor = Color.parseColor(cBg)
+        if (isLightTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(mask, mask)
+        }
 
         root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#1C1B19"))
+            setBackgroundColor(Color.parseColor(cBg))
         }
 
         webView = WebView(this).apply {
             visibility = View.GONE
-            setBackgroundColor(Color.parseColor("#1C1B19"))
+            setBackgroundColor(Color.parseColor(cBg))
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -334,20 +355,20 @@ class MainActivity : Activity() {
 
     private fun brandLogoView(): View = object : View(this) {
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F2EEE8")
+            color = Color.parseColor(cInk)
             style = Paint.Style.STROKE
             strokeWidth = dp(2).toFloat()
         }
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F2EEE8")
+            color = Color.parseColor(cInk)
             style = Paint.Style.FILL
         }
         private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#E05A2B")
+            color = Color.parseColor(cAccent)
             style = Paint.Style.FILL
         }
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#2E2B27")
+            color = Color.parseColor(cSurfaceRaised)
             style = Paint.Style.FILL
         }
 
@@ -372,7 +393,7 @@ class MainActivity : Activity() {
     private fun buildConnectPanel(): ScrollView {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded("#22201D", "#34312C", 16)
+            background = rounded(cSurface, cBorder, 12)
             setPadding(dp(24), dp(24), dp(24), dp(20))
         }
 
@@ -385,7 +406,7 @@ class MainActivity : Activity() {
                     text = "TabKeys"
                     textSize = 23f
                     typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#F2EEE8"))
+                    setTextColor(Color.parseColor(cInk))
                 }
             )
         }
@@ -393,7 +414,7 @@ class MainActivity : Activity() {
         val subtitle = TextView(this).apply {
             text = "Connect to your PC over Wi-Fi, USB, or Bluetooth."
             textSize = 13.5f
-            setTextColor(Color.parseColor("#A8A196"))
+            setTextColor(Color.parseColor(cInkDim))
             setPadding(0, dp(8), 0, dp(20))
         }
 
@@ -402,8 +423,8 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#FFFAF5"))
-            background = rippled("#E05A2B", null, 10, "#40FFFFFF")
+            setTextColor(Color.parseColor(cAccentInk))
+            background = rippled(cAccent, null, 10, "#40FFFFFF")
             setPadding(dp(16), dp(14), dp(16), dp(14))
             stateListAnimator = null
             setOnClickListener { startQrScan() }
@@ -418,7 +439,7 @@ class MainActivity : Activity() {
             text = "Searching Wi-Fi for PCs..."
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#9C9589"))
+            setTextColor(Color.parseColor(cInkDim))
             layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
         }
 
@@ -426,8 +447,8 @@ class MainActivity : Activity() {
             text = "Refresh"
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#D8D1C7"))
-            background = rippled("#2C2925", "#3E3A34", 6, "#28FFFFFF")
+            setTextColor(Color.parseColor(cInk))
+            background = rippled(cSurfaceRaised, cBorder, 6, cRipple)
             setPadding(dp(10), dp(5), dp(10), dp(5))
             setOnClickListener { discoverPcs() }
         }
@@ -441,14 +462,14 @@ class MainActivity : Activity() {
 
         urlInput = EditText(this).apply {
             hint = "192.168.1.42:8765"
-            setHintTextColor(Color.parseColor("#6E6960"))
-            setTextColor(Color.parseColor("#F2EEE8"))
+            setHintTextColor(Color.parseColor(cInkDim))
+            setTextColor(Color.parseColor(cInk))
             typeface = Typeface.MONOSPACE
             textSize = 13f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             isSingleLine = true
-            background = rounded("#181715", "#3E3A34", 9)
+            background = rounded(cBg, cBorder, 9)
             setPadding(dp(12), dp(11), dp(12), dp(11))
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -465,8 +486,8 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#F2EEE8"))
-            background = rippled("#2C2925", "#3E3A34", 9, "#28FFFFFF")
+            setTextColor(Color.parseColor(cInk))
+            background = rippled(cSurfaceRaised, cBorder, 9, cRipple)
             setPadding(dp(14), dp(11), dp(14), dp(11))
             stateListAnimator = null
             setOnClickListener { openUrl(urlInput.text.toString().trim()) }
@@ -488,27 +509,27 @@ class MainActivity : Activity() {
         manualToggle = TextView(this).apply {
             text = "Enter address manually"
             textSize = 12.5f
-            setTextColor(Color.parseColor("#A8A196"))
+            setTextColor(Color.parseColor(cInkDim))
             setPadding(dp(2), dp(4), dp(2), dp(4))
             setOnClickListener { setManualVisible(manualSection.visibility != View.VISIBLE) }
         }
 
         errorText = TextView(this).apply {
             textSize = 12.5f
-            setTextColor(Color.parseColor("#F06D5E"))
+            setTextColor(Color.parseColor(cDanger))
             visibility = View.GONE
             setPadding(0, dp(10), 0, 0)
         }
 
         val divider = View(this).apply {
-            setBackgroundColor(Color.parseColor("#312E29"))
+            setBackgroundColor(Color.parseColor(cBorder))
         }
 
         updateStatus = TextView(this).apply {
             text = "v$APP_VERSION"
             textSize = 12f
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#8F887D"))
+            setTextColor(Color.parseColor(cInkDim))
             layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
         }
 
@@ -517,8 +538,8 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#D8D1C7"))
-            background = rippled("#2C2925", "#3E3A34", 7, "#28FFFFFF")
+            setTextColor(Color.parseColor(cInk))
+            background = rippled(cSurfaceRaised, cBorder, 7, cRipple)
             setPadding(dp(11), dp(7), dp(11), dp(7))
             minHeight = 0
             minimumHeight = 0
@@ -538,8 +559,8 @@ class MainActivity : Activity() {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#E4DED4"))
-            background = rippled("#23211D", "#3E3A34", 9, "#28FFFFFF")
+            setTextColor(Color.parseColor(cInk))
+            background = rippled(cBg, cBorder, 9, cRipple)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
@@ -551,8 +572,8 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 12.5f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#F2EEE8"))
-                background = rippled("#2C2925", "#3E3A34", 8, "#28FFFFFF")
+                setTextColor(Color.parseColor(cInk))
+                background = rippled(cSurfaceRaised, cBorder, 8, cRipple)
                 setPadding(dp(10), dp(10), dp(10), dp(10))
                 stateListAnimator = null
                 setOnClickListener { openBluetoothPicker() }
@@ -562,8 +583,8 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 12.5f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#F2EEE8"))
-                background = rippled("#2C2925", "#3E3A34", 8, "#28FFFFFF")
+                setTextColor(Color.parseColor(cInk))
+                background = rippled(cSurfaceRaised, cBorder, 8, cRipple)
                 setPadding(dp(10), dp(10), dp(10), dp(10))
                 stateListAnimator = null
                 setOnClickListener { openNativeLanDialog() }
@@ -614,7 +635,7 @@ class MainActivity : Activity() {
 
         val container = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#181715"))
+            setBackgroundColor(Color.parseColor(cBg))
             setPadding(dp(20), dp(24), dp(20), dp(24))
             addView(
                 card,
@@ -627,7 +648,7 @@ class MainActivity : Activity() {
 
         return ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.parseColor("#181715"))
+            setBackgroundColor(Color.parseColor(cBg))
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(container, FrameLayout.LayoutParams(MATCH, WRAP))
         }
@@ -756,7 +777,7 @@ class MainActivity : Activity() {
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        background = rippled("#2A2824", "#3B3731", 10, "#24FFFFFF")
+                        background = rippled(cSurfaceRaised, cBorder, 10, cRipple)
                         setPadding(dp(14), dp(12), dp(14), dp(12))
                         isClickable = true
                         isFocusable = true
@@ -766,7 +787,7 @@ class MainActivity : Activity() {
                         }
                     }
                     val dot = View(this).apply {
-                        background = rounded("#4CD964", null, 4)
+                        background = rounded(cOk, null, 4)
                     }
                     val labels = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
@@ -775,7 +796,7 @@ class MainActivity : Activity() {
                                 text = pcName
                                 textSize = 14f
                                 typeface = Typeface.DEFAULT_BOLD
-                                setTextColor(Color.parseColor("#F2EEE8"))
+                                setTextColor(Color.parseColor(cInk))
                             }
                         )
                         addView(
@@ -783,14 +804,14 @@ class MainActivity : Activity() {
                                 text = "$ip:$port"
                                 textSize = 11.5f
                                 typeface = Typeface.MONOSPACE
-                                setTextColor(Color.parseColor("#9C9589"))
+                                setTextColor(Color.parseColor(cInkDim))
                             }
                         )
                     }
                     val chevron = TextView(this).apply {
                         text = "›"
                         textSize = 20f
-                        setTextColor(Color.parseColor("#8F887D"))
+                        setTextColor(Color.parseColor(cInkDim))
                     }
                     row.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(12) })
                     row.addView(labels, LinearLayout.LayoutParams(0, WRAP, 1f))

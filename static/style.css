@@ -2921,6 +2921,31 @@ html[data-kb-style] .options-menu {
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
 }
 
+/* Keep non-Keys panels harmonized with active light-studio hardware themes (even when OS is dark) */
+html[data-kb-style] .panel:not(#view-keys) {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+html[data-kb-style] .panel:not(#view-keys) .key:not(.key-accent) {
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--cap) 100%);
+  border-color: var(--border);
+  box-shadow: 0 3px 0 var(--cap-lip), inset 0 1px 0 var(--cap-shine);
+}
+html[data-kb-style] .panel:not(#view-keys) .key.key-mod:not(.key-accent),
+html[data-kb-style] .panel:not(#view-keys) .key.key-fn:not(.key-accent) {
+  background: linear-gradient(180deg, var(--cap) 0%, var(--cap-mod) 100%);
+}
+html[data-kb-style] .panel:not(#view-keys) .key:not(.key-accent).is-down {
+  background: var(--cap-down);
+  box-shadow: 0 1px 0 var(--cap-lip);
+}
+html[data-kb-style] .panel:not(#view-keys) .trackpad-surface {
+  background: linear-gradient(145deg, var(--surface-raised) 0%, var(--cap-mod) 100%);
+  border-color: var(--border);
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.12), 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
 /* Full-screen studio backdrops matching each reference photo */
 html[data-kb-style="mono"] body {
   background:

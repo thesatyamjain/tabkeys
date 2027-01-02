@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Higher-resolution PC app icons (`rust/src/server.rs`):** Upgraded `window_icon_png()` from `32×32` `WM_GETICON`-first to `64×64` using `PrivateExtractIconsW` from the process executable first (falling back to `ExtractIconExW`, `WM_GETICON`, and class icons) for crisp icons on high-DPI tablets/phones in both **Switch PC App** and the Touch Bar taskbar.
+
 ### Fixed
 - **Unified remaining Android dialog/overlay colors (`android/app/src/main/java/com/tabkeys/app/MainActivity.kt`):** Switched the scan/update status overlay, inline update button, Bluetooth picker, and Direct Keyboard dialog (`themedDialog`, `themedInput`, `themedChoiceRow`) to the shared dark/light palette tokens — zero hardcoded dark-only surfaces left.
 - **Fixed dark-on-dark Vibe/Send/Trackpad/Numpad/Deck panels under hardware themes (`static/style.css`):** When OS dark mode is active alongside a light-studio `data-kb-style` theme (`mono`/`retro`/`cyber`/`mecha`/`matcha`/`card`), `html[data-realism="photo"]` kept non-Keys panels and keys pitch-dark while `--ink` became dark charcoal. Harmonized `.panel:not(#view-keys)`, its `.key`/`.key-mod`/`.key-fn`, and `.trackpad-surface` with the active theme's surface tokens.

@@ -749,37 +749,54 @@ fn window_icon_png(target: isize) -> Option<Vec<u8>> {
         ICON_SMALL2, SMTO_ABORTIFHUNG, WM_GETICON,
     };
 
-    const SIZE: i32 = 32;
+    const SIZE: i32 = 64;
     let hwnd = target as HWND;
     let mut owned_icon: HICON = std::ptr::null_mut();
+    let mut hicon: HICON = std::ptr::null_mut();
 
-    let mut hicon: HICON = unsafe {
-        let mut out: usize = 0;
-        let try_msg = |kind: usize, out: &mut usize| -> HICON {
-            *out = 0;
-            let ok = SendMessageTimeoutW(hwnd, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG, 150, out);
-            if ok != 0 && *out != 0 { *out as HICON } else { std::ptr::null_mut() }
-        };
-        let mut h = try_msg(ICON_BIG as usize, &mut out);
-        if h.is_null() { h = try_msg(ICON_SMALL2 as usize, &mut out); }
-        if h.is_null() { h = try_msg(ICON_SMALL as usize, &mut out); }
-        if h.is_null() { h = GetClassLongPtrW(hwnd, GCLP_HICON) as HICON; }
-        if h.is_null() { h = GetClassLongPtrW(hwnd, GCLP_HICONSM) as HICON; }
-        h
-    };
+    // Prefer a native SIZE×SIZE icon from the process executable (crisp on high-DPI screens),
+    // falling back to ExtractIconExW, WM_GETICON, and window class icons.
+    extern "system" {
+        fn PrivateExtractIconsW(
+            sz_file_name: *const u16,
+            n_icon_index: i32,
+            cx_icon: i32,
+            cy_icon: i32,
+            phicon: *mut HICON,
+            piconid: *mut u32,
+            n_icons: u32,
+            flags: u32,
+        ) -> u32;
+    }
 
-    if hicon.is_null() {
-        unsafe {
-            let mut pid: u32 = 0;
-            GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid != 0 {
-                let proc_h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-                if !proc_h.is_null() {
-                    let mut buf = [0u16; 512];
-                    let mut len = buf.len() as u32;
-                    let ok = QueryFullProcessImageNameW(proc_h, 0, buf.as_mut_ptr(), &mut len);
-                    CloseHandle(proc_h);
-                    if ok != 0 && len > 0 {
+    unsafe {
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != 0 {
+            let proc_h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if !proc_h.is_null() {
+                let mut buf = [0u16; 512];
+                let mut len = (buf.len() - 1) as u32;
+                let ok = QueryFullProcessImageNameW(proc_h, 0, buf.as_mut_ptr(), &mut len);
+                CloseHandle(proc_h);
+                if ok != 0 && len > 0 {
+                    buf[len as usize] = 0;
+                    let mut hi_res: HICON = std::ptr::null_mut();
+                    let mut icon_id: u32 = 0;
+                    let got = PrivateExtractIconsW(
+                        buf.as_ptr(),
+                        0,
+                        SIZE,
+                        SIZE,
+                        &mut hi_res,
+                        &mut icon_id,
+                        1,
+                        0,
+                    );
+                    if got > 0 && got != u32::MAX && !hi_res.is_null() {
+                        hicon = hi_res;
+                        owned_icon = hi_res;
+                    } else {
                         let mut large: HICON = std::ptr::null_mut();
                         let mut small: HICON = std::ptr::null_mut();
                         let count = ExtractIconExW(buf.as_ptr(), 0, &mut large, &mut small, 1);
@@ -797,6 +814,23 @@ fn window_icon_png(target: isize) -> Option<Vec<u8>> {
                 }
             }
         }
+    }
+
+    if hicon.is_null() {
+        hicon = unsafe {
+            let mut out: usize = 0;
+            let try_msg = |kind: usize, out: &mut usize| -> HICON {
+                *out = 0;
+                let ok = SendMessageTimeoutW(hwnd, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG, 150, out);
+                if ok != 0 && *out != 0 { *out as HICON } else { std::ptr::null_mut() }
+            };
+            let mut h = try_msg(ICON_BIG as usize, &mut out);
+            if h.is_null() { h = try_msg(ICON_SMALL2 as usize, &mut out); }
+            if h.is_null() { h = try_msg(ICON_SMALL as usize, &mut out); }
+            if h.is_null() { h = GetClassLongPtrW(hwnd, GCLP_HICON) as HICON; }
+            if h.is_null() { h = GetClassLongPtrW(hwnd, GCLP_HICONSM) as HICON; }
+            h
+        };
     }
 
     if hicon.is_null() {

@@ -1350,7 +1350,19 @@ a:focus-visible,
 }
 
 #view-keys .kb-row.is-fn {
-  flex: 0 0 clamp(30px, 3.8vw, 40px);
+  flex: 0 0 clamp(32px, 4.2vw, 42px);
+  min-height: 0;
+}
+
+#view-keys .kb-row.is-fn .key {
+  min-height: 0;
+  height: 100%;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+#view-keys .kb-row.is-fn[hidden] {
+  display: none;
 }
 
 .key-left {
@@ -2365,7 +2377,8 @@ a:focus-visible,
     flex: 0 0 clamp(46px, 9.8vw, 68px);
   }
   #view-keys .kb-row.is-fn {
-    flex: 0 0 clamp(28px, 5.8vw, 38px);
+    flex: 0 0 clamp(30px, 6.2vw, 38px);
+    min-height: 0;
   }
   #view-keys .key {
     padding: 2px 1px;
@@ -2493,8 +2506,12 @@ a:focus-visible,
     min-height: 0;
   }
   #view-keys .kb-row.is-fn {
-    flex: 0.68 1 0;
+    flex: 0.72 1 0;
+    min-height: 24px;
+  }
+  #view-keys .kb-row.is-fn .key {
     min-height: 0;
+    font-size: clamp(8.5px, 1.8vh, 11px);
   }
   #view-keys .key {
     border-radius: 5px;

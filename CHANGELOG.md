@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Armed `Ctrl`/`Shift`/`Alt`/`Win` now work with mouse clicks (`static/app.js`):** Single-tapping a modifier immediately sends `mod:down` to Windows (instead of staying client-side only) and releases it cleanly via `releaseArmedMods()` after the next key press or mouse click — so `Ctrl+Click` and `Shift+Click` multi-select work reliably in File Explorer using either the PC mouse or TabKeys Trackpad.
 - **More reliable Windows keyboard shortcuts (`rust/src/input_win.rs`):** Raised chord modifier settle delay in `tap_key()` from `8 ms` → `18 ms` so multi-key shortcuts (`Ctrl+Shift+P`, `Win+Shift+S`, `Alt+Tab`, `Win+D`, Electron/Terminal chords) register reliably on Windows 10/11; added `Esc`/`PrtSc` aliases to `key_lookup()`.
 - **Mono rotary dials spacing & rotation (`static/style.css`):** Added missing `display: flex; gap: 10px;` on `.tk-knobs` so the two volume dials no longer touch each other, and preserved `--knob-angle` on `:active` instead of snapping back to `-14deg`.
 - **Removed macOS `opt`/`cmd` sub-legends on Windows keycaps (`static/app.js`):** Removed `sub: "opt"` and `sub: "cmd"` from `AltLeft`/`AltRight`/`MetaLeft`/`MetaRight` so the bottom row shows clean **`alt`** and **`win`** labels across every theme.

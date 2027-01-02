@@ -707,6 +707,16 @@
     sendInput({ type: "release_all" });
   }
 
+  function releaseArmedMods() {
+    const armed = activeArmedMods();
+    if (!armed.length) return;
+    for (const m of armed) {
+      state.mods[m] = "off";
+      sendInput({ type: "mod", code: m, down: false });
+    }
+    syncModButtons();
+  }
+
   function handleModifierTap(mod) {
     const now = performance.now();
     const dt = now - state.lastModTap[mod];
@@ -717,12 +727,13 @@
 
     if (current === "off") {
       state.mods[mod] = "armed";
+      sendInput({ type: "mod", code: mod, down: true });
     } else if (current === "armed") {
       if (isDouble) {
         state.mods[mod] = "locked";
-        sendInput({ type: "mod", code: mod, down: true });
       } else {
         state.mods[mod] = "off";
+        sendInput({ type: "mod", code: mod, down: false });
       }
     } else {
       state.mods[mod] = "off";
@@ -1107,10 +1118,7 @@
 
     sendInput({ type: "key", code, mods });
     if (mods.length) {
-      for (const m of mods) {
-        state.mods[m] = "off";
-      }
-      syncModButtons();
+      releaseArmedMods();
     }
 
     if (hasShortcutMod || !state.suggest) {
@@ -2091,6 +2099,7 @@
           buzz();
           const btn = maxPointers >= 3 ? "middle" : maxPointers === 2 ? "right" : "left";
           sendInput({ type: "mouse_click", button: btn });
+          releaseArmedMods();
         }
         maxPointers = 0;
         moved = false;
@@ -3184,6 +3193,7 @@
     btn.addEventListener("click", () => {
       buzz();
       sendInput({ type: "mouse_click", button: btn.dataset.mouse });
+      releaseArmedMods();
     });
   });
 

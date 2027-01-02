@@ -1140,6 +1140,92 @@ a:focus-visible,
   flex-shrink: 0;
 }
 
+.touchbar-taskbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  margin-left: 2px;
+  border-left: 1px solid var(--border);
+  max-width: 42%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.touchbar-taskbar[hidden] {
+  display: none;
+}
+
+.touchbar-taskbar::-webkit-scrollbar {
+  display: none;
+}
+
+.taskbar-btn {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 110ms ease-out, border-color 110ms ease-out, transform 120ms ease-out;
+}
+
+.taskbar-btn .app-row-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.taskbar-btn .app-row-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.taskbar-btn .app-row-img {
+  inset: 1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.taskbar-btn.is-active {
+  background: var(--accent-soft, rgba(224, 90, 43, 0.14));
+  border-color: var(--accent-border, rgba(224, 90, 43, 0.4));
+}
+
+.taskbar-btn.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+@media (hover: hover) {
+  .taskbar-btn:hover {
+    background: var(--cap-mod);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .taskbar-btn:active {
+    transform: scale(0.92);
+  }
+}
+
 .keys-strip-macros::-webkit-scrollbar {
   display: none;
 }

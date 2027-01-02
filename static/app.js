@@ -441,6 +441,7 @@
 
   async function pingSession() {
     if (deck.hidden || document.hidden) return;
+    if (typeof refreshTouchbarTaskbar === "function") refreshTouchbarTaskbar();
     // Skip HTTP polling while WebSocket is live (instant ping keeps session warm).
     if (ws && ws.readyState === WebSocket.OPEN) {
       try { ws.send('{"type":"ping"}'); } catch {}
@@ -2394,28 +2395,9 @@
     if (appsModal) appsModal.hidden = true;
   }
 
-  async function loadOpenApps() {
-    if (!appsList) return;
-    appsList.replaceChildren();
-    const loading = document.createElement("p");
-    loading.className = "apps-empty";
-    loading.textContent = "Loading open PC windows…";
-    appsList.appendChild(loading);
-    try {
-      const headers = {};
-      if (state.token) headers["X-TabKeys-Token"] = state.token;
-      const res = await fetch("/api/windows", { headers, credentials: "same-origin", cache: "no-store" });
-      if (!res.ok) throw new Error("failed");
-      const data = await res.json();
-      const wins = Array.isArray(data.windows) ? data.windows : [];
-      appsList.replaceChildren();
-      if (!wins.length) {
-        const empty = document.createElement("p");
-        empty.className = "apps-empty";
-        empty.textContent = "No open PC apps detected. Try Task View.";
-        appsList.appendChild(empty);
-        return;
-      }
+  const touchbarTaskbar = document.getElementById("touchbar-taskbar");
+  let lastTaskbarSig = "";
+
   const APP_ICON_DEFS = [
     { re: /chrome|edge|firefox|brave|opera|arc/i, bg: "#1f3a5f", fg: "#7cc4ff", d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 0v18M3 12h18" },
     { re: /antigravity|cursor|windsurf|visual studio|vscode|sublime|intellij|pycharm|webstorm|neovim/i, bg: "#2e2442", fg: "#c4b5fd", d: "M8 7l-4 5 4 5M16 7l4 5-4 5M13.5 5l-3 14" },
@@ -2486,7 +2468,82 @@
     return badge;
   }
 
-  for (const w of wins) {
+  async function focusPcWindow(hwnd) {
+    try {
+      const fh = { "Content-Type": "application/json" };
+      if (state.token) fh["X-TabKeys-Token"] = state.token;
+      const fr = await fetch("/api/focus", {
+        method: "POST",
+        headers: fh,
+        credentials: "same-origin",
+        body: JSON.stringify({ hwnd }),
+      });
+      if (!fr.ok) setStatus("Could not switch window", "error");
+    } catch {
+      setStatus("Could not switch window", "error");
+    }
+  }
+
+  async function refreshTouchbarTaskbar() {
+    if (!touchbarTaskbar || deck.hidden || viewKeys.hidden || document.hidden) return;
+    try {
+      const headers = {};
+      if (state.token) headers["X-TabKeys-Token"] = state.token;
+      const res = await fetch("/api/windows", { headers, credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const wins = (Array.isArray(data.windows) ? data.windows : []).slice(0, 8);
+      if (!wins.length) {
+        touchbarTaskbar.hidden = true;
+        lastTaskbarSig = "";
+        return;
+      }
+      const sig = wins.map((w) => `${w.hwnd}:${w.active ? 1 : 0}`).join(",");
+      if (sig === lastTaskbarSig) return;
+      lastTaskbarSig = sig;
+      touchbarTaskbar.replaceChildren();
+      for (const w of wins) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "taskbar-btn" + (w.active ? " is-active" : "");
+        btn.title = w.title;
+        btn.setAttribute("aria-label", `Switch to ${w.title}`);
+        btn.appendChild(makeAppIconBadge(w.title, w.hwnd));
+        btn.addEventListener("click", async () => {
+          buzz();
+          await focusPcWindow(w.hwnd);
+          setTimeout(refreshTouchbarTaskbar, 250);
+          setTimeout(pingSession, 300);
+        });
+        touchbarTaskbar.appendChild(btn);
+      }
+      touchbarTaskbar.hidden = false;
+    } catch {}
+  }
+
+  async function loadOpenApps() {
+    if (!appsList) return;
+    appsList.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "apps-empty";
+    loading.textContent = "Loading open PC windows…";
+    appsList.appendChild(loading);
+    try {
+      const headers = {};
+      if (state.token) headers["X-TabKeys-Token"] = state.token;
+      const res = await fetch("/api/windows", { headers, credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) throw new Error("failed");
+      const data = await res.json();
+      const wins = Array.isArray(data.windows) ? data.windows : [];
+      appsList.replaceChildren();
+      if (!wins.length) {
+        const empty = document.createElement("p");
+        empty.className = "apps-empty";
+        empty.textContent = "No open PC apps detected. Try Task View.";
+        appsList.appendChild(empty);
+        return;
+      }
+      for (const w of wins) {
         const row = document.createElement("button");
         row.type = "button";
         row.className = "app-row" + (w.active ? " is-active" : "");
@@ -2500,21 +2557,10 @@
         row.append(icon, title, dot);
         row.addEventListener("click", async () => {
           buzz();
-          try {
-            const fh = { "Content-Type": "application/json" };
-            if (state.token) fh["X-TabKeys-Token"] = state.token;
-            const fr = await fetch("/api/focus", {
-              method: "POST",
-              headers: fh,
-              credentials: "same-origin",
-              body: JSON.stringify({ hwnd: w.hwnd }),
-            });
-            if (!fr.ok) setStatus("Could not switch window", "error");
-          } catch {
-            setStatus("Could not switch window", "error");
-          }
+          await focusPcWindow(w.hwnd);
           closeAppsModal();
-          setTimeout(pingSession, 250);
+          setTimeout(refreshTouchbarTaskbar, 250);
+          setTimeout(pingSession, 300);
         });
         appsList.appendChild(row);
       }

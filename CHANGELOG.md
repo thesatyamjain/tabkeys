@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Live PC taskbar inside Touch Bar (`static/index.html`, `static/app.js`, `static/style.css`):** Added a compact `#touchbar-taskbar` strip inside the Touch Bar showing up to 8 open Windows apps with real `HICON` icons (reusing `makeAppIconBadge` and `POST /api/focus`), active underline pill, DOM-diffed updates synced to the existing adaptive heartbeat (zero extra timers), and one-tap app switching.
+
 ### Fixed
 - **Real Windows app icons in Switch PC App (`rust/src/server.rs`, `static/app.js`):** Switched `window_icon_bmp()` from top-down `BI_RGB` to standard bottom-up `BITMAPV4HEADER` (`BI_BITFIELDS`, explicit RGBA masks + `LCS_sRGB`) so alpha transparency decodes cleanly across Android WebView and all browsers; skipped blank all-zero icons and raised `SendMessageTimeoutW` to `150 ms`; fetched `/api/window-icon` via `fetch()` with `X-TabKeys-Token` + `Blob` object URL so icons load even when cookie subresource auth is absent.
 

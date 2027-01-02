@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Keycap dish glare, legend insets & Card contrast (`static/style.css`):** Replaced bright radial hotspot blobs on custom keycap dishes with soft flat-matte linear shading across all 6 themes (**Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, **Card**); pulled **Retro** and **Card** top-left alpha legends (`9px 0 0 11px`) and **Card** diamond pips (`right 9px bottom 11px`) cleanly inside the molded rim; fixed faint `.key-sub` punctuation legends on **Card** and `opt`/`cmd` on **Cyber**; hid frosted `::before` box on **Card** checkerboard **Spacebar** & harlequin **`ShiftLeft`**.
+
 ### Changed
 - **Fast-typing hot-path optimizations (`static/app.js`, `static/style.css`):** Moved `.key-pop` to GPU-only `translate3d` (no `left`/`top` layout thrash per tap) and coalesced `renderTypingSuggestions()` bursts with `requestAnimationFrame` so keystroke frames dispatch first.
 

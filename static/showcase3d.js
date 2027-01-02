@@ -1029,7 +1029,7 @@
         const modMap = {
           ESC: "esc", TAB: "tab", CAPS: "caps", BKSP: "backspace",
           RET: "↵", LSH: "shift", RSH: "shift", CTRL: "ctrl",
-          WIN: "⌘", ALT: "alt", RWIN: "⌘", RALT: "alt", FN: "fn",
+          WIN: "win", ALT: "alt", RWIN: "win", RALT: "alt", FN: "fn",
           PRINT: "prt", DEL: "del",
         };
         const label = modMap[id] || id.toLowerCase();
@@ -1600,6 +1600,7 @@
       monoHardware, oledMat, rxBadge,
       keys, meshes, geoCache,
       currentProfile: null,
+      onKey: opts.onKey || null,
       raf: 0, running: false, active: false,
     };
 
@@ -1667,7 +1668,7 @@
         if (!rec) return;
         rec.press = 1;
         inst.requestRender();
-        if (opts.onKey) opts.onKey(rec.code);
+        if (inst.onKey) inst.onKey(rec.code);
       });
     } else {
       el.addEventListener("pointerdown", (e) => {
@@ -1697,9 +1698,13 @@
         }
         dragging = false;
       });
+      window.addEventListener("pointercancel", () => {
+        dragging = false;
+      });
     }
 
     inst.onResize = () => {
+      if (!inst.active) return;
       fitCamera();
       inst.requestRender();
     };
@@ -1711,10 +1716,14 @@
 
   window.TabKeys3D = {
     open(container, styleId) {
+      if (!container) return;
       if (!state) {
         state = buildScene(container, styleId, { live: false });
         if (!state) return;
       } else {
+        if (state.renderer.domElement.parentNode !== container) {
+          container.replaceChildren(state.renderer.domElement);
+        }
         applyPaletteTo(state, styleId || "default");
       }
       state.active = true;
@@ -1733,10 +1742,15 @@
       }
     },
     mountLive(container, styleId, onKey) {
+      if (!container) return false;
       if (!liveState) {
         liveState = buildScene(container, styleId, { live: true, onKey });
         if (!liveState) return false;
       } else {
+        liveState.onKey = onKey || null;
+        if (liveState.renderer.domElement.parentNode !== container) {
+          container.replaceChildren(liveState.renderer.domElement);
+        }
         applyPaletteTo(liveState, styleId || "default");
       }
       liveState.active = true;

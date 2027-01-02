@@ -3294,7 +3294,7 @@ html[data-kb-style="mono"] .tk-knob::after {
   pointer-events: none;
 }
 html[data-kb-style="mono"] .tk-knob:active {
-  transform: rotate(var(--knob-angle, 0deg)) scale(0.92);
+  scale: 0.92;
 }
 html[data-kb-style="mono"] #view-keys .kb-row {
   background: linear-gradient(180deg, rgba(50, 52, 48, 0.34) 0%, rgba(50, 52, 48, 0.16) 100%);

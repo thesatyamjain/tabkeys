@@ -38,19 +38,19 @@ pub fn key_lookup(code: &str) -> Option<(u16, bool)> {
         "NumLock" => Some((0x90, true)),
         "Backspace" => Some((0x08, false)),
         "Tab" => Some((0x09, false)),
-        "Enter" => Some((0x0D, false)),
+        "Enter" | "Return" => Some((0x0D, false)),
         "Escape" | "Esc" => Some((0x1B, false)),
         "Space" => Some((0x20, false)),
         "CapsLock" => Some((0x14, false)),
         "PrintScreen" | "PrtSc" => Some((0x2C, true)),
         "ScrollLock" => Some((0x91, false)),
         "Pause" => Some((0x13, false)),
-        "Insert" => Some((0x2D, true)),
-        "Delete" => Some((0x2E, true)),
+        "Insert" | "Ins" => Some((0x2D, true)),
+        "Delete" | "Del" => Some((0x2E, true)),
         "Home" => Some((0x24, true)),
         "End" => Some((0x23, true)),
-        "PageUp" => Some((0x21, true)),
-        "PageDown" => Some((0x22, true)),
+        "PageUp" | "PgUp" => Some((0x21, true)),
+        "PageDown" | "PgDn" => Some((0x22, true)),
         "ArrowLeft" => Some((0x25, true)),
         "ArrowUp" => Some((0x26, true)),
         "ArrowRight" => Some((0x27, true)),
@@ -67,7 +67,7 @@ pub fn key_lookup(code: &str) -> Option<(u16, bool)> {
         "Period" => Some((0xBE, false)),
         "Slash" => Some((0xBF, false)),
         "ShiftLeft" => Some((0xA0, false)),
-        "ShiftRight" => Some((0xA1, true)),
+        "ShiftRight" => Some((0xA1, false)),
         "ControlLeft" => Some((0xA2, false)),
         "ControlRight" => Some((0xA3, true)),
         "AltLeft" => Some((0xA4, false)),
@@ -253,6 +253,7 @@ impl InputController {
 
     pub fn set_modifier(&self, name: &str, down: bool) -> Result<(), String> {
         let _code = mod_key(name).ok_or("Invalid modifier")?;
+        #[cfg(test)]
         {
             let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
             if down {
@@ -260,9 +261,6 @@ impl InputController {
             } else {
                 held.remove(name);
             }
-        }
-        #[cfg(test)]
-        {
             self.recorded.lock().unwrap().push(format!("mod:{name}:{down}"));
             return Ok(());
         }
@@ -270,6 +268,21 @@ impl InputController {
         {
             let (vk, ext) = key_lookup(_code).unwrap();
             send_vk(vk, ext, !down)?;
+            let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+            if down {
+                held.insert(name.to_string());
+            } else {
+                held.remove(name);
+            }
+        }
+        #[cfg(not(any(windows, test)))]
+        {
+            let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+            if down {
+                held.insert(name.to_string());
+            } else {
+                held.remove(name);
+            }
         }
         Ok(())
     }
@@ -287,31 +300,45 @@ impl InputController {
         #[cfg(all(windows, not(test)))]
         {
             let held = self.held.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            let to_press: Vec<&str> = mods
-                .iter()
-                .map(|s| s.as_str())
-                .filter(|m| !held.contains(*m))
-                .collect();
+            let mut to_press: Vec<&str> = Vec::new();
+            for m in mods {
+                let s = m.as_str();
+                if !held.contains(s) && !to_press.contains(&s) {
+                    to_press.push(s);
+                }
+            }
+            let mut pressed: Vec<(u16, bool)> = Vec::with_capacity(to_press.len());
+            let mut res: Result<(), String> = Ok(());
             for m in &to_press {
                 if let Some((mvk, mext)) = mod_key(m).and_then(key_lookup) {
-                    send_vk(mvk, mext, false)?;
+                    match send_vk(mvk, mext, false) {
+                        Ok(()) => pressed.push((mvk, mext)),
+                        Err(e) => {
+                            res = Err(e);
+                            break;
+                        }
+                    }
                 }
             }
-            if !to_press.is_empty() {
-                std::thread::sleep(Duration::from_millis(18));
-            }
-            send_vk(_vk, _ext, false)?;
-            std::thread::sleep(Duration::from_millis(18));
-            send_vk(_vk, _ext, true)?;
-            if !to_press.is_empty() {
-                std::thread::sleep(Duration::from_millis(18));
-            }
-            for m in to_press.iter().rev() {
-                if let Some((mvk, mext)) = mod_key(m).and_then(key_lookup) {
-                    send_vk(mvk, mext, true)?;
+            if res.is_ok() {
+                if !pressed.is_empty() {
+                    std::thread::sleep(Duration::from_millis(18));
+                }
+                res = send_vk(_vk, _ext, false);
+                if res.is_ok() {
+                    std::thread::sleep(Duration::from_millis(18));
+                    res = send_vk(_vk, _ext, true);
+                }
+                if !pressed.is_empty() {
+                    std::thread::sleep(Duration::from_millis(18));
                 }
             }
+            for (mvk, mext) in pressed.iter().rev() {
+                let _ = send_vk(*mvk, *mext, true);
+            }
+            return res;
         }
+        #[cfg(not(any(windows, test)))]
         Ok(())
     }
 
@@ -365,16 +392,14 @@ impl InputController {
                 ("middle", false) => MOUSEEVENTF_MIDDLEUP,
                 _ => return Err("Invalid mouse button".into()),
             };
-            let key = format!("mouse:{button}");
-            {
-                let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
-                if down {
-                    held.insert(key);
-                } else {
-                    held.remove(&key);
-                }
-            }
             send_mouse(0, 0, 0, flag)?;
+            let key = format!("mouse:{button}");
+            let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+            if down {
+                held.insert(key);
+            } else {
+                held.remove(&key);
+            }
         }
         #[cfg(not(all(windows, not(test))))]
         {

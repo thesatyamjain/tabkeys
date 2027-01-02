@@ -1429,6 +1429,7 @@
 
     if (shiftArmed) {
       state.mods.shift = "off";
+      sendInput({ type: "mod", code: "shift", down: false });
       syncModButtons();
     }
     const ok = await sendInput({ type: "text", text: sent });
@@ -2095,6 +2096,7 @@
         if (dragging) {
           setDragUi(false);
           sendInput({ type: "mouse_up", button: "left" });
+          releaseArmedMods();
         } else if (!moved) {
           buzz();
           const btn = maxPointers >= 3 ? "middle" : maxPointers === 2 ? "right" : "left";
@@ -2109,6 +2111,7 @@
 
     trackpadSurface.addEventListener("pointerup", onEnd);
     trackpadSurface.addEventListener("pointercancel", onEnd);
+    trackpadSurface.addEventListener("lostpointercapture", onEnd);
   }
 
   function detectDeviceName() {
@@ -2982,6 +2985,7 @@
         if (res.status === 401) {
           state.token = "";
           sessionStorage.removeItem(TOKEN_KEY);
+          resetModVisuals();
           showPairScreen("Session ended. Enter the pairing PIN again.");
           return;
         }
@@ -3110,6 +3114,7 @@
     state._lastTap = { code, at: now };
 
     sendInput({ type: "key", code, mods });
+    releaseArmedMods();
   }
 
   const TOUCHBAR_ICONS = {
@@ -3197,14 +3202,19 @@
     });
   });
 
-  // Never leave modifiers stuck if tab goes hidden or closes
+  // Never leave modifiers stuck if tab goes hidden, loses focus, or closes
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && !deck.hidden && lockedMods().length) {
+    if (document.hidden && !deck.hidden && (lockedMods().length || activeArmedMods().length)) {
       releaseAll();
     } else if (!document.hidden && !deck.hidden) {
       wsRetryMs = 250;
       connectSocket();
       pingSession();
+    }
+  });
+  window.addEventListener("blur", () => {
+    if (!deck.hidden && (lockedMods().length || activeArmedMods().length)) {
+      releaseAll();
     }
   });
   window.addEventListener("online", () => {
@@ -3215,7 +3225,7 @@
     }
   });
   window.addEventListener("pagehide", () => {
-    if (!deck.hidden && lockedMods().length) {
+    if (!deck.hidden && (lockedMods().length || activeArmedMods().length)) {
       releaseAll();
     }
   });
@@ -3403,6 +3413,7 @@
         btn.classList.add("is-down");
         buzz();
         sendInput({ type: "key", code: act.code, mods: act.mods });
+        releaseArmedMods();
       });
       const up = () => btn.classList.remove("is-down");
       btn.addEventListener("pointerup", up);

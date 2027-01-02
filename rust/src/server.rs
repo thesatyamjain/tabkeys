@@ -805,67 +805,73 @@ fn window_icon_png(target: isize) -> Option<Vec<u8>> {
 
     let png = unsafe {
         let screen_dc = GetDC(std::ptr::null_mut());
-        let mem_dc = CreateCompatibleDC(screen_dc);
-        let mut bmi: BITMAPINFO = std::mem::zeroed();
-        bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-        bmi.bmiHeader.biWidth = SIZE;
-        bmi.bmiHeader.biHeight = -SIZE; // top-down for PNG scanline order
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 32;
-        bmi.bmiHeader.biCompression = BI_RGB;
-        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
-        let dib = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+        let mem_dc = if !screen_dc.is_null() {
+            CreateCompatibleDC(screen_dc)
+        } else {
+            std::ptr::null_mut()
+        };
         let mut out = None;
-        if !dib.is_null() && !bits.is_null() {
-            let old = SelectObject(mem_dc, dib as _);
-            let px_bytes = (SIZE * SIZE * 4) as usize;
+        if !mem_dc.is_null() {
+            let mut bmi: BITMAPINFO = std::mem::zeroed();
+            bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+            bmi.bmiHeader.biWidth = SIZE;
+            bmi.bmiHeader.biHeight = -SIZE; // top-down for PNG scanline order
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB;
+            let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+            let dib = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+            if !dib.is_null() && !bits.is_null() {
+                let old = SelectObject(mem_dc, dib as _);
+                let px_bytes = (SIZE * SIZE * 4) as usize;
 
-            // Pass 1: draw onto pure black (0x00).
-            std::ptr::write_bytes(bits as *mut u8, 0x00, px_bytes);
-            let ok_b = DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0;
-            let on_black = if ok_b {
-                std::slice::from_raw_parts(bits as *const u8, px_bytes).to_vec()
-            } else {
-                Vec::new()
-            };
+                // Pass 1: draw onto pure black (0x00).
+                std::ptr::write_bytes(bits as *mut u8, 0x00, px_bytes);
+                let ok_b = DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0;
+                let on_black = if ok_b {
+                    std::slice::from_raw_parts(bits as *const u8, px_bytes).to_vec()
+                } else {
+                    Vec::new()
+                };
 
-            // Pass 2: draw onto pure white (0xFF) to recover true alpha without black boxes.
-            std::ptr::write_bytes(bits as *mut u8, 0xFF, px_bytes);
-            let ok_w = DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0;
-            let on_white = if ok_w {
-                std::slice::from_raw_parts(bits as *const u8, px_bytes).to_vec()
-            } else {
-                Vec::new()
-            };
+                // Pass 2: draw onto pure white (0xFF) to recover true alpha without black boxes.
+                std::ptr::write_bytes(bits as *mut u8, 0xFF, px_bytes);
+                let ok_w = DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0;
+                let on_white = if ok_w {
+                    std::slice::from_raw_parts(bits as *const u8, px_bytes).to_vec()
+                } else {
+                    Vec::new()
+                };
 
-            if on_black.len() == px_bytes && on_white.len() == px_bytes {
-                let mut rgba = vec![0u8; px_bytes];
-                let mut any_visible = false;
-                for i in (0..px_bytes).step_by(4) {
-                    let (bb, bg, br) = (on_black[i] as i32, on_black[i + 1] as i32, on_black[i + 2] as i32);
-                    let (wb, wg, wr) = (on_white[i] as i32, on_white[i + 1] as i32, on_white[i + 2] as i32);
-                    let diff = ((wr - br) + (wg - bg) + (wb - bb)) / 3;
-                    let a = (255 - diff).clamp(0, 255);
-                    if a > 0 {
-                        any_visible = true;
-                        let r = ((br * 255) / a).clamp(0, 255) as u8;
-                        let g = ((bg * 255) / a).clamp(0, 255) as u8;
-                        let b = ((bb * 255) / a).clamp(0, 255) as u8;
-                        rgba[i] = r;
-                        rgba[i + 1] = g;
-                        rgba[i + 2] = b;
-                        rgba[i + 3] = a as u8;
+                if on_black.len() == px_bytes && on_white.len() == px_bytes {
+                    let mut rgba = vec![0u8; px_bytes];
+                    let mut any_visible = false;
+                    for i in (0..px_bytes).step_by(4) {
+                        let (bb, bg, br) = (on_black[i] as i32, on_black[i + 1] as i32, on_black[i + 2] as i32);
+                        let (wb, wg, wr) = (on_white[i] as i32, on_white[i + 1] as i32, on_white[i + 2] as i32);
+                        let diff = ((wr - br) + (wg - bg) + (wb - bb)) / 3;
+                        let a = (255 - diff).clamp(0, 255);
+                        if a > 0 {
+                            any_visible = true;
+                            let r = ((br * 255) / a).clamp(0, 255) as u8;
+                            let g = ((bg * 255) / a).clamp(0, 255) as u8;
+                            let b = ((bb * 255) / a).clamp(0, 255) as u8;
+                            rgba[i] = r;
+                            rgba[i + 1] = g;
+                            rgba[i + 2] = b;
+                            rgba[i + 3] = a as u8;
+                        }
+                    }
+                    if any_visible {
+                        out = Some(encode_rgba_png(SIZE as u32, &rgba));
                     }
                 }
-                if any_visible {
-                    out = Some(encode_rgba_png(SIZE as u32, &rgba));
-                }
+                SelectObject(mem_dc, old);
+                DeleteObject(dib as _);
             }
-            SelectObject(mem_dc, old);
-            DeleteObject(dib as _);
+            DeleteDC(mem_dc);
         }
-        if !mem_dc.is_null() { DeleteDC(mem_dc); }
-        ReleaseDC(std::ptr::null_mut(), screen_dc);
+        if !screen_dc.is_null() { ReleaseDC(std::ptr::null_mut(), screen_dc); }
         if !owned_icon.is_null() { DestroyIcon(owned_icon); }
         out
     };
@@ -1426,6 +1432,14 @@ fn handle_websocket(mut stream: TcpStream, headers: &HashMap<String, String>, ct
     let mut ws_cfg = tungstenite::protocol::WebSocketConfig::default();
     ws_cfg.max_frame_size = Some(16 * 1024);
     ws_cfg.max_message_size = Some(16 * 1024);
+    struct ReleaseOnDrop<'a>(&'a InputController);
+    impl Drop for ReleaseOnDrop<'_> {
+        fn drop(&mut self) {
+            self.0.release_all();
+        }
+    }
+    let _release_guard = ReleaseOnDrop(&ctx.controller);
+
     let mut ws = WebSocket::from_raw_socket(stream, Role::Server, Some(ws_cfg));
     let _ = ws.send(Message::Text(json!({"ok": true, "type": "ready", "version": APP_VERSION}).to_string()));
 

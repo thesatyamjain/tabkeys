@@ -891,19 +891,23 @@ impl TabKeysApp {
 
                         if primary.is_some() || secondary.is_some() {
                             ui.add_space(18.0);
-                            let sec_w = if let Some((sl, _)) = secondary {
-                                (sl.len() as f32 * 7.2 + 24.0).max(60.0)
-                            } else {
-                                0.0
-                            };
-                            let pri_w = if let Some((pl, _)) = primary {
-                                (pl.len() as f32 * 7.2 + 26.0).max(64.0)
-                            } else {
-                                0.0
-                            };
+                            let pad_x = 16.0_f32;
+                            let pad_y = 6.0_f32;
                             let gap = if primary.is_some() && secondary.is_some() { 10.0 } else { 0.0 };
-                            let side = ((ui.available_width() - (sec_w + gap + pri_w)) * 0.5).max(0.0);
+                            let btn_w = |ui: &egui::Ui, label: &str, has_stroke: bool| {
+                                let text_w = ui.painter()
+                                    .layout_no_wrap(label.to_string(), egui::FontId::proportional(12.5), INK)
+                                    .size()
+                                    .x;
+                                text_w + pad_x * 2.0 + if has_stroke { 2.0 } else { 0.0 }
+                            };
+                            let sec_w = secondary.map(|(sl, _)| btn_w(ui, sl, true)).unwrap_or(0.0);
+                            let pri_w = primary.map(|(pl, _)| btn_w(ui, pl, false)).unwrap_or(0.0);
+                            let total_w = sec_w + gap + pri_w;
+                            let side = ((ui.available_width() - total_w) * 0.5).max(0.0);
                             ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 0.0;
+                                ui.spacing_mut().button_padding = Vec2::new(pad_x, pad_y);
                                 ui.add_space(side);
                                 if let Some((slabel, _)) = secondary {
                                     if ui_btn(ui, slabel, false, false).clicked() {

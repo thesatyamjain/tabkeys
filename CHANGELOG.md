@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Centered & padded OTA card buttons (`rust/src/ui.rs`):** Replaced the `len() * 7.2` width estimate (and un-zeroed `item_spacing.x`) in `render_ota_overlay()` with exact `layout_no_wrap` text width measurement, `item_spacing.x = 0.0`, and `button_padding = (16, 6)` so `Later` and `Install Update` sit dead-center with balanced spacing.
+
 ## [0.7.42] - 2027-01-02
 
 ### Fixed

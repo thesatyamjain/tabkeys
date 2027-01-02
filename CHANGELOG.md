@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Touch Bar shortcut icon visibility (`static/app.js`, `static/style.css`):** Enlarged Touch Bar SVG shortcut icons (`Undo`, `Copy`, `Cut`, `Paste`, etc.) from `15px` → `18px` inside `36px` buttons with bolder `stroke-width: 1.9` and explicit `color: var(--ink)` so they read crisply alongside text labels across light and dark themes.
 - **Transparent backgrounds on real PC app icons (`rust/src/server.rs`):** Replaced `image/bmp` (`BITMAPV4HEADER`) with a zero-dependency pure-Rust 32-bit RGBA **`image/png`** encoder using two-pass black/white `DrawIconEx` alpha recovery — removes the black square boxes behind Antigravity, TabKeys, Chrome, Explorer, and every other app icon in both the Touch Bar taskbar and **Switch PC App** modal.
 
 ## [0.7.40] - 2027-01-02

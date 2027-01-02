@@ -1264,9 +1264,18 @@ a:focus-visible,
 }
 
 .strip-btn-icon {
-  width: 34px;
+  width: 36px;
   padding: 0;
   justify-content: center;
+  color: var(--ink);
+}
+
+.strip-btn-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.9;
+  display: block;
+  flex-shrink: 0;
 }
 
 .strip-toggle {

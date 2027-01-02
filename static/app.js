@@ -3144,7 +3144,7 @@
       b.title = tip || label;
       b.setAttribute("aria-label", label);
       if (iconName) {
-        const svg = makeIconSvg(iconName, 15);
+        const svg = makeIconSvg(iconName, 18);
         if (svg) b.appendChild(svg);
       } else {
         b.textContent = label;

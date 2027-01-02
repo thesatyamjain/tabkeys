@@ -1052,6 +1052,7 @@ a:focus-visible,
 .glide-bar {
   width: 100%;
   max-width: 1120px;
+  height: 40px;
   align-self: center;
   display: flex;
   align-items: center;
@@ -1062,6 +1063,19 @@ a:focus-visible,
   background: var(--deck);
   border: 1px solid var(--border);
   border-radius: 12px;
+}
+
+/* Keep slot reserved on Keys tab so suggestions appearing/clearing never jumps the keyboard */
+.glide-bar[hidden] {
+  display: flex;
+  visibility: hidden;
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+}
+
+.deck:has(#view-keys[hidden]) .glide-bar {
+  display: none;
 }
 
 .glide-chip {
@@ -1104,6 +1118,8 @@ a:focus-visible,
 .keys-strip {
   width: 100%;
   max-width: 1120px;
+  height: 44px;
+  overflow-y: hidden;
   align-self: center;
   margin-top: auto;
   display: flex;

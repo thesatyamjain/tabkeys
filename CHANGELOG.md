@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Accurate network mode on PIN screen (`rust/src/server.rs`, `static/app.js`):** `/api/health` now returns the real Windows adapter label (`mode`: `USB`, `Hotspot`, `Wi-Fi`, `LAN`, `Bluetooth`, or `Local`) matched from the socket's `local_addr()` against `detect_network_info()`, and `loadPairTarget()` prefers it over the IP-prefix guess.
 - **Matched Android Connect page & PIN page colors (`android/app/src/main/java/com/tabkeys/app/MainActivity.kt`):** Replaced hardcoded dark-only hexes (`#181715`, `#22201D`, `#2C2925`, `#34312C`, etc.) on the native Connect screen, status/nav bars, logo, and PC discovery rows with dynamic theme getters matching `static/style.css`'s exact `:root` dark & light tokens so Connect and PIN pages match seamlessly in both themes.
 - **Centered & padded OTA card buttons (`rust/src/ui.rs`):** Replaced the `len() * 7.2` width estimate (and un-zeroed `item_spacing.x`) in `render_ota_overlay()` with exact `layout_no_wrap` text width measurement, `item_spacing.x = 0.0`, and `button_padding = (16, 6)` so `Later` and `Install Update` sit dead-center with balanced spacing.
 

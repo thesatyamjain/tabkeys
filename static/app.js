@@ -2182,7 +2182,7 @@
   async function loadPairTarget() {
     if (!pairTarget) return;
     const host = location.hostname || "";
-    const mode = host.startsWith("192.168.137.")
+    let mode = host.startsWith("192.168.137.")
       ? "Hotspot"
       : host.startsWith("192.168.42.") || host.startsWith("192.168.43.")
         ? "USB / Hotspot"
@@ -2196,6 +2196,9 @@
         const info = await res.json();
         if (info && typeof info.name === "string" && info.name.trim()) {
           pcName = info.name.trim();
+        }
+        if (info && typeof info.mode === "string" && info.mode.trim()) {
+          mode = info.mode.trim();
         }
         if (info && typeof info.version === "string" && info.version.trim()) {
           knownPcVersion = info.version.trim();

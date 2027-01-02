@@ -1029,13 +1029,28 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                 return;
             }
             let _ = match path {
-                "/api/health" => send_json(
-                    &mut writer,
-                    200,
-                    json!({"ok": true, "service": "tabkeys", "name": get_hostname(), "version": APP_VERSION}),
-                    &[],
-                    wants_close,
-                ),
+                "/api/health" => {
+                    let local_ip = reader.get_ref().local_addr().ok().map(|a| a.ip());
+                    let mode: Option<String> = match local_ip {
+                        Some(ip) if ip.is_loopback() => Some("Local".to_string()),
+                        Some(ip) => {
+                            let s = ip.to_string();
+                            detect_network_info()
+                                .0
+                                .into_iter()
+                                .find(|e| e.ip == s)
+                                .map(|e| e.label)
+                        }
+                        None => None,
+                    };
+                    send_json(
+                        &mut writer,
+                        200,
+                        json!({"ok": true, "service": "tabkeys", "name": get_hostname(), "version": APP_VERSION, "mode": mode}),
+                        &[],
+                        wants_close,
+                    )
+                }
                 "/api/windows" => {
                     let tok = extract_token(&req.headers);
                     if !ctx.auth.is_valid_token(tok.as_deref(), true) {

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Real Windows app icons in Switch PC App (`rust/src/server.rs`, `static/app.js`):** Switched `window_icon_bmp()` from top-down `BI_RGB` to standard bottom-up `BITMAPV4HEADER` (`BI_BITFIELDS`, explicit RGBA masks + `LCS_sRGB`) so alpha transparency decodes cleanly across Android WebView and all browsers; skipped blank all-zero icons and raised `SendMessageTimeoutW` to `150 ms`; fetched `/api/window-icon` via `fetch()` with `X-TabKeys-Token` + `Blob` object URL so icons load even when cookie subresource auth is absent.
+
 ### Changed
 - **Studio-grade CSS 2.5D & Three.js 3D keycaps (`static/style.css`, `static/showcase3d.js`):** Rebuilt **Three.js 3D Keycaps** with beveled tapered rounded-rect `BufferGeometry`, genuine concave dishes, R1–R4 row profiles, recessed 4-wall chassis frames, PBR micro-grain bump maps, stacked `UP`+`DOWN` arrows, `sRGBEncoding` + `ACESFilmicToneMapping` (`0.90`), OLED+knobs (**Mono**), RX-93 badge + blueprint mat (**Mecha**), and high-res Canvas2D novelty artwork. Upgraded all 6 pure-CSS themes (**Retro**, **Mono**, **Mecha**, **Cyber**, **Matcha**, **Card**) with recessed switch-plate cavities, fixed cross-theme skirt color bleed, alternating ♥/♠/♦/♣ suit pips (**Card**), crisp number-row `.key-sub` contrast, bold checkerboard **Spacebar** + diagonal harlequin **`ShiftLeft`**, star/shield/wing/circuit/leaf SVG novelties, brushed aluminum + OLED + knobs (**Mono**), and blueprint mat (**Mecha**). Visually verified across all 7 styles in both CSS and 3D WebGL modes at 1280×720 (`0` console errors).
 

@@ -1620,8 +1620,121 @@
     return btn;
   }
 
+  let hwClockTimer = null;
+
+  function formatOledTime(now) {
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
+
+  function formatOledDate(now) {
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+  }
+
+  function makeCoiledCableSvg() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "tk-coiled-cable");
+    svg.setAttribute("viewBox", "0 0 120 18");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M2 9 H18 C22 2 26 2 28 9 C30 16 34 16 36 9 C38 2 42 2 44 9 C46 16 50 16 52 9 C54 2 58 2 60 9 C62 16 66 16 68 9 C70 2 74 2 76 9 C78 16 82 16 84 9 C86 2 90 2 92 9 H118");
+    path.setAttribute("stroke", "#f2c12e");
+    path.setAttribute("stroke-width", "2.2");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function buildHardwareChrome() {
+    if (hwClockTimer) {
+      clearInterval(hwClockTimer);
+      hwClockTimer = null;
+    }
+
+    const mechaBar = document.createElement("div");
+    mechaBar.className = "tk-mecha-bar";
+    mechaBar.setAttribute("aria-hidden", "true");
+    const tag = document.createElement("span");
+    tag.className = "tk-mecha-tag";
+    tag.textContent = "RX-93";
+    const leds = document.createElement("span");
+    leds.className = "tk-leds";
+    for (const c of ["is-red", "is-amber", "is-blue"]) {
+      const dot = document.createElement("span");
+      dot.className = `tk-led ${c}`;
+      leds.appendChild(dot);
+    }
+    mechaBar.append(tag, leds, makeCoiledCableSvg());
+
+    const hwRail = document.createElement("div");
+    hwRail.className = "tk-hw-rail";
+    hwRail.setAttribute("aria-label", "Hardware controls");
+
+    const oled = document.createElement("div");
+    oled.className = "tk-oled";
+    oled.setAttribute("aria-live", "off");
+    const oledDate = document.createElement("span");
+    oledDate.className = "tk-oled-date";
+    const oledTime = document.createElement("span");
+    oledTime.className = "tk-oled-time";
+    const updateClock = () => {
+      const now = new Date();
+      oledTime.textContent = formatOledTime(now);
+      oledDate.textContent = formatOledDate(now);
+    };
+    updateClock();
+    hwClockTimer = setInterval(updateClock, 30_000);
+    oled.append(oledDate, oledTime);
+
+    const knobs = document.createElement("div");
+    knobs.className = "tk-knobs";
+    const knobDefs = [
+      { id: "vol-down", code: "VolumeDown", label: "Volume down", dir: -1 },
+      { id: "vol-up", code: "VolumeUp", label: "Volume up", dir: 1 },
+    ];
+    for (const kd of knobDefs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tk-knob";
+      btn.dataset.knob = kd.id;
+      btn.setAttribute("aria-label", kd.label);
+      let angle = 0;
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        buzz();
+        angle += kd.dir * 24;
+        btn.style.setProperty("--knob-angle", `${angle}deg`);
+        btn.style.transform = `rotate(${angle}deg)`;
+        fireKey(kd.code);
+      });
+      btn.addEventListener("click", (e) => {
+        if (e.detail === 0) {
+          buzz();
+          angle += kd.dir * 24;
+          btn.style.setProperty("--knob-angle", `${angle}deg`);
+          btn.style.transform = `rotate(${angle}deg)`;
+          fireKey(kd.code);
+        }
+      });
+      knobs.appendChild(btn);
+    }
+
+    hwRail.append(oled, knobs);
+    return [mechaBar, hwRail];
+  }
+
   function buildKeyboard() {
     viewKeys.replaceChildren();
+    for (const chrome of buildHardwareChrome()) {
+      viewKeys.appendChild(chrome);
+    }
     for (const row of KEYBOARD_ROWS) {
       const rowEl = document.createElement("div");
       rowEl.className = "kb-row" + (row.fn ? " is-fn" : "");
@@ -2342,20 +2455,33 @@
       badge.textContent = ch;
     }
     if (hwnd != null) {
-      const img = document.createElement("img");
-      img.className = "app-row-img";
-      img.alt = "";
-      img.decoding = "async";
-      img.src = `/api/window-icon?hwnd=${encodeURIComponent(String(hwnd))}`;
-      img.addEventListener("load", () => {
-        badge.classList.add("has-img");
-        badge.style.background = "transparent";
-        badge.replaceChildren(img);
-      });
-      img.addEventListener("error", () => {
-        img.remove();
-      });
-      badge.appendChild(img);
+      const iconHeaders = {};
+      if (state.token) iconHeaders["X-TabKeys-Token"] = state.token;
+      fetch(`/api/window-icon?hwnd=${encodeURIComponent(String(hwnd))}`, {
+        headers: iconHeaders,
+        credentials: "same-origin",
+      })
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((blob) => {
+          if (!blob || !blob.size) return;
+          const objUrl = URL.createObjectURL(blob);
+          const img = document.createElement("img");
+          img.className = "app-row-img";
+          img.alt = "";
+          img.decoding = "async";
+          img.src = objUrl;
+          img.addEventListener("load", () => {
+            badge.classList.add("has-img");
+            badge.style.background = "transparent";
+            badge.replaceChildren(img);
+            setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+          });
+          img.addEventListener("error", () => {
+            URL.revokeObjectURL(objUrl);
+            img.remove();
+          });
+        })
+        .catch(() => {});
     }
     return badge;
   }

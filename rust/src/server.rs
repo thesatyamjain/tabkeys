@@ -697,7 +697,7 @@ fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
         let mut out: usize = 0;
         let try_msg = |kind: usize, out: &mut usize| -> HICON {
             *out = 0;
-            let ok = SendMessageTimeoutW(hwnd, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG, 80, out);
+            let ok = SendMessageTimeoutW(hwnd, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG, 150, out);
             if ok != 0 && *out != 0 { *out as HICON } else { std::ptr::null_mut() }
         };
         let mut h = try_msg(ICON_BIG as usize, &mut out);
@@ -749,7 +749,7 @@ fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
         let mut bmi: BITMAPINFO = std::mem::zeroed();
         bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
         bmi.bmiHeader.biWidth = SIZE;
-        bmi.bmiHeader.biHeight = -SIZE; // top-down
+        bmi.bmiHeader.biHeight = SIZE; // standard bottom-up BMP for universal WebView support
         bmi.bmiHeader.biPlanes = 1;
         bmi.bmiHeader.biBitCount = 32;
         bmi.bmiHeader.biCompression = BI_RGB;
@@ -763,34 +763,50 @@ fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
             if DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0 {
                 let slice = std::slice::from_raw_parts(bits as *const u8, px_bytes);
                 let mut has_alpha = false;
+                let mut any_rgb = false;
                 for px in slice.chunks_exact(4) {
-                    if px[3] != 0 { has_alpha = true; break; }
+                    if px[3] != 0 { has_alpha = true; }
+                    if px[0] != 0 || px[1] != 0 || px[2] != 0 { any_rgb = true; }
                 }
-                let file_size = (14 + 40 + px_bytes) as u32;
-                let mut v = Vec::with_capacity(file_size as usize);
-                // BITMAPFILEHEADER
-                v.extend_from_slice(b"BM");
-                v.extend_from_slice(&file_size.to_le_bytes());
-                v.extend_from_slice(&0u32.to_le_bytes());
-                v.extend_from_slice(&(54u32).to_le_bytes());
-                // BITMAPINFOHEADER
-                v.extend_from_slice(&40u32.to_le_bytes());
-                v.extend_from_slice(&SIZE.to_le_bytes());
-                v.extend_from_slice(&(-SIZE).to_le_bytes());
-                v.extend_from_slice(&1u16.to_le_bytes());
-                v.extend_from_slice(&32u16.to_le_bytes());
-                v.extend_from_slice(&0u32.to_le_bytes());
-                v.extend_from_slice(&(px_bytes as u32).to_le_bytes());
-                v.extend_from_slice(&[0u8; 16]);
-                if has_alpha {
-                    v.extend_from_slice(slice);
-                } else {
-                    for px in slice.chunks_exact(4) {
-                        let a = if px[0] != 0 || px[1] != 0 || px[2] != 0 { 255u8 } else { 0u8 };
-                        v.extend_from_slice(&[px[0], px[1], px[2], a]);
+                if any_rgb || has_alpha {
+                    // BITMAPV4HEADER (108 bytes) with BI_BITFIELDS (3) preserves true alpha in all browsers.
+                    const DIB_HDR: u32 = 108;
+                    const PIX_OFF: u32 = 14 + DIB_HDR;
+                    let file_size = PIX_OFF + px_bytes as u32;
+                    let mut v = Vec::with_capacity(file_size as usize);
+                    // BITMAPFILEHEADER (14 bytes)
+                    v.extend_from_slice(b"BM");
+                    v.extend_from_slice(&file_size.to_le_bytes());
+                    v.extend_from_slice(&0u32.to_le_bytes());
+                    v.extend_from_slice(&PIX_OFF.to_le_bytes());
+                    // BITMAPV4HEADER (108 bytes)
+                    v.extend_from_slice(&DIB_HDR.to_le_bytes());
+                    v.extend_from_slice(&SIZE.to_le_bytes());
+                    v.extend_from_slice(&SIZE.to_le_bytes()); // positive height = bottom-up
+                    v.extend_from_slice(&1u16.to_le_bytes());
+                    v.extend_from_slice(&32u16.to_le_bytes());
+                    v.extend_from_slice(&3u32.to_le_bytes()); // BI_BITFIELDS
+                    v.extend_from_slice(&(px_bytes as u32).to_le_bytes());
+                    v.extend_from_slice(&2835u32.to_le_bytes()); // X ppm
+                    v.extend_from_slice(&2835u32.to_le_bytes()); // Y ppm
+                    v.extend_from_slice(&0u32.to_le_bytes());
+                    v.extend_from_slice(&0u32.to_le_bytes());
+                    v.extend_from_slice(&0x00FF_0000u32.to_le_bytes()); // R mask
+                    v.extend_from_slice(&0x0000_FF00u32.to_le_bytes()); // G mask
+                    v.extend_from_slice(&0x0000_00FFu32.to_le_bytes()); // B mask
+                    v.extend_from_slice(&0xFF00_0000u32.to_le_bytes()); // A mask
+                    v.extend_from_slice(b"BGRs"); // LCS_sRGB
+                    v.extend_from_slice(&[0u8; 48]); // endpoints + gamma
+                    if has_alpha {
+                        v.extend_from_slice(slice);
+                    } else {
+                        for px in slice.chunks_exact(4) {
+                            let a = if px[0] != 0 || px[1] != 0 || px[2] != 0 { 255u8 } else { 0u8 };
+                            v.extend_from_slice(&[px[0], px[1], px[2], a]);
+                        }
                     }
+                    out = Some(v);
                 }
-                out = Some(v);
             }
             SelectObject(mem_dc, old);
             DeleteObject(dib as _);

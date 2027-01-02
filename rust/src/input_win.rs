@@ -39,10 +39,10 @@ pub fn key_lookup(code: &str) -> Option<(u16, bool)> {
         "Backspace" => Some((0x08, false)),
         "Tab" => Some((0x09, false)),
         "Enter" => Some((0x0D, false)),
-        "Escape" => Some((0x1B, false)),
+        "Escape" | "Esc" => Some((0x1B, false)),
         "Space" => Some((0x20, false)),
         "CapsLock" => Some((0x14, false)),
-        "PrintScreen" => Some((0x2C, true)),
+        "PrintScreen" | "PrtSc" => Some((0x2C, true)),
         "ScrollLock" => Some((0x91, false)),
         "Pause" => Some((0x13, false)),
         "Insert" => Some((0x2D, true)),
@@ -298,13 +298,13 @@ impl InputController {
                 }
             }
             if !to_press.is_empty() {
-                std::thread::sleep(Duration::from_millis(8));
+                std::thread::sleep(Duration::from_millis(18));
             }
             send_vk(_vk, _ext, false)?;
-            std::thread::sleep(Duration::from_millis(8));
+            std::thread::sleep(Duration::from_millis(18));
             send_vk(_vk, _ext, true)?;
             if !to_press.is_empty() {
-                std::thread::sleep(Duration::from_millis(8));
+                std::thread::sleep(Duration::from_millis(18));
             }
             for m in to_press.iter().rev() {
                 if let Some((mvk, mext)) = mod_key(m).and_then(key_lookup) {

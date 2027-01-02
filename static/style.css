@@ -1376,6 +1376,8 @@ a:focus-visible,
 /* Floating key preview popup for touch typing */
 .key-pop {
   position: absolute;
+  left: 0;
+  top: 0;
   transform: translate3d(-50%, -100%, 0);
   will-change: transform, opacity;
   min-width: 44px;

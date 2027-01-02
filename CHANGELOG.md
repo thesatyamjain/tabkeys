@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Fast-typing hot-path optimizations (`static/app.js`, `static/style.css`):** Moved `.key-pop` to GPU-only `translate3d` (no `left`/`top` layout thrash per tap) and coalesced `renderTypingSuggestions()` bursts with `requestAnimationFrame` so keystroke frames dispatch first.
+
 ### Removed
 - **Redundant 3D Showcase modal (`static/index.html`, `static/app.js`, `static/style.css`):** Removed the preview-only **3D Showcase** modal now that live typing **3D Keycaps** mode is available directly inside `#view-keys`.
 

@@ -1032,6 +1032,15 @@
     return word;
   }
 
+  let suggestRaf = 0;
+  function scheduleTypingSuggestions() {
+    if (suggestRaf) return;
+    suggestRaf = requestAnimationFrame(() => {
+      suggestRaf = 0;
+      renderTypingSuggestions();
+    });
+  }
+
   function renderTypingSuggestions() {
     if (!state.suggest || state.currentWord.length < 2) {
       clearGlideBar();
@@ -1119,11 +1128,11 @@
         }
       }
       state.currentWord += code.toLowerCase();
-      renderTypingSuggestions();
+      scheduleTypingSuggestions();
     } else if (code === "Backspace") {
       if (state.currentWord.length > 0) {
         state.currentWord = state.currentWord.slice(0, -1);
-        renderTypingSuggestions();
+        scheduleTypingSuggestions();
       } else {
         clearGlideBar();
       }
@@ -1198,9 +1207,10 @@
       r = btn.getBoundingClientRect();
       keyRectCache.set(btn, r);
     }
+    const x = r.left + r.width / 2 - pr.left;
+    const y = r.top - pr.top - 6;
     keyPopEl.textContent = label;
-    keyPopEl.style.left = `${r.left + r.width / 2 - pr.left}px`;
-    keyPopEl.style.top = `${r.top - pr.top - 6}px`;
+    keyPopEl.style.transform = `translate3d(${x}px, ${y}px, 0) translate3d(-50%, -100%, 0)`;
     keyPopEl.classList.add("is-visible");
   }
 

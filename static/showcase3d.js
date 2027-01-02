@@ -981,7 +981,7 @@
       } else {
         const modMap = {
           TAB: "TAB", CAPS: "CAPS", LSH: "SHIFT", RSH: "SHIFT",
-          CTRL: "CTRL", WIN: "CMD", ALT: "ALT", RWIN: "CMD", RALT: "ALT",
+          CTRL: "CTRL", WIN: "WIN", ALT: "ALT", RWIN: "WIN", RALT: "ALT",
           FN: "FN", PRINT: "PRINT", DEL: "DEL",
         };
         const label = modMap[id] || id;
@@ -1148,8 +1148,8 @@
         }
         const modMap = {
           TAB: "TAB", CAPS: "CAPS", BKSP: "BACKSPACE",
-          LSH: "SHIFT", RSH: "SHIFT", WIN: "OPT",
-          RWIN: "OPT", ALT: "ALT", RALT: "ALT", FN: "FN",
+          LSH: "SHIFT", RSH: "SHIFT", WIN: "WIN",
+          RWIN: "WIN", ALT: "ALT", RALT: "ALT", FN: "FN",
           PRINT: "PRTSC", DEL: "DEL",
         };
         const label = modMap[id] || id;
@@ -1207,8 +1207,8 @@
       } else {
         const modMap = {
           TAB: "Tab", CAPS: "Caps", BKSP: "Backspace", RET: "Enter",
-          RSH: "Shift", CTRL: "Ctrl", WIN: "Cmd", ALT: "Alt",
-          RWIN: "Cmd", RALT: "Alt", FN: "Fn", PRINT: "Prt", DEL: "Del",
+          RSH: "Shift", CTRL: "Ctrl", WIN: "Win", ALT: "Alt",
+          RWIN: "Win", RALT: "Alt", FN: "Fn", PRINT: "Prt", DEL: "Del",
         };
         const label = modMap[id] || id;
         ctx.fillStyle = fgStr;

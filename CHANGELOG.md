@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Removed macOS `opt`/`cmd` sub-legends on Windows keycaps (`static/app.js`):** Removed `sub: "opt"` and `sub: "cmd"` from `AltLeft`/`AltRight`/`MetaLeft`/`MetaRight` so the bottom row shows clean **`alt`** and **`win`** labels across every theme.
 - **Fn row height & overlap fix (`static/style.css`):** Overrode `.key { min-height: 36px; }` inside `#view-keys .kb-row.is-fn` with `min-height: 0; height: 100%;` so Fn keys never overflow or collide with the number row on phones, tablets, or compact landscape screens; ensured `#view-keys .kb-row.is-fn[hidden]` always collapses cleanly.
 
 ## [0.7.41] - 2027-01-02

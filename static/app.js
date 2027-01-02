@@ -216,11 +216,11 @@
       keys: [
         k("fn", "FnToggle", { w: 1, cls: "key-mod key-left", fnToggle: true }),
         k("ctrl", "ControlLeft", { w: 1, cls: "key-mod key-left", mod: "ctrl" }),
-        k("alt", "AltLeft", { w: 1, cls: "key-mod key-left", mod: "alt", sub: "opt" }),
-        k("win", "MetaLeft", { w: 1.25, cls: "key-mod key-left", mod: "win", sub: "cmd" }),
+        k("alt", "AltLeft", { w: 1, cls: "key-mod key-left", mod: "alt" }),
+        k("win", "MetaLeft", { w: 1.25, cls: "key-mod key-left", mod: "win" }),
         k("", "Space", { w: 5.5, cls: "key-space", ariaLabel: "Space" }),
-        k("win", "MetaRight", { w: 1.25, cls: "key-mod key-right", mod: "win", sub: "cmd" }),
-        k("alt", "AltRight", { w: 1, cls: "key-mod key-right", mod: "alt", sub: "opt" }),
+        k("win", "MetaRight", { w: 1.25, cls: "key-mod key-right", mod: "win" }),
+        k("alt", "AltRight", { w: 1, cls: "key-mod key-right", mod: "alt" }),
         k("", "ArrowLeft", { w: 1, cls: "key-mod key-arrow", arrow: "left", ariaLabel: "Left arrow" }),
         {
           stack: [

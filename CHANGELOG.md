@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Transparent backgrounds on real PC app icons (`rust/src/server.rs`):** Replaced `image/bmp` (`BITMAPV4HEADER`) with a zero-dependency pure-Rust 32-bit RGBA **`image/png`** encoder using two-pass black/white `DrawIconEx` alpha recovery — removes the black square boxes behind Antigravity, TabKeys, Chrome, Explorer, and every other app icon in both the Touch Bar taskbar and **Switch PC App** modal.
+
 ## [0.7.40] - 2027-01-02
 
 ### Added

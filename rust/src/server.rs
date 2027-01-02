@@ -672,8 +672,68 @@ fn focus_window_by_hwnd(_target: isize) -> bool {
     false
 }
 
+fn crc32(data: &[u8]) -> u32 {
+    let mut c: u32 = 0xFFFF_FFFF;
+    for &b in data {
+        c ^= b as u32;
+        for _ in 0..8 {
+            c = if (c & 1) != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+    }
+    !c
+}
+
+fn adler32(data: &[u8]) -> u32 {
+    let (mut s1, mut s2): (u32, u32) = (1, 0);
+    for &b in data {
+        s1 = (s1 + b as u32) % 65521;
+        s2 = (s2 + s1) % 65521;
+    }
+    (s2 << 16) | s1
+}
+
+fn png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], body: &[u8]) {
+    out.extend_from_slice(&(body.len() as u32).to_be_bytes());
+    let start = out.len();
+    out.extend_from_slice(tag);
+    out.extend_from_slice(body);
+    let crc = crc32(&out[start..]);
+    out.extend_from_slice(&crc.to_be_bytes());
+}
+
+fn encode_rgba_png(size: u32, rgba: &[u8]) -> Vec<u8> {
+    let stride = (size * 4) as usize;
+    let mut raw = Vec::with_capacity((stride + 1) * size as usize);
+    for row in 0..size as usize {
+        raw.push(0); // filter type 0 (None)
+        let s = row * stride;
+        raw.extend_from_slice(&rgba[s..s + stride]);
+    }
+    let mut zlib = Vec::with_capacity(raw.len() + 16);
+    zlib.extend_from_slice(&[0x78, 0x01]);
+    // Single stored DEFLATE block (4128 bytes < 65535 limit for 32x32).
+    let len = raw.len() as u16;
+    zlib.push(0x01);
+    zlib.extend_from_slice(&len.to_le_bytes());
+    zlib.extend_from_slice(&(!len).to_le_bytes());
+    zlib.extend_from_slice(&raw);
+    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
+
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&size.to_be_bytes());
+    ihdr.extend_from_slice(&size.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]); // 8-bit RGBA
+
+    let mut png = Vec::with_capacity(zlib.len() + 64);
+    png.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
+    png_chunk(&mut png, b"IHDR", &ihdr);
+    png_chunk(&mut png, b"IDAT", &zlib);
+    png_chunk(&mut png, b"IEND", &[]);
+    png
+}
+
 #[cfg(windows)]
-fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
+fn window_icon_png(target: isize) -> Option<Vec<u8>> {
     use windows_sys::Win32::Foundation::{CloseHandle, HWND};
     use windows_sys::Win32::Graphics::Gdi::{
         CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
@@ -743,13 +803,13 @@ fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
         return None;
     }
 
-    let bmp = unsafe {
+    let png = unsafe {
         let screen_dc = GetDC(std::ptr::null_mut());
         let mem_dc = CreateCompatibleDC(screen_dc);
         let mut bmi: BITMAPINFO = std::mem::zeroed();
         bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
         bmi.bmiHeader.biWidth = SIZE;
-        bmi.bmiHeader.biHeight = SIZE; // standard bottom-up BMP for universal WebView support
+        bmi.bmiHeader.biHeight = -SIZE; // top-down for PNG scanline order
         bmi.bmiHeader.biPlanes = 1;
         bmi.bmiHeader.biBitCount = 32;
         bmi.bmiHeader.biCompression = BI_RGB;
@@ -759,53 +819,46 @@ fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
         if !dib.is_null() && !bits.is_null() {
             let old = SelectObject(mem_dc, dib as _);
             let px_bytes = (SIZE * SIZE * 4) as usize;
-            std::ptr::write_bytes(bits as *mut u8, 0, px_bytes);
-            if DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0 {
-                let slice = std::slice::from_raw_parts(bits as *const u8, px_bytes);
-                let mut has_alpha = false;
-                let mut any_rgb = false;
-                for px in slice.chunks_exact(4) {
-                    if px[3] != 0 { has_alpha = true; }
-                    if px[0] != 0 || px[1] != 0 || px[2] != 0 { any_rgb = true; }
-                }
-                if any_rgb || has_alpha {
-                    // BITMAPV4HEADER (108 bytes) with BI_BITFIELDS (3) preserves true alpha in all browsers.
-                    const DIB_HDR: u32 = 108;
-                    const PIX_OFF: u32 = 14 + DIB_HDR;
-                    let file_size = PIX_OFF + px_bytes as u32;
-                    let mut v = Vec::with_capacity(file_size as usize);
-                    // BITMAPFILEHEADER (14 bytes)
-                    v.extend_from_slice(b"BM");
-                    v.extend_from_slice(&file_size.to_le_bytes());
-                    v.extend_from_slice(&0u32.to_le_bytes());
-                    v.extend_from_slice(&PIX_OFF.to_le_bytes());
-                    // BITMAPV4HEADER (108 bytes)
-                    v.extend_from_slice(&DIB_HDR.to_le_bytes());
-                    v.extend_from_slice(&SIZE.to_le_bytes());
-                    v.extend_from_slice(&SIZE.to_le_bytes()); // positive height = bottom-up
-                    v.extend_from_slice(&1u16.to_le_bytes());
-                    v.extend_from_slice(&32u16.to_le_bytes());
-                    v.extend_from_slice(&3u32.to_le_bytes()); // BI_BITFIELDS
-                    v.extend_from_slice(&(px_bytes as u32).to_le_bytes());
-                    v.extend_from_slice(&2835u32.to_le_bytes()); // X ppm
-                    v.extend_from_slice(&2835u32.to_le_bytes()); // Y ppm
-                    v.extend_from_slice(&0u32.to_le_bytes());
-                    v.extend_from_slice(&0u32.to_le_bytes());
-                    v.extend_from_slice(&0x00FF_0000u32.to_le_bytes()); // R mask
-                    v.extend_from_slice(&0x0000_FF00u32.to_le_bytes()); // G mask
-                    v.extend_from_slice(&0x0000_00FFu32.to_le_bytes()); // B mask
-                    v.extend_from_slice(&0xFF00_0000u32.to_le_bytes()); // A mask
-                    v.extend_from_slice(b"BGRs"); // LCS_sRGB
-                    v.extend_from_slice(&[0u8; 48]); // endpoints + gamma
-                    if has_alpha {
-                        v.extend_from_slice(slice);
-                    } else {
-                        for px in slice.chunks_exact(4) {
-                            let a = if px[0] != 0 || px[1] != 0 || px[2] != 0 { 255u8 } else { 0u8 };
-                            v.extend_from_slice(&[px[0], px[1], px[2], a]);
-                        }
+
+            // Pass 1: draw onto pure black (0x00).
+            std::ptr::write_bytes(bits as *mut u8, 0x00, px_bytes);
+            let ok_b = DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0;
+            let on_black = if ok_b {
+                std::slice::from_raw_parts(bits as *const u8, px_bytes).to_vec()
+            } else {
+                Vec::new()
+            };
+
+            // Pass 2: draw onto pure white (0xFF) to recover true alpha without black boxes.
+            std::ptr::write_bytes(bits as *mut u8, 0xFF, px_bytes);
+            let ok_w = DrawIconEx(mem_dc, 0, 0, hicon, SIZE, SIZE, 0, std::ptr::null_mut(), DI_NORMAL) != 0;
+            let on_white = if ok_w {
+                std::slice::from_raw_parts(bits as *const u8, px_bytes).to_vec()
+            } else {
+                Vec::new()
+            };
+
+            if on_black.len() == px_bytes && on_white.len() == px_bytes {
+                let mut rgba = vec![0u8; px_bytes];
+                let mut any_visible = false;
+                for i in (0..px_bytes).step_by(4) {
+                    let (bb, bg, br) = (on_black[i] as i32, on_black[i + 1] as i32, on_black[i + 2] as i32);
+                    let (wb, wg, wr) = (on_white[i] as i32, on_white[i + 1] as i32, on_white[i + 2] as i32);
+                    let diff = ((wr - br) + (wg - bg) + (wb - bb)) / 3;
+                    let a = (255 - diff).clamp(0, 255);
+                    if a > 0 {
+                        any_visible = true;
+                        let r = ((br * 255) / a).clamp(0, 255) as u8;
+                        let g = ((bg * 255) / a).clamp(0, 255) as u8;
+                        let b = ((bb * 255) / a).clamp(0, 255) as u8;
+                        rgba[i] = r;
+                        rgba[i + 1] = g;
+                        rgba[i + 2] = b;
+                        rgba[i + 3] = a as u8;
                     }
-                    out = Some(v);
+                }
+                if any_visible {
+                    out = Some(encode_rgba_png(SIZE as u32, &rgba));
                 }
             }
             SelectObject(mem_dc, old);
@@ -816,11 +869,11 @@ fn window_icon_bmp(target: isize) -> Option<Vec<u8>> {
         if !owned_icon.is_null() { DestroyIcon(owned_icon); }
         out
     };
-    bmp
+    png
 }
 
 #[cfg(not(windows))]
-fn window_icon_bmp(_target: isize) -> Option<Vec<u8>> {
+fn window_icon_png(_target: isize) -> Option<Vec<u8>> {
     None
 }
 
@@ -1002,13 +1055,13 @@ fn handle_client(stream: TcpStream, ctx: Arc<AppContext>) {
                             .and_then(|(_, q)| q.split('&').find_map(|p| p.strip_prefix("hwnd=")))
                             .and_then(|s| s.parse::<isize>().ok());
                         let valid = hwnd.filter(|h| list_open_windows().iter().any(|(w, _, _)| w == h));
-                        match valid.and_then(window_icon_bmp) {
-                            Some(bmp) => send_response(
+                        match valid.and_then(window_icon_png) {
+                            Some(png) => send_response(
                                 &mut writer,
                                 200,
                                 "OK",
-                                "image/bmp",
-                                &bmp,
+                                "image/png",
+                                &png,
                                 &[("Cache-Control", "private, max-age=120")],
                                 wants_close,
                             ),

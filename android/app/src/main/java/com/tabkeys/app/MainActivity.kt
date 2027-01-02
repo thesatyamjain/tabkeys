@@ -992,10 +992,10 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         updating = false
                         statusView.text = "Update available: $tag"
-                        statusView.setTextColor(Color.parseColor("#E05A2B"))
+                        statusView.setTextColor(Color.parseColor(cAccent))
                         updateBtn.text = "Update $tag"
-                        updateBtn.background = rounded("#E05A2B", null, 6)
-                        updateBtn.setTextColor(Color.parseColor("#FFFAF5"))
+                        updateBtn.background = rounded(cAccent, null, 6)
+                        updateBtn.setTextColor(Color.parseColor(cAccentInk))
                     }
                     return@thread
                 }
@@ -1290,14 +1290,14 @@ class MainActivity : Activity() {
     ) {
         hideScanOverlay()
         val overlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#E6141311"))
+            setBackgroundColor(Color.parseColor(if (isLightTheme) "#CCE4E0D7" else "#E6141311"))
             isClickable = true
             isFocusable = true
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = rounded("#22201D", if (success) "#4CD964" else "#F06D5E", 16)
+            background = rounded(cSurface, if (success) cOk else cDanger, 12)
             setPadding(dp(26), dp(28), dp(26), dp(24))
         }
         val glyph = statusGlyphView(success)
@@ -1305,7 +1305,7 @@ class MainActivity : Activity() {
             text = titleText
             textSize = 21f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#F2EEE8"))
+            setTextColor(Color.parseColor(cInk))
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, dp(6))
         }
@@ -1313,7 +1313,7 @@ class MainActivity : Activity() {
             text = detailText
             textSize = 13.5f
             typeface = if (success) Typeface.MONOSPACE else Typeface.DEFAULT
-            setTextColor(Color.parseColor("#A8A196"))
+            setTextColor(Color.parseColor(cInkDim))
             gravity = Gravity.CENTER
         }
         card.addView(glyph, LinearLayout.LayoutParams(dp(68), dp(68)))
@@ -1330,8 +1330,8 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#F2EEE8"))
-                background = rippled("#2C2925", "#3E3A34", 9, "#28FFFFFF")
+                setTextColor(Color.parseColor(cInk))
+                background = rippled(cSurfaceRaised, cBorder, 9, cRipple)
                 setPadding(dp(18), dp(11), dp(18), dp(11))
                 stateListAnimator = null
                 setOnClickListener {
@@ -1344,8 +1344,8 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#FFFAF5"))
-                background = rippled("#E05A2B", null, 9, "#40FFFFFF")
+                setTextColor(Color.parseColor(cAccentInk))
+                background = rippled(cAccent, null, 9, "#40FFFFFF")
                 setPadding(dp(18), dp(11), dp(18), dp(11))
                 stateListAnimator = null
                 setOnClickListener {
@@ -1515,20 +1515,20 @@ class MainActivity : Activity() {
     ): AlertDialog {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded("#181715", "#35322D", 16)
+            background = rounded(cSurface, cBorder, 12)
             setPadding(dp(20), dp(18), dp(20), dp(16))
         }
         card.addView(TextView(this).apply {
             text = title
             textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#F2EEE8"))
+            setTextColor(Color.parseColor(cInk))
         })
         if (!subtitle.isNullOrBlank()) {
             card.addView(TextView(this).apply {
                 text = subtitle
                 textSize = 12.5f
-                setTextColor(Color.parseColor("#9C9589"))
+                setTextColor(Color.parseColor(cInkDim))
                 setPadding(0, dp(3), 0, 0)
             })
         }
@@ -1555,8 +1555,8 @@ class MainActivity : Activity() {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#D8D1C7"))
-            background = rippled("#23211D", "#35322D", 9, "#33FFFFFF")
+            setTextColor(Color.parseColor(cInk))
+            background = rippled(cSurfaceRaised, cBorder, 9, cRipple)
             setPadding(dp(16), dp(9), dp(16), dp(9))
             setOnClickListener { dialog.dismiss() }
         }
@@ -1567,8 +1567,8 @@ class MainActivity : Activity() {
                 textSize = 13f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setTextColor(Color.parseColor("#FFFAF5"))
-                background = rippled("#E05A2B", null, 9, "#44FFFFFF")
+                setTextColor(Color.parseColor(cAccentInk))
+                background = rippled(cAccent, null, 9, "#44FFFFFF")
                 setPadding(dp(18), dp(9), dp(18), dp(9))
                 setOnClickListener {
                     if (onPrimary()) dialog.dismiss()
@@ -1593,16 +1593,16 @@ class MainActivity : Activity() {
             inputType = type
             isSingleLine = true
             textSize = 14f
-            setTextColor(Color.parseColor("#F2EEE8"))
-            setHintTextColor(Color.parseColor("#6E6960"))
-            background = rounded("#141311", "#35322D", 10)
+            setTextColor(Color.parseColor(cInk))
+            setHintTextColor(Color.parseColor(cInkDim))
+            background = rounded(cBg, cBorder, 10)
             setPadding(dp(14), dp(11), dp(14), dp(11))
         }
 
     private fun themedChoiceRow(title: String, meta: String?, onClick: () -> Unit): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rippled("#23211D", "#35322D", 10, "#28FFFFFF")
+            background = rippled(cSurfaceRaised, cBorder, 10, cRipple)
             setPadding(dp(14), dp(11), dp(14), dp(11))
             isClickable = true
             isFocusable = true
@@ -1610,14 +1610,14 @@ class MainActivity : Activity() {
                 text = title
                 textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#F2EEE8"))
+                setTextColor(Color.parseColor(cInk))
             })
             if (!meta.isNullOrBlank()) {
                 addView(TextView(this@MainActivity).apply {
                     text = meta
                     textSize = 11.5f
                     typeface = Typeface.MONOSPACE
-                    setTextColor(Color.parseColor("#9C9589"))
+                    setTextColor(Color.parseColor(cInkDim))
                     setPadding(0, dp(2), 0, 0)
                 })
             }

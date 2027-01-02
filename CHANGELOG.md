@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.42] - 2027-01-02
+
 ### Fixed
 - **Deep audit fixes across JS, Rust, CSS & 3D keycaps (`static/app.js`, `rust/src/input_win.rs`, `rust/src/server.rs`, `static/style.css`, `static/showcase3d.js`):**
   - *Frontend (`static/app.js`):* `finishGlide` sends `mod:shift:false` when clearing armed Shift; `setupTrackpad` calls `releaseArmedMods()` on hold-drag `mouse_up` and binds `lostpointercapture`; `uploadFiles` 401 calls `resetModVisuals()`; `fireMacro` and `vibeActionsEl` call `releaseArmedMods()`; `visibilitychange`/`pagehide`/`blur` release both `activeArmedMods()` and `lockedMods()`.
